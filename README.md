@@ -26,6 +26,8 @@ spherical accretion), polarized synchrotron and blackbody emissivities, and
 integration of the polarized radiative transfer equation (delo, formal,
 lsoda schemes).
 
+**Student lab.** Reproduce a thin-disk reference image, change the viewing angle, and compare the two FITS images on a shared brightness scale. [Run the thin-disk lab](docs/THINDISK_LAB.md)
+
 ## Layout
 
 ```text
