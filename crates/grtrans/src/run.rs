@@ -29,23 +29,39 @@ pub fn run(inp: &Inputs) -> Vec<Image> {
     try_run(inp).unwrap_or_else(|err| panic!("{err}"))
 }
 
-/// Run an image calculation, returning an input error for an unsupported fluid model.
+/// Run an image calculation, returning an input error for invalid camera bounds or an unsupported fluid model.
 pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
-    let nro = inp.nn[0] as usize;
-    let nphi = inp.nn[1] as usize;
-    let nup = inp.nn[2] as usize;
-    let npix = nro * nphi;
+    let [nx, ny, steps] = inp.nn;
+    let dimension = |value| {
+        usize::try_from(value)
+            .ok()
+            .filter(|&n| n > 0)
+            .ok_or_else(|| {
+                format!(
+                    "nn must contain three positive dimensions, got {:?}",
+                    inp.nn
+                )
+            })
+    };
+    let (nro, nphi, nup) = (dimension(nx)?, dimension(ny)?, dimension(steps)?);
+    let pixel_count = nx.checked_mul(ny).ok_or("camera pixel count overflows")?;
+    let npix = usize::try_from(pixel_count).map_err(|_| "camera pixel count overflows")?;
     let nvals = inp.nvals as usize;
 
-    // i1/i2 handling (upstream grtrans_batch clamps them)
-    let mut i1 = if inp.i1 < 0 { 1 } else { inp.i1 };
-    let mut i2 = if inp.i2 < 0 { npix as i64 } else { inp.i2 };
-    if i1 > npix as i64 - 1 {
-        i1 = npix as i64 - 1;
+    // Decks use inclusive, one-based bounds; negative values select the default endpoint.
+    let first = if inp.i1 < 0 { 1 } else { inp.i1 };
+    let last = if inp.i2 < 0 {
+        pixel_count
+    } else {
+        inp.i2.min(pixel_count)
+    };
+    if first < 1 || first > last {
+        return Err(format!(
+            "invalid pixel range i1={}, i2={} for {pixel_count} camera pixels",
+            inp.i1, inp.i2
+        ));
     }
-    if i2 > npix as i64 {
-        i2 = npix as i64;
-    }
+    let pixels = (first - 1) as usize..last as usize;
 
     let fargs = FluidArgs {
         dfile: inp.fdfile.clone(),
@@ -161,13 +177,14 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
             };
             // parallel over pixels (each ray is independent; results are
             // deterministic and order-preserving)
-            let results: Vec<(usize, Vec<f64>)> = (i1..=i2)
+            let results: Vec<(usize, Vec<f64>)> = pixels
+                .clone()
                 .into_par_iter()
                 .map(|i| {
-                    let (ray, status) = initialize_geodesic(&args, (i - 1) as usize);
+                    let (ray, status) = initialize_geodesic(&args, i);
                     let mut loaded_local = loaded.clone();
                     let vals = trace_ray(&mut loaded_local, &ray, status, &sp, &opts, false);
-                    ((i - 1) as usize, vals)
+                    (i, vals)
                 })
                 .collect();
             // merge the per-model state mutations (THINDISK's rin update is
