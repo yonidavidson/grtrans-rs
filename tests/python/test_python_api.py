@@ -26,6 +26,34 @@ def main() -> int:
     else:
         raise AssertionError("an unsupported fluid model produced an image")
 
+    # Direct Fortran CLI results for off-axis THINDISK pixels, at one frequency.
+    camera = dict(fname="THINDISK", ename="BBPOL", nvals=4, nfreq=1, fmin=2.41e16,
+                  standard=2, spin=0.9, mumin=0.26, mumax=0.26, uout=0.01,
+                  gridvals=[6, 10, 6, 10], mbh=10)
+    _, single, _ = gt.run_image(**camera, nn=[1, 1, 1])
+    np.testing.assert_allclose(single[0, 0, 0], 35.08245, rtol=1e-5)
+    _, full, _ = gt.run_image(**camera, nn=[2, 2, 1], i2=10000)
+    _, last, _ = gt.run_image(**camera, nn=[2, 2, 1], i1=4, i2=4)
+    np.testing.assert_allclose(full[:, 0, 0], [39.78287, 36.306065, 33.203636, 30.882088], rtol=1e-5)
+    np.testing.assert_array_equal(last[:3], 0)
+    np.testing.assert_array_equal(last[3], full[3])
+
+    for overrides, message in (
+        (dict(i1=0), "pixel range"),
+        (dict(i2=0), "pixel range"),
+        (dict(i1=3, i2=2), "pixel range"),
+        (dict(i1=5), "pixel range"),
+        (dict(nn=[2, 0, 1]), "positive dimensions"),
+        (dict(nn=[-2, 2, 1]), "positive dimensions"),
+        (dict(nn=[2, 2, 0]), "positive dimensions"),
+    ):
+        try:
+            gt.run_image(**{**camera, "nn": [2, 2, 1], **overrides})
+        except ValueError as error:
+            assert message in str(error)
+        else:
+            raise AssertionError(f"invalid camera inputs accepted: {overrides}")
+
     # single geodesic ray
     x, k, lam = gt.geodesic_ray(
         alpha=-10.4, beta=-9.75, mu0=0.6428, spin=0.9375, standard=1, uout=0.04, nup=25
