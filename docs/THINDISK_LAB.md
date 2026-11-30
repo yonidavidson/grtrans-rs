@@ -9,7 +9,7 @@ On Linux or macOS, start with Git and a stable Rust toolchain. The first build n
 ```sh
 git clone https://github.com/yonidavidson/grtrans-rs.git
 cd grtrans-rs
-git checkout --detach 87e726ef9c1c475d65d5bcc5a53721081f6da101
+git checkout --detach 984826f4144b219a76a677bdd5d94e616b42caa9
 cargo test --locked --release -p grtrans --test fits_output -- --nocapture
 ```
 
@@ -38,22 +38,58 @@ printf 'Results in %s\n' "$lab"
 
 The angle is measured from the disk axis. Its cosine changes from 0.26 to 0.8, corresponding to about 75° and 37°. Keep spin, frequency, and color scale fixed when comparing the images.
 
-The primary FITS array stores the camera coordinates. Each subsequent extension holds one frequency, recorded in the `NU` header. With Astropy installed, the following reads the total intensity from the first frequency and reports its peak for each view.
+## Plot the two images
+
+Use the same shell so that `$lab` still points to your results. This step needs Python 3 with Astropy and Matplotlib. To install them in an isolated environment, run:
+
+```sh
+python3 -m venv "$lab/venv"
+. "$lab/venv/bin/activate"
+python -m pip install astropy matplotlib
+```
+
+The primary FITS array gives each pixel’s camera coordinates. Each extension contains the four Stokes components at one frequency. The script plots total intensity (Stokes I) from the first extension, using the same frequency, field of view, and color scale for both panels.
 
 ```sh
 python - "$lab" <<'PY'
 from pathlib import Path
 import sys
-from astropy.io import fits
 
-for path in sorted(Path(sys.argv[1]).glob("*/disk.fits")):
-    with fits.open(path) as hdus:
-        image = hdus[1]
-        stokes = image.data.reshape(-1, 4)
-        print(path.parent.name, image.header["NU"], stokes[:, 0].max())
+from astropy.io import fits
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+lab = Path(sys.argv[1])
+images = []
+frequencies = []
+for name in ("reference", "face_onward"):
+    with fits.open(lab / name / "disk.fits") as hdus:
+        alpha, beta = hdus[0].data.reshape(-1, 2).T
+        hdu = hdus[1]
+        nx, ny = int(hdu.header["NX"]), int(hdu.header["NY"])
+        intensity = hdu.data.reshape(-1, 4)[:, 0]
+        order = np.lexsort((alpha, beta))
+        images.append(intensity[order].reshape(ny, nx))
+        frequencies.append(hdu.header["NU"])
+        print(f"{name}: peak Stokes I = {intensity.max():.2f}")
+
+assert frequencies[0] == frequencies[1], "Select the same frequency in both files"
+fig, axes = plt.subplots(1, 2, figsize=(8, 4), layout="constrained")
+peak = max(image.max() for image in images)
+for ax, image, label in zip(axes, images, ("75°", "37°")):
+    im = ax.imshow(image, origin="lower", extent=(-21, 21, -21, 21),
+                   cmap="inferno", vmin=0, vmax=peak)
+    ax.set(title=label, xlabel="Camera α (gravitational radii)")
+axes[0].set_ylabel("Camera β (gravitational radii)")
+fig.colorbar(im, ax=axes, label="Stokes I")
+fig.suptitle(f"Thin disk at {frequencies[0]:.3g} Hz")
+fig.savefig(lab / "thin-disk.png", dpi=160)
+print(lab / "thin-disk.png")
 PY
 ```
 
-The columns are I, Q, U, and V. For a lab report, record the commit, both inclinations, the chosen frequency, and the reference error. Explain why changing the inclination should change the image even when the transfer code is working correctly.
+Open the printed PNG path. In the tested run at 2.41 × 10¹⁶ Hz, the peak intensities were about 165.11 and 133.77. For your lab report, describe how the apparent shape and bright side of the disk change. Record the solver revision, both inclinations, the frequency and the reference error. If any step was unclear, [tell us where you first had to guess](https://github.com/yonidavidson/grtrans-rs/issues/2).
 
 The original Fortran code and numerical methods are by Jason Dexter and collaborators. Credit the original work when using this exercise. [Dexter (2016)](https://doi.org/10.1093/mnras/stw1526) · [Dexter & Agol (2009)](https://doi.org/10.1088/0004-637X/696/2/1616) · [Original GRTRANS repository](https://github.com/jadexter/grtrans)
