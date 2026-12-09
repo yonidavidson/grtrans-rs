@@ -5,9 +5,7 @@
 use grtrans_core::constants::{C2, G, MSUN};
 use grtrans_core::kerr::comoving_ortho;
 use grtrans_geodesics::rays::Ray;
-use grtrans_physics::emissivity::{
-    invariant_emis, invariant_emis_g2, rotate_emis, Emis, EmisParams,
-};
+use grtrans_physics::emissivity::{invariant_emis, invariant_emis_g2, rotate_emis, Emis};
 pub use grtrans_physics::fluid::SourceParams;
 use grtrans_physics::fluid::{
     convert_fluid_vars, get_fluid_vars, initialize_fluid_model, LoadedFluid,
@@ -38,6 +36,7 @@ impl RadTrans {
 #[derive(Clone, Debug)]
 pub struct TraceOptions {
     pub ename: String,
+    pub coefindx: [bool; 7],
     pub iname: String,
     pub nvals: usize,
     pub freqs: Vec<f64>,
@@ -58,6 +57,7 @@ impl Default for TraceOptions {
             iname: "lsoda".to_string(),
             nvals: 1,
             freqs: Vec::new(),
+            coefindx: [true; 7],
             thin: 1e-2,
             hmax: 0.1,
             oatol: 1e-8,
@@ -141,12 +141,10 @@ pub fn trace_ray(
         }
         e.set_synchpl_model(sp.p1, &gmin, sp.gmax);
     }
-    let ep = EmisParams::default();
-    let _ = &ep;
     let lbh = G * sp.mbh * MSUN / C2;
     for k in 0..nfreq {
         let nu: Vec<f64> = rshift.iter().map(|g| opts.freqs[k] / g).collect();
-        e.calc_emissivity(&nu);
+        e.calc_emissivity_selected(&nu, &opts.coefindx);
         let fac = if npts > 1 {
             let mut acc = 0.0;
             for i in 0..npts {

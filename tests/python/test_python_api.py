@@ -7,12 +7,49 @@ built wheel):
 
 Compares a THINDISK image against the regenerated upstream reference.
 """
+import struct
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
 
 import grtrans_python as gt
+
+
+def check_numdisk(camera):
+    # Eight radii per azimuth. One unformatted record per dimension, then
+    # radius, azimuth and temperature arrays together in a third record.
+    n = 8
+    j, i = np.indices((n, n))
+    arrays = np.stack([2.0 ** i, j * 2 * np.pi / (n - 1), 1e5 * (2 + i + 2 * j)])
+    with tempfile.TemporaryDirectory() as wd:
+        path = Path(wd) / "temperature.bin"
+        for endian in ("<", ">"):
+            def record(data):
+                marker = struct.pack(endian + "I", len(data))
+                return marker + data + marker
+
+            path.write_bytes(2 * record(struct.pack(endian + "I", n))
+                             + record(arrays.astype(endian + "f4").tobytes()))
+            params = {**camera, "fname": "NUMDISK", "nn": [4, 4, 1],
+                      "gridvals": [6, 12, 6, 12], "nmu": 1, "fdfile": str(path),
+                      "ftscl": 2.0, "frscl": 0.5}
+            _, image, _ = gt.run_image(**params)
+            # Original c76cb11, BBPOL, 2.41e16 Hz. Compare four distinct rays.
+            np.testing.assert_allclose(image[[0, 5, 10, 15], :, 0], [
+                [21.97197914, -0.37606063, -0.34222442, 0],
+                [24.43937683, -0.53602362, -0.31449971, 0],
+                [29.64066124, -0.74979937, -0.32668644, 0],
+                [30.28453827, -0.84131736, -0.29265580, 0],
+            ], rtol=1e-5)
+        path.write_bytes(path.read_bytes()[:-4])
+        try:
+            gt.run_image(**params)
+        except ValueError as error:
+            assert "NUMDISK" in str(error) and "record marker" in str(error)
+        else:
+            raise AssertionError("truncated NUMDISK table accepted")
 
 
 def main() -> int:
@@ -30,6 +67,7 @@ def main() -> int:
     camera = dict(fname="THINDISK", ename="BBPOL", nvals=4, nfreq=1, fmin=2.41e16,
                   standard=2, spin=0.9, mumin=0.26, mumax=0.26, uout=0.01,
                   gridvals=[6, 10, 6, 10], mbh=10)
+    check_numdisk(camera)
     _, single, _ = gt.run_image(**camera, nn=[1, 1, 1])
     np.testing.assert_allclose(single[0, 0, 0], 35.08245, rtol=1e-5)
     _, full, _ = gt.run_image(**camera, nn=[2, 2, 1], i2=10000)
@@ -53,6 +91,21 @@ def main() -> int:
             assert message in str(error)
         else:
             raise AssertionError(f"invalid camera inputs accepted: {overrides}")
+
+    # A static disk repeats at every time sample, with frequency varying fastest.
+    _, frames, frame_nu = gt.run_image(**{**camera, "nn": [1, 1, 1], "nt": 3, "nmu": 1,
+                                        "nfreq": 2, "fmax": 2 * camera["fmin"]})
+    assert frames.shape == (1, 4, 6)
+    np.testing.assert_array_equal(frame_nu, np.tile(frame_nu[:2], 3))
+    assert frame_nu[0] < frame_nu[1]
+    np.testing.assert_array_equal(frames, np.tile(frames[:, :, :2], (1, 1, 3)))
+    for flags in ([1] * 6, [2] * 7):
+        try:
+            gt.run_image(**camera, coefindx=flags)
+        except ValueError as error:
+            assert "coefindx" in str(error)
+        else:
+            raise AssertionError(f"invalid coefindx accepted: {flags}")
 
     # single geodesic ray
     x, k, lam = gt.geodesic_ray(

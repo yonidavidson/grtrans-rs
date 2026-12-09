@@ -96,9 +96,19 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
     inp.extra = i64_kw(kw, "extra", inp.extra as i64)? as i32;
     inp.debug = i64_kw(kw, "debug", inp.debug as i64)? as i32;
     inp.fname = str_kw(kw, "fname", &inp.fname)?;
+    inp.dt = f64_kw(kw, "dt", inp.dt)?;
+    inp.nt = i64_kw(kw, "nt", inp.nt)?;
+    inp.nload = i64_kw(kw, "nload", inp.nload)?;
+    inp.fnt = i64_kw(kw, "fnt", inp.fnt)?;
     inp.nmdot = i64_kw(kw, "nmdot", inp.nmdot)?;
     inp.mdotmin = f64_kw(kw, "mdotmin", inp.mdotmin)?;
     inp.mdotmax = f64_kw(kw, "mdotmax", inp.mdotmax)?;
+    if let Some(flags) = kw.get_item("coefindx")? {
+        let flags: Vec<i64> = flags.extract()?;
+        inp.coefindx = flags
+            .try_into()
+            .map_err(|_| PyValueError::new_err("coefindx must have 7 values"))?;
+    }
     inp.ename = str_kw(kw, "ename", &inp.ename)?;
     inp.mbh = f64_kw(kw, "mbh", inp.mbh)?;
     inp.nfreq = i64_kw(kw, "nfreq", inp.nfreq)?;
@@ -117,12 +127,15 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
     inp.cflag = i64_kw(kw, "cflag", inp.cflag as i64)? as i32;
     inp.fdfile = str_kw(kw, "jdfile", &inp.fdfile)?;
     inp.fdfile = str_kw(kw, "dfile", &inp.fdfile)?;
+    inp.fdfile = str_kw(kw, "fdfile", &inp.fdfile)?;
     inp.fhfile = str_kw(kw, "hfile", &inp.fhfile)?;
     inp.fhfile = str_kw(kw, "hhfile", &inp.fhfile)?;
     inp.fsim = str_kw(kw, "fsim", &inp.fsim)?;
     inp.fmdot = f64_kw(kw, "tmdot", inp.fmdot)?;
     inp.ftscl = f64_kw(kw, "ntscl", inp.ftscl)?;
+    inp.ftscl = f64_kw(kw, "ftscl", inp.ftscl)?;
     inp.frscl = f64_kw(kw, "nrscl", inp.frscl)?;
+    inp.frscl = f64_kw(kw, "frscl", inp.frscl)?;
     inp.frin = f64_kw(kw, "frin", inp.frin)?;
     inp.frout = f64_kw(kw, "frout", inp.frout)?;
     inp.sigcut = f64_kw(kw, "sigcut", inp.sigcut)?;

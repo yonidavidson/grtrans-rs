@@ -163,6 +163,7 @@ impl Emis {
                 self.tcgs = vec![0.0; npts];
                 self.bcgs = vec![0.0; npts];
             }
+            etype::ERHO => self.ncgs = vec![0.0; npts],
             etype::EBREMS => {
                 self.ncgs = vec![0.0; npts];
                 self.tcgs = vec![0.0; npts];
@@ -207,6 +208,7 @@ impl Emis {
                 self.bcgs = bcgs.to_vec();
                 self.tcgs = tcgs.to_vec();
             }
+            etype::ERHO => self.ncgs = ncgs.to_vec(),
             etype::EBREMS => {
                 self.ncgs = ncgs.to_vec();
                 self.tcgs = tcgs.to_vec();
@@ -247,6 +249,11 @@ impl Emis {
     /// Upstream `calc_emissivity` for the ported types. `nu` is the emitted
     /// frequency at each point (observed frequency divided by the redshift).
     pub fn calc_emissivity(&mut self, nu: &[f64]) {
+        self.calc_emissivity_selected(nu, &[true; 7]);
+    }
+
+    /// Upstream coefindx order: alpha I/Q/U/V, then rho Q/U/V.
+    pub fn calc_emissivity_selected(&mut self, nu: &[f64], selected: &[bool; 7]) {
         let npts = self.npts;
         // K buffer with the upstream 11-column convention:
         // [jI, jQ, jU, jV, alphaI, alphaQ, alphaU, alphaV, rhoQ, rhoU, rhoV]
@@ -272,6 +279,11 @@ impl Emis {
                     v *= interp_i as f64;
                     kb[i * 11] = v;
                     kb[i * 11 + 1] = v * interp_del as f64;
+                }
+            }
+            etype::ERHO => {
+                for (i, row) in kb.chunks_exact_mut(11).enumerate() {
+                    row[0] = self.ncgs[i] * self.rshift[i];
                 }
             }
             etype::ELAMBDA => {
@@ -428,8 +440,12 @@ impl Emis {
                 for q in 0..4 {
                     self.j[i * 4 + q] = kb[i * 11 + q];
                 }
-                for q in 0..self.nk {
-                    self.kcoef[i * self.nk + q] = kb[i * 11 + 4 + q];
+                // Fortran writes only the selected columns of the existing
+                // per-ray buffer, before rotating the polarization basis.
+                for (q, &enabled) in selected.iter().enumerate() {
+                    if enabled {
+                        self.kcoef[i * self.nk + q] = kb[i * 11 + 4 + q];
+                    }
                 }
             } else {
                 self.j[i] = kb[i * 11];

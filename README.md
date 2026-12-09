@@ -5,17 +5,23 @@ transfer code by [Jason Dexter](https://github.com/jadexter/grtrans)
 ([Dexter 2016](https://ui.adsabs.harvard.edu/abs/2016MNRAS.462..115D),
 [Dexter & Agol 2009](https://ui.adsabs.harvard.edu/abs/2009ApJ...696.1616D)).
 
-**Status: all five upstream regression problems are ported and validated,
-and every self-contained fluid model and emissivity is now ported**
-(THINDISK, FFJET, SPHACC, POWERLAW, HARM, SARIAF, PHATDISK, HOTSPOT,
-SCHNITTMAN, TOY; BB/FBB/BBPOL/lambda, POLSYNCHPL/SYNCHPL,
-POLSYNCHTH/SYNCHTHAV, BREMS/SYNCHTHBREMS/SYNCHTHAVNOABS, the HYBRID
-compositions, MAXJUTT/MAXCOMP and INTERP). FITS output is implemented and
-validated against the upstream reader. HARM matches its reference to 4.8e-2
-with the residual traced to a measured upstream integrator deviation on
-spiky GRMHD data (`docs/VALIDATION_PLAN.md` §3.1). See
-`docs/PORTING_MATRIX.md` for the per-module state and the remaining
-external-data / experimental blockers.
+## Fortran feature parity
+
+The comparison target is Jason Dexter’s GRTRANS at `c76cb11`. Choose the row that matches your calculation. Agreement for one model or solver applies to the tested inputs. [Upstream revision](https://github.com/jadexter/grtrans/tree/c76cb11) · [Source inventory](docs/SOURCE_INVENTORY.md) · [Detailed porting matrix](docs/PORTING_MATRIX.md)
+
+| Feature | Rust status | Evidence or remaining work |
+| --- | --- | --- |
+| Kerr geodesics and camera | Tested for the production ray-tracing path | Camera grids, ray samples, single pixels and inclusive pixel ranges have reference tests. |
+| Analytic and bundled models | Tested for specific configurations | THINDISK, FFJET, SPHACC, POWERLAW, SARIAF, PHATDISK, HOTSPOT, SCHNITTMAN and TOY have fixtures. Some upstream calculations require documented choices for undefined values. |
+| HARM simulation snapshots | Partial | The 2D single-snapshot reader works. The reference image differs by 4.8% against the upstream 1% tolerance. Multi-snapshot evolution is outstanding. |
+| NUMDISK temperature tables | Tested on a generated table | The reader accepts four-byte Fortran record markers and f32 data. A 4×4 polarized image agreed with the original executable on an 8×8 temperature table. A published simulation table remains to be tested. |
+| Other file-backed fluid models | Outstanding | Includes HARM3D, HARMPI, IHARM, KORAL variants, MB09 and THICKDISK. Readers and representative comparison data are needed. |
+| Emission and polarized transfer coefficients | Partial | Blackbody, synchrotron, bremsstrahlung, hybrid and tabulated cases have fixtures. RHO density emission and the seven `coefindx` switches are exercised by the [small-camera tests](crates/grtrans/tests/time_and_coefficients.rs). Binned electrons and external polarized tables still need coverage. |
+| Time series | Partial | `nt` and `dt` step the analytic hotspots. Tests compare three HOTSPOT and SCHNITTMAN frames with and without the `nload > 1` light-travel-time calculation. Partial cameras use zero for untraced arrival times, which upstream leaves uninitialized. File-backed snapshot sequences remain outstanding. |
+| Transfer solvers | Partial | DELO, formal and quadrature paths are implemented. The `lsoda` option uses a Rust substitute. A faithful ODEPACK solver and experimental spherical-Stokes behavior remain outstanding. |
+| Inputs, outputs and Python | Partial | The CLI reads namelists and writes FITS or plain binary. Python exposes images and rays. Full namelist and keyword coverage, extra per-ray quantities and upstream debug output remain outstanding. |
+
+The [validation notes](docs/VALIDATION_PLAN.md) give model-specific tolerances, solver differences and limitations. Historical Fortran variants outside the upstream build are listed in the source inventory.
 
 ## What GRTRANS computes
 

@@ -335,3 +335,18 @@ With the fixture inclination and 100 × 100 grid restored, varying only the disk
 | 10⁸ (fixture) | 42,571.54 | 7.99 × 10⁻⁹ |
 
 Observer distance was held fixed. The standard camera derives the inverse observer radius `u0` from the image-plane bounds. Changing the deck's `uout` would not independently vary the observer distance.
+
+## Partial cameras and arrival times
+
+For `nload > 1`, upstream `pgrtrans.f90` computes arrival times for pixels
+`i1:i2` and normalizes using the entire camera array. Upstream allocates
+`t0` without initializing the other pixels. This affects the emission time
+even on pixels inside the requested range.
+
+For a 6×6 SCHNITTMAN camera with the density emissivity, 200 samples,
+DELO, `i1=5`, `i2=36`, `nt=2` and `dt=5`, the first frame's summed Stokes I
+changed from 4.858×10¹⁴ to 3.574×10¹³ when the same Fortran executable on
+Linux ran with `MALLOC_PERTURB_=255` (zero-filled allocations). Rust uses
+zero for untraced arrival times. The regression compares both frame sums
+against that defined reference. The full-camera comparison covers the
+ordinary path where upstream assigns every entry.
