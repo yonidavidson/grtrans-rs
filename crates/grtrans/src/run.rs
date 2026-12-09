@@ -5,7 +5,7 @@
 use crate::driver::{trace_ray, TraceOptions};
 use crate::inputs::{freqs, mdots, mus, Inputs};
 use grtrans_geodesics::rays::{initialize_geodesic, initialize_pixels, GeokerrArgs};
-use grtrans_physics::fluid::{load_fluid_model, FluidArgs, ModelState, SourceParams};
+use grtrans_physics::fluid::{try_load_fluid_model, FluidArgs, ModelState, SourceParams};
 use rayon::prelude::*;
 use std::io::Write;
 use std::path::Path;
@@ -117,7 +117,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
         phiout: inp.fphiout,
         ..Default::default()
     };
-    let mut loaded = load_fluid_model(&inp.fname, inp.spin, &fargs);
+    let mut loaded = try_load_fluid_model(&inp.fname, inp.spin, &fargs)?;
 
     if matches!(loaded.state, ModelState::None) {
         return Err(format!("unsupported fluid model fname={:?}", inp.fname));

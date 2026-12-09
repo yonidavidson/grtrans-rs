@@ -127,12 +127,15 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
     inp.cflag = i64_kw(kw, "cflag", inp.cflag as i64)? as i32;
     inp.fdfile = str_kw(kw, "jdfile", &inp.fdfile)?;
     inp.fdfile = str_kw(kw, "dfile", &inp.fdfile)?;
+    inp.fdfile = str_kw(kw, "fdfile", &inp.fdfile)?;
     inp.fhfile = str_kw(kw, "hfile", &inp.fhfile)?;
     inp.fhfile = str_kw(kw, "hhfile", &inp.fhfile)?;
     inp.fsim = str_kw(kw, "fsim", &inp.fsim)?;
     inp.fmdot = f64_kw(kw, "tmdot", inp.fmdot)?;
     inp.ftscl = f64_kw(kw, "ntscl", inp.ftscl)?;
+    inp.ftscl = f64_kw(kw, "ftscl", inp.ftscl)?;
     inp.frscl = f64_kw(kw, "nrscl", inp.frscl)?;
+    inp.frscl = f64_kw(kw, "frscl", inp.frscl)?;
     inp.frin = f64_kw(kw, "frin", inp.frin)?;
     inp.frout = f64_kw(kw, "frout", inp.frout)?;
     inp.sigcut = f64_kw(kw, "sigcut", inp.sigcut)?;

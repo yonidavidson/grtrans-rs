@@ -3,6 +3,7 @@
 pub mod ffjet;
 pub mod harm;
 pub mod hotspot;
+pub mod numdisk;
 pub mod phatdisk;
 pub mod powerlaw;
 pub mod sariaf;

@@ -12,6 +12,7 @@
 use crate::models::ffjet::{self, FfjetData};
 use crate::models::harm::{self, HarmData};
 use crate::models::hotspot::{self, HotspotState};
+use crate::models::numdisk::Numdisk;
 use crate::models::phatdisk::{self, PhatdiskState};
 use crate::models::powerlaw::{self, PowerlawState};
 use crate::models::sariaf::{self, SariafState};
@@ -171,6 +172,7 @@ pub enum ModelState {
     #[default]
     None,
     Thindisk(ThindiskState),
+    Numdisk(Arc<Numdisk>),
     Ffjet(Arc<FfjetData>),
     Sphacc,
     Powerlaw(PowerlawState),
@@ -247,6 +249,7 @@ pub fn initialize_fluid_model(loaded: &LoadedFluid, nup: usize) -> Fluid {
     f.b = vec![FourVector::flat([0.0; 4]); nup];
     f.rho = vec![0.0; nup];
     match loaded.name.as_str() {
+        "NUMDISK" => f.model = model::NUMDISK,
         "THINDISK" => {
             f.model = model::THINDISK;
         }
@@ -301,7 +304,20 @@ pub fn initialize_fluid_model(loaded: &LoadedFluid, nup: usize) -> Fluid {
 
 /// Upstream `load_fluid_model` (only the ported models act).
 pub fn load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> LoadedFluid {
-    match fname {
+    try_load_fluid_model(fname, a, args).unwrap_or_else(|err| panic!("{err}"))
+}
+
+pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<LoadedFluid, String> {
+    Ok(match fname {
+        "NUMDISK" => {
+            let path = std::path::Path::new(&args.dfile);
+            let disk = Numdisk::read(path, args.tscl as f32, args.rscl as f32)
+                .map_err(|err| format!("could not load NUMDISK table {}: {err}", path.display()))?;
+            LoadedFluid {
+                name: fname.into(),
+                state: ModelState::Numdisk(Arc::new(disk)),
+            }
+        }
         "THINDISK" => {
             let mut state = ThindiskState::default();
             thindisk::init_thindisk(
@@ -428,7 +444,7 @@ pub fn load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> LoadedFluid {
             name: fname.to_string(),
             state: ModelState::None,
         },
-    }
+    })
 }
 
 /// Upstream `get_fluid_vars` (array version): fill fluid variables along a
@@ -441,6 +457,7 @@ pub fn get_fluid_vars(
     f: &mut Fluid,
 ) {
     match (&mut loaded.state, f.model) {
+        (ModelState::Numdisk(disk), model::NUMDISK) => disk.fluid_vars(x, k, a as f32, f),
         (ModelState::Thindisk(state), model::THINDISK) => {
             thindisk::get_thindisk_fluidvars(state, x, k, a as f32, f)
         }
@@ -495,7 +512,7 @@ pub fn convert_fluid_vars(
 ) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
     let n = f.npts;
     match f.model {
-        model::THINDISK => {
+        model::THINDISK | model::NUMDISK => {
             // convert_fluidvars_thindisk: tcgs=f%rho, ncgs=1
             let tcgs: Vec<f64> = f.rho.iter().map(|v| *v as f64).collect();
             (vec![1.0; n], vec![0.0; n], vec![0.0; n], tcgs)

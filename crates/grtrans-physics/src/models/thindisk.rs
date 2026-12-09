@@ -42,6 +42,19 @@ pub fn init_thindisk(state: &mut ThindiskState, a: f32, mdot: f32, mbh: f32, rin
     state.rout = rout;
 }
 
+pub(super) fn orbital_frequency(ri: f32, thi: f32, a: f32, rms: f32) -> f32 {
+    let d = ri * ri - 2.0 * ri + a * a;
+    let lc = (rms * rms - 2.0 * a * rms.sqrt() + a * a) / (rms.powf(1.5) - 2.0 * rms.sqrt() + a);
+    let hc = (2.0 * ri - a * lc) / d;
+    let ar = (ri * ri + a * a).powf(2.0) - a * a * d * thi.sin().powi(2);
+    let om = 2.0 * a * ri / ar;
+    if ri > rms {
+        (1.0 / (ri.powf(3.0 / 2.0) + a)).max(om)
+    } else {
+        ((lc + a * hc) / (ri * ri + 2.0 * ri * (1.0 + hc))).max(om)
+    }
+}
+
 /// Upstream `thindisk_vals`: returns `(T, omega)` per input point.
 ///
 /// `state.rin` is updated to `max(rms, rin)` as upstream does.
@@ -83,17 +96,7 @@ pub fn thindisk_vals(
         let thi = th[i];
         let b = 1.0f32 - 3.0 / ri + 2.0 * a / ri.powf(3.0 / 2.0);
         let kc = krolikc(ri as f64, a as f64) as f32;
-        let d = ri * ri - 2.0 * ri + a * a;
-        let lc =
-            (rms * rms - 2.0 * a * rms.sqrt() + a * a) / (rms.powf(1.5) - 2.0 * rms.sqrt() + a);
-        let hc = (2.0 * ri - a * lc) / d;
-        let ar = (ri * ri + a * a).powf(2.0) - a * a * d * thi.sin().powi(2);
-        let om = 2.0 * a * ri / ar;
-        omega[i] = if ri > rms {
-            (1.0 / (ri.powf(3.0 / 2.0) + a)).max(om)
-        } else {
-            ((lc + a * hc) / (ri * ri + 2.0 * ri * (1.0 + hc))).max(om)
-        };
+        omega[i] = orbital_frequency(ri, thi, a, rms);
         t[i] = if ri > rin && ri < rout {
             // T=T0*(kc/b/r**3.)**(1./4.) evaluated in single precision
             t0 * (kc / b / ri.powf(3.0)).powf(1.0 / 4.0)
