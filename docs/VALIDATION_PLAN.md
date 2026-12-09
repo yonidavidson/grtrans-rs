@@ -363,10 +363,14 @@ this discrete time selection and bilinear spatial interpolation.
 
 The Python regression takes every eighth cell in each dimension of the
 shipped 256×256 dump and writes a sequence on that common 32×32 grid.
-Only density and header time change across dumps. With RHO, DELO and a
+Density, internal energy, magnetic field and header time vary across dumps. With RHO, DELO and a
 4×4 camera at 2.3×10¹¹ Hz, every tested frame agreed with the Fortran
 executable to within 7×10⁻⁸ in normalized absolute pixel error. The
 cases include `fnt=1, dt=10`, `fnt=2, dt=20, nload=2`, and
 `fnt=3, dt=40` with a dump spacing of 20. This checks snapshot selection,
-including overlapping windows. A production sequence with evolving
-velocities and magnetic fields remains to be compared.
+including overlapping windows. With `POLSYNCHTH`, the maximum per-frame
+normalized error over all four Stokes components was 1.51×10⁻⁶ for the
+two-dump window. Upstream shifts stored velocity components on advance but
+omits the separate `u0_arr` copy. Rust keeps each complete snapshot together.
+The test keeps the original velocity field fixed. A production sequence with
+evolving velocities remains to be compared.
