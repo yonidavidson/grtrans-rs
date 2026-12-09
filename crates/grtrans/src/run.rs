@@ -1,7 +1,6 @@
 //! Image orchestration: camera setup, parallel pixel loop, binary output.
 //!
-//! Mirrors `pgrtrans.f90` / `grtrans.f90` for the single-time-step case
-//! (the time-dependent fluid advance is not ported).
+//! Mirrors the inclination, time, accretion-rate and frequency loops in upstream GRTRANS.
 
 use crate::driver::{trace_ray, TraceOptions};
 use crate::inputs::{freqs, mdots, mus, Inputs};
@@ -31,6 +30,15 @@ pub fn run(inp: &Inputs) -> Vec<Image> {
 
 /// Run an image calculation, returning an input error for invalid camera bounds or an unsupported fluid model.
 pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
+    if inp.coefindx.iter().any(|&flag| flag != 0 && flag != 1) {
+        return Err("coefindx entries must be 0 or 1".into());
+    }
+    if inp.nt < 1 {
+        return Err("nt must be positive".into());
+    }
+    if inp.fname == "HARM" && (inp.nt > 1 || inp.fnt > 1) {
+        return Err("HARM time evolution requires a multi-snapshot reader".into());
+    }
     let [nx, ny, steps] = inp.nn;
     let dimension = |value| {
         usize::try_from(value)
@@ -130,6 +138,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     }
     let opts = TraceOptions {
         ename: inp.ename.clone(),
+        coefindx: inp.coefindx.map(|flag| flag == 1),
         iname: inp.iname.clone(),
         nvals,
         freqs: freq_grid.clone(),
@@ -139,7 +148,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
 
     let mut images = Vec::new();
     for &mu0 in &mu_grid {
-        let args: GeokerrArgs = initialize_pixels(
+        let mut args: GeokerrArgs = initialize_pixels(
             inp.use_geokerr,
             inp.standard,
             mu0,
@@ -157,58 +166,92 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
             nphi,
             nup,
         );
-        for &mdot in &mdot_grid {
-            let sp = SourceParams {
-                nfac: inp.ftscl,
-                bfac: inp.frscl,
-                mbh: inp.mbh,
-                mdot,
-                p1: inp.p1,
-                p2: inp.p2,
-                gmax: inp.gmax,
-                gminval: inp.gmin,
-                jetalphaval: inp.jetalpha,
-                muval: inp.muval,
-                sigcut: inp.sigcut,
-                gmin: vec![inp.gmin; nup],
-                mu: vec![inp.muval; nup],
-                jetalpha: vec![inp.jetalpha; nup],
-                type_: 0,
-            };
-            // parallel over pixels (each ray is independent; results are
-            // deterministic and order-preserving)
-            let results: Vec<(usize, Vec<f64>)> = pixels
+        if inp.nload > 1 {
+            // initialize_geo_tabs disables extra turning-point samples for the
+            // timing pass and leaves them disabled for the subsequent trace.
+            args.nup = 1;
+            args.kext = 0;
+            args.next = 0;
+            args.mufill = 0;
+            let arrival_times: Vec<f64> = pixels
                 .clone()
                 .into_par_iter()
-                .map(|i| {
-                    let (ray, status) = initialize_geodesic(&args, i);
-                    let mut loaded_local = loaded.clone();
-                    let vals = trace_ray(&mut loaded_local, &ray, status, &sp, &opts, false);
-                    (i, vals)
+                .map(|pixel| {
+                    let (ray, _) = initialize_geodesic(&args, pixel);
+                    ray.x.first().map_or(0.0, |x| x.data[0])
                 })
                 .collect();
-            // merge the per-model state mutations (THINDISK's rin update is
-            // the only one and is idempotent across identical rays)
-            let _ = &mut loaded;
-
-            for k in 0..freq_grid.len() {
-                let mut img = Image {
-                    nx: nro,
-                    ny: nphi,
-                    nvals,
-                    nu: freq_grid[k],
-                    ab: vec![[0.0; 2]; npix],
-                    ivals: vec![0.0f32; npix * nvals],
+            args.t0[pixels.clone()].copy_from_slice(&arrival_times);
+            let latest = args.t0.iter().copied().fold(0.0, f64::max);
+            for t in &mut args.t0 {
+                *t = if *t > 0.0 { *t - latest } else { 0.0 };
+            }
+            let earliest = args.t0.iter().copied().fold(0.0, f64::min);
+            for t in &mut args.t0 {
+                *t -= earliest;
+            }
+            args.nup = nup;
+        }
+        for frame in 0..inp.nt {
+            for &mdot in &mdot_grid {
+                let sp = SourceParams {
+                    nfac: inp.ftscl,
+                    bfac: inp.frscl,
+                    mbh: inp.mbh,
+                    mdot,
+                    p1: inp.p1,
+                    p2: inp.p2,
+                    gmax: inp.gmax,
+                    gminval: inp.gmin,
+                    jetalphaval: inp.jetalpha,
+                    muval: inp.muval,
+                    sigcut: inp.sigcut,
+                    gmin: vec![inp.gmin; nup],
+                    mu: vec![inp.muval; nup],
+                    jetalpha: vec![inp.jetalpha; nup],
+                    type_: 0,
                 };
-                for (i, p) in args.pixels.iter().enumerate() {
-                    img.ab[i] = [p.alpha as f32, p.beta as f32];
-                }
-                for (i, vals) in &results {
-                    for q in 0..nvals {
-                        img.ivals[i * nvals + q] = vals[k * nvals + q] as f32;
+                // parallel over pixels (each ray is independent; results are
+                // deterministic and order-preserving)
+                let results: Vec<(usize, Vec<f64>)> = pixels
+                    .clone()
+                    .into_par_iter()
+                    .map(|i| {
+                        let (ray, status) = initialize_geodesic(&args, i);
+                        let mut loaded_local = loaded.clone();
+                        let vals = trace_ray(&mut loaded_local, &ray, status, &sp, &opts, false);
+                        (i, vals)
+                    })
+                    .collect();
+
+                for k in 0..freq_grid.len() {
+                    let mut img = Image {
+                        nx: nro,
+                        ny: nphi,
+                        nvals,
+                        nu: freq_grid[k],
+                        ab: vec![[0.0; 2]; npix],
+                        ivals: vec![0.0f32; npix * nvals],
+                    };
+                    for (i, p) in args.pixels.iter().enumerate() {
+                        img.ab[i] = [p.alpha as f32, p.beta as f32];
                     }
+                    for (i, vals) in &results {
+                        for q in 0..nvals {
+                            img.ivals[i * nvals + q] = vals[k * nvals + q] as f32;
+                        }
+                    }
+                    images.push(img);
                 }
-                images.push(img);
+            }
+            if frame + 1 < inp.nt {
+                // Both Fortran hotspot routines take dt in single precision.
+                let dt = inp.dt as f32;
+                match &mut loaded.state {
+                    ModelState::Hotspot(spot) => spot.tspot = f64::from(spot.tspot as f32 - dt),
+                    ModelState::Schnittman(spot) => spot.tspot = f64::from(spot.tspot as f32 + dt),
+                    _ => {}
+                }
             }
         }
     }

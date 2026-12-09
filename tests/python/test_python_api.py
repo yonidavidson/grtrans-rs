@@ -54,6 +54,21 @@ def main() -> int:
         else:
             raise AssertionError(f"invalid camera inputs accepted: {overrides}")
 
+    # A static disk repeats at every time sample, with frequency varying fastest.
+    _, frames, frame_nu = gt.run_image(**{**camera, "nn": [1, 1, 1], "nt": 3, "nmu": 1,
+                                        "nfreq": 2, "fmax": 2 * camera["fmin"]})
+    assert frames.shape == (1, 4, 6)
+    np.testing.assert_array_equal(frame_nu, np.tile(frame_nu[:2], 3))
+    assert frame_nu[0] < frame_nu[1]
+    np.testing.assert_array_equal(frames, np.tile(frames[:, :, :2], (1, 1, 3)))
+    for flags in ([1] * 6, [2] * 7):
+        try:
+            gt.run_image(**camera, coefindx=flags)
+        except ValueError as error:
+            assert "coefindx" in str(error)
+        else:
+            raise AssertionError(f"invalid coefindx accepted: {flags}")
+
     # single geodesic ray
     x, k, lam = gt.geodesic_ray(
         alpha=-10.4, beta=-9.75, mu0=0.6428, spin=0.9375, standard=1, uout=0.04, nup=25

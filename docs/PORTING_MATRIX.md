@@ -53,6 +53,7 @@ Documented upstream quirks reproduced or resolved:
 | HYBRIDTH / HYBRIDPL / HYBRIDTHPL | `physics::emissivity` | done | compositions of polsynchth/polsynchpl; `test_emis_extra` ≤2.0e-12 + POWERLAW end-to-end 6.8e-4 for all three |
 | MAXJUTT / MAXCOMP (`calc_maxjutt.f90`, `calc_maxcomp.f90`) | `physics::maxwell` | done | weighted polsynchth ladder; `test_maxwell` fixture 1.1e-12 (incl. MAXCOMP selection) + MAXJUTT end-to-end on POWERLAW 6.6e-4 (delta=2, 6 weights) |
 | `INTERP` (`interpemis_noabs`) | `physics::emissivity::interpemis_noabs` | done | log-log interpolation incl. the f32 arithmetic; `test_interp` bit-exact; below-grid clamped (upstream OOB NaN). INTERPPOL needs external tables (blocked) |
+| `rhoemis` and `coefindx` | `physics::emissivity` | tested cases | Density emission on SCHNITTMAN; all-on, all-off and Faraday-disabled FFJET comparisons against upstream. |
 
 ## Fluid models
 
@@ -87,12 +88,13 @@ Documented upstream quirks reproduced or resolved:
 
 | Upstream | Rust item | Status | Notes |
 | --- | --- | --- | --- |
-| `grtrans_driver.f90` | `grtrans::driver` | done | single-point and integrated paths validated (THINDISK, FFJET ray chain) |
+| `grtrans_driver.f90` | `grtrans::driver` | partial (extra diagnostics outstanding) | single-point and integrated paths validated (THINDISK, FFJET ray chain) |
+| `pgrtrans.f90` time loop and `initialize_geo_tabs` | `grtrans::run` | partial | `nt`, `dt` and `nload` tested on both analytic hotspots. Multi-snapshot HARM and the other file-backed evolutions remain outstanding. |
 | `read_inputs.f90` | `grtrans::cli` (in progress) | partial | namelist parsing |
 | FITS output (`camera.f90` `kwrite_raytrace_camera`, cflag=1) | `grtrans::fits::write_fits` | done | dependency-free writer (2880-byte blocks, big-endian f32); primary + one IMAGE extension per frequency, NX/NY/NU at positional cards 6/7/8 as the upstream Python reader assumes. Validated with astropy + the upstream reader logic on THINDISK (1.14e-7, ab exact) and a structural round-trip test |
-| plain binary output | — | pending | |
-| `grtrans.f90`/`grtrans_program.f90` | `grtrans` CLI | partial | orchestrator in place, `files.in` entry pending |
-| `pgrtrans.f90` | `grtrans-python` | pending | PyO3 skeleton only |
+| plain binary output | `grtrans::run::write_binary` | partial | CLI THINDISK binary regression. Full upstream key/header coverage remains outstanding. |
+| `grtrans.f90`/`grtrans_program.f90` | `grtrans` CLI | partial | tested `files.in` entry, FITS and binary output |
+| `pgrtrans.f90` | `grtrans-python` | partial | PyO3 image and single-ray entry points tested; full argument coverage outstanding |
 
 ## Intentional omissions (n/a)
 

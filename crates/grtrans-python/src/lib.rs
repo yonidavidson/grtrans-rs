@@ -96,9 +96,19 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
     inp.extra = i64_kw(kw, "extra", inp.extra as i64)? as i32;
     inp.debug = i64_kw(kw, "debug", inp.debug as i64)? as i32;
     inp.fname = str_kw(kw, "fname", &inp.fname)?;
+    inp.dt = f64_kw(kw, "dt", inp.dt)?;
+    inp.nt = i64_kw(kw, "nt", inp.nt)?;
+    inp.nload = i64_kw(kw, "nload", inp.nload)?;
+    inp.fnt = i64_kw(kw, "fnt", inp.fnt)?;
     inp.nmdot = i64_kw(kw, "nmdot", inp.nmdot)?;
     inp.mdotmin = f64_kw(kw, "mdotmin", inp.mdotmin)?;
     inp.mdotmax = f64_kw(kw, "mdotmax", inp.mdotmax)?;
+    if let Some(flags) = kw.get_item("coefindx")? {
+        let flags: Vec<i64> = flags.extract()?;
+        inp.coefindx = flags
+            .try_into()
+            .map_err(|_| PyValueError::new_err("coefindx must have 7 values"))?;
+    }
     inp.ename = str_kw(kw, "ename", &inp.ename)?;
     inp.mbh = f64_kw(kw, "mbh", inp.mbh)?;
     inp.nfreq = i64_kw(kw, "nfreq", inp.nfreq)?;
