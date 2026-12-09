@@ -46,6 +46,9 @@
     "test_schnittman_fluid.txt": {
       "sha256": "f1015ad941803d6250bf6771ab4e6f430feec18ea297869cc6810c75bda8289e"
     },
+    "test_sympolemisth.txt": {
+      "sha256": "6309f2d2ffaa45b3560f65dead36570256b276b11311475083e81b7ec8641cbf"
+    },
     "test_toy_fluid.txt": {
       "sha256": "c922adc4d0793145053e1fbd58038a9125cebfc3661200c8932dcee2def8d253"
     },

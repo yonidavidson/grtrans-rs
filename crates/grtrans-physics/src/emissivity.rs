@@ -6,7 +6,9 @@
 //! driver.
 
 use crate::maxwell::{calc_maxcomp, calc_maxjutt};
-use crate::polsynch::{bnu, brememis_heroic, polsynchpl, polsynchth, synchemis, synchpl};
+use crate::polsynch::{
+    bnu, brememis_heroic, polsynchpl, polsynchth, sympolemisth, synchemis, synchpl,
+};
 use grtrans_core::chandra::interp_chandra_tab24_f32;
 
 /// Upstream emissivity type constants (`emis.f90` lines 10-17).
@@ -29,6 +31,7 @@ pub mod etype {
     pub const ESYNCHTHAVNOABS: i32 = 18;
     pub const EMAXJUTT: i32 = 19;
     pub const EMAXCOMP: i32 = 20;
+    pub const EPOLSYNCHSYMTH: i32 = 21;
 }
 
 /// Upstream `emis_params`.
@@ -96,6 +99,7 @@ impl Emis {
             freqarr: Vec::new(),
         };
         e.type_ = match ename {
+            "POLSYNCHSYMTH" => etype::EPOLSYNCHSYMTH,
             "POLSYNCHTH" => etype::EPOLSYNCHTH,
             "SYNCHTHAV" => etype::ESYNCHTHAV,
             "POLSYNCHPL" => etype::EPOLSYNCHPL,
@@ -122,6 +126,7 @@ impl Emis {
         };
         e.neq = match e.type_ {
             etype::EPOLSYNCHTH
+            | etype::EPOLSYNCHSYMTH
             | etype::EPOLSYNCHPL
             | etype::EBBPOL
             | etype::EHYBRIDTH
@@ -153,7 +158,7 @@ impl Emis {
                 self.bcgs = vec![0.0; npts];
                 self.p = vec![0.0; npts];
             }
-            etype::EPOLSYNCHTH | etype::ESYNCHTHAV => {
+            etype::EPOLSYNCHTH | etype::EPOLSYNCHSYMTH | etype::ESYNCHTHAV => {
                 self.ncgs = vec![0.0; npts];
                 self.tcgs = vec![0.0; npts];
                 self.bcgs = vec![0.0; npts];
@@ -198,7 +203,7 @@ impl Emis {
                 self.bcgs = bcgs.to_vec();
                 self.tcgs = tcgs.to_vec();
             }
-            etype::EPOLSYNCHTH | etype::ESYNCHTHAV => {
+            etype::EPOLSYNCHTH | etype::EPOLSYNCHSYMTH | etype::ESYNCHTHAV => {
                 self.ncgs = ncgs.to_vec();
                 self.bcgs = bcgs.to_vec();
                 self.tcgs = tcgs.to_vec();
@@ -292,8 +297,13 @@ impl Emis {
                     kb[i * 11] = 1.0;
                 }
             }
-            etype::EPOLSYNCHTH => {
-                let out = polsynchth(nu, &self.ncgs, &self.bcgs, &self.tcgs, &self.incang);
+            etype::EPOLSYNCHTH | etype::EPOLSYNCHSYMTH => {
+                let fit = if self.type_ == etype::EPOLSYNCHTH {
+                    polsynchth
+                } else {
+                    sympolemisth
+                };
+                let out = fit(nu, &self.ncgs, &self.bcgs, &self.tcgs, &self.incang);
                 for (i, row) in out.iter().enumerate() {
                     kb[i * 11..i * 11 + 11].copy_from_slice(row);
                 }

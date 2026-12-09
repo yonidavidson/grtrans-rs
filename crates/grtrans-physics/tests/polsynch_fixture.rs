@@ -160,3 +160,27 @@ fn polsynchpl_point0_matches_fortran_exactly() {
         );
     }
 }
+
+#[test]
+fn pandya_thermal_coefficients_match_fortran() {
+    let fixture = include_str!("../../../reference/fixtures/fortran/test_sympolemisth.txt");
+    for line in fixture.lines() {
+        let values: Vec<f64> = line
+            .split_whitespace()
+            .map(|s| s.parse().unwrap())
+            .collect();
+        assert_eq!(values.len(), 16);
+        let mut e = grtrans_physics::emissivity::Emis::select("POLSYNCHSYMTH");
+        e.initialize(1, &[1.0], &values[4..5], &[0.0]);
+        e.assign_synch_params(&values[1..2], &[], &values[2..3], &values[3..4]);
+        e.calc_emissivity(&values[..1]);
+        assert_eq!((e.neq, e.nk), (4, 7));
+        for (column, (&got, &expected)) in e.j.iter().chain(&e.kcoef).zip(&values[5..]).enumerate()
+        {
+            assert!(
+                rel(got, expected) < 1e-8,
+                "column {column}: {got:e} vs {expected:e}"
+            );
+        }
+    }
+}

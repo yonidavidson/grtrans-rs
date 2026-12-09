@@ -350,10 +350,66 @@ pub fn ipx(x: f64) -> f64 {
         * (-1.8899 * (x.ln() / 3.0).exp()).exp()
 }
 
+// Shared by the two upstream thermal emission fits.
+fn thermal_faraday(nu: f64, density: f64, field: f64, thetae: f64, angle: f64) -> (f64, f64) {
+    use grtrans_core::bessel::{besselk, besselk0, besselk1};
+    let sin_th = angle.sin();
+    let wp2 = 4.0 * PI * density * EC * EC / ME;
+    let omega0 = EC * field / ME / C;
+    let xarg = thetae * (2.0f64.sqrt() * sin_th * (1e3 * omega0 / 2.0 / PI / nu)).sqrt();
+    let (eps11m22, eps12);
+    if thetae > 1e-2 {
+        let k1k2 = besselk1(1.0 / thetae) / besselk(2, 1.0 / thetae);
+        eps11m22 = jffunc(xarg) * wp2 * omega0 * omega0 / (2.0 * PI * nu).powi(4)
+            * (k1k2 + 6.0 * thetae)
+            * sin_th
+            * sin_th;
+        let step = 0.5 + 0.5 * ((thetae - 1.0) / 0.05).tanh();
+        eps12 = wp2 * omega0 / (2.0 * PI * nu).powi(3)
+            * (besselk0(1.0 / thetae) - step * shgmfunc(xarg))
+            / besselk(2, 1.0 / thetae)
+            * angle.cos();
+    } else {
+        eps11m22 = jffunc(xarg) * wp2 * omega0 * omega0 / (2.0 * PI * nu).powi(4)
+            * (1.0 + 6.0 * thetae)
+            * sin_th
+            * sin_th;
+        eps12 = wp2 * omega0 / (2.0 * PI * nu).powi(3) * angle.cos();
+    }
+    let rhov = 2.0 * PI * nu / C * eps12;
+    let rhoq = 2.0 * PI * nu / 2.0 / C * eps11m22;
+    (rhoq, rhov)
+}
+
+/// Pandya et al. (2016) thermal polarized synchrotron fit, upstream sympolemisth.
+pub fn sympolemisth(nu: &[f64], n: &[f64], b: &[f64], t: &[f64], theta: &[f64]) -> Vec<[f64; 11]> {
+    let mut out = vec![[0.0; 11]; nu.len()];
+    for (i, row) in out.iter_mut().enumerate() {
+        let thetae = K * t[i] / ME / C.powi(2) + 1e-10;
+        let nuc = EC * b[i] / ME / C / 2.0 / PI + 1.0;
+        let sin_th = theta[i].sin();
+        let x = nu[i] / (2.0 / 9.0 * nuc * thetae.powi(2) * sin_th);
+        let x_sixth = 2.0f64.powf(11.0 / 12.0) * x.powf(1.0 / 6.0);
+        let temp_fit = thetae.powf(24.0 / 25.0);
+        let q_ratio = (7.0 * temp_fit + 35.0) / (10.0 * temp_fit + 75.0);
+        let factor = n[i] * EC.powi(2) / C * nuc * (-x.cbrt()).exp();
+        let common = 2.0f64.sqrt() * PI / 27.0 * sin_th;
+        row[0] = factor * common * (x.sqrt() + x_sixth).powi(2);
+        row[1] = factor * common * (x.sqrt() + q_ratio * x_sixth).powi(2);
+        row[3] = factor * (37.0 - 87.0 * (theta[i] - 28.0 / 25.0).sin()) / 100.0 / (thetae + 1.0)
+            * (1.0 + (thetae.powf(3.0 / 5.0) / 25.0 + 0.7) * x.powf(9.0 / 25.0)).powf(5.0 / 3.0);
+        let blackbody = bnu(&[t[i]], nu[i])[0];
+        for q in [0, 1, 3] {
+            row[q + 4] = row[q] / blackbody;
+        }
+        (row[8], row[10]) = thermal_faraday(nu[i], n[i], b[i], thetae, theta[i]);
+    }
+    out
+}
+
 /// Upstream `polsynchth`: polarized thermal synchrotron coefficients
 /// (11 outputs per point).
 pub fn polsynchth(nu: &[f64], n: &[f64], b: &[f64], t: &[f64], theta: &[f64]) -> Vec<[f64; 11]> {
-    use grtrans_core::bessel::{besselk, besselk0, besselk1};
     let np = nu.len();
     let mut out = vec![[0.0f64; 11]; np];
     let thetaemin = 1e-10;
@@ -375,30 +431,7 @@ pub fn polsynchth(nu: &[f64], n: &[f64], b: &[f64], t: &[f64], theta: &[f64]) ->
         let av = jv / bnutnu;
         let au = ju / bnutnu;
         let rhou = au;
-        let wp2 = 4.0 * PI * n[i] * EC * EC / ME;
-        let omega0 = EC * b[i] / ME / C;
-        let xarg = thetae * (2.0f64.sqrt() * sin_th * (1e3 * omega0 / 2.0 / PI / nu[i])).sqrt();
-        let (eps11m22, eps12);
-        if thetae > 1e-2 {
-            let k1k2 = besselk1(1.0 / thetae) / besselk(2, 1.0 / thetae);
-            eps11m22 = jffunc(xarg) * wp2 * omega0 * omega0 / (2.0 * PI * nu[i]).powi(4)
-                * (k1k2 + 6.0 * thetae)
-                * sin_th
-                * sin_th;
-            let step = 0.5 + 0.5 * ((thetae - 1.0) / 0.05).tanh();
-            eps12 = wp2 * omega0 / (2.0 * PI * nu[i]).powi(3)
-                * (besselk0(1.0 / thetae) - step * shgmfunc(xarg))
-                / besselk(2, 1.0 / thetae)
-                * theta[i].cos();
-        } else {
-            eps11m22 = jffunc(xarg) * wp2 * omega0 * omega0 / (2.0 * PI * nu[i]).powi(4)
-                * (1.0 + 6.0 * thetae)
-                * sin_th
-                * sin_th;
-            eps12 = wp2 * omega0 / (2.0 * PI * nu[i]).powi(3) * theta[i].cos();
-        }
-        let rhov = 2.0 * PI * nu[i] / C * eps12;
-        let rhoq = 2.0 * PI * nu[i] / 2.0 / C * eps11m22;
+        let (rhoq, rhov) = thermal_faraday(nu[i], n[i], b[i], thetae, theta[i]);
         out[i] = [ji, jq, ju, jv, ai, aq, au, av, rhoq, rhou, rhov];
     }
     out
