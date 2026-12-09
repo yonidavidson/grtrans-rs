@@ -99,6 +99,9 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
     inp.dt = f64_kw(kw, "dt", inp.dt)?;
     inp.nt = i64_kw(kw, "nt", inp.nt)?;
     inp.nload = i64_kw(kw, "nload", inp.nload)?;
+    inp.findf = i64_kw(kw, "hindf", inp.findf)?;
+    inp.findf = i64_kw(kw, "findf", inp.findf)?;
+    inp.fnt = i64_kw(kw, "hnt", inp.fnt)?;
     inp.fnt = i64_kw(kw, "fnt", inp.fnt)?;
     inp.nmdot = i64_kw(kw, "nmdot", inp.nmdot)?;
     inp.mdotmin = f64_kw(kw, "mdotmin", inp.mdotmin)?;
@@ -127,6 +130,7 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
     inp.cflag = i64_kw(kw, "cflag", inp.cflag as i64)? as i32;
     inp.fdfile = str_kw(kw, "jdfile", &inp.fdfile)?;
     inp.fdfile = str_kw(kw, "dfile", &inp.fdfile)?;
+    inp.fdfile = str_kw(kw, "hdfile", &inp.fdfile)?;
     inp.fdfile = str_kw(kw, "fdfile", &inp.fdfile)?;
     inp.fhfile = str_kw(kw, "hfile", &inp.fhfile)?;
     inp.fhfile = str_kw(kw, "hhfile", &inp.fhfile)?;

@@ -350,3 +350,23 @@ Linux ran with `MALLOC_PERTURB_=255` (zero-filled allocations). Rust uses
 zero for untraced arrival times. The regression compares both frame sums
 against that defined reference. The full-camera comparison covers the
 ordinary path where upstream assigns every entry.
+
+## HARM snapshot time series
+
+`fnt` is the number of formatted dumps in memory, newest first from
+`findf`. The time between the newest two headers determines the simulation
+step. A one-dump window uses the upstream default of 20. Fractional observer
+steps accumulate until a new dump is due. Upstream `harm_vals` chooses the
+snapshot for each ray point using Kerr–Schild look-back time and sets the
+fractional **time** interpolation weight to zero. The Rust port preserves
+this discrete time selection and bilinear spatial interpolation.
+
+The Python regression takes every eighth cell in each dimension of the
+shipped 256×256 dump and writes a sequence on that common 32×32 grid.
+Only density and header time change across dumps. With RHO, DELO and a
+4×4 camera at 2.3×10¹¹ Hz, every tested frame agreed with the Fortran
+executable to within 7×10⁻⁸ in normalized absolute pixel error. The
+cases include `fnt=1, dt=10`, `fnt=2, dt=20, nload=2`, and
+`fnt=3, dt=40` with a dump spacing of 20. This checks snapshot selection,
+including overlapping windows. A production sequence with evolving
+velocities and magnetic fields remains to be compared.

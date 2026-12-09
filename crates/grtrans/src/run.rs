@@ -36,8 +36,9 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     if inp.nt < 1 {
         return Err("nt must be positive".into());
     }
-    if inp.fname == "HARM" && (inp.nt > 1 || inp.fnt > 1) {
-        return Err("HARM time evolution requires a multi-snapshot reader".into());
+    if inp.fname == "HARM" && (i32::try_from(inp.findf).is_err() || i32::try_from(inp.fnt).is_err())
+    {
+        return Err("HARM findf and fnt exceed the supported integer range".into());
     }
     let [nx, ny, steps] = inp.nn;
     let dimension = |value| {
@@ -117,7 +118,11 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
         phiout: inp.fphiout,
         ..Default::default()
     };
-    let mut loaded = try_load_fluid_model(&inp.fname, inp.spin, &fargs)?;
+    let mut loaded = if inp.fname == "HARM" && inp.nt > 1 {
+        grtrans_physics::fluid::load_harm_series(&fargs)?
+    } else {
+        try_load_fluid_model(&inp.fname, inp.spin, &fargs)?
+    };
 
     if matches!(loaded.state, ModelState::None) {
         return Err(format!("unsupported fluid model fname={:?}", inp.fname));
@@ -248,6 +253,9 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                 // Both Fortran hotspot routines take dt in single precision.
                 let dt = inp.dt as f32;
                 match &mut loaded.state {
+                    ModelState::HarmSeries(window) => {
+                        std::sync::Arc::make_mut(window).advance(inp.dt)?
+                    }
                     ModelState::Hotspot(spot) => spot.tspot = f64::from(spot.tspot as f32 - dt),
                     ModelState::Schnittman(spot) => spot.tspot = f64::from(spot.tspot as f32 + dt),
                     _ => {}

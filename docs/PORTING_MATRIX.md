@@ -72,7 +72,7 @@ Documented upstream quirks reproduced or resolved:
 | `SCHNITTMAN` | `physics::models::schnittman` | done | fluid fixture 1.3e-8; delo end-to-end 3.0e-7 (lsoda-substitute under-resolves the sharp spot, VALIDATION_PLAN §3.5) |
 | `TOY` | `physics::models::toy` | done (documented aleph/bb choices) | toy_vals 1.6e-17, four-velocity 6.7e-17; upstream aleph/bb garbage (VALIDATION_PLAN §3.6), self-consistency end-to-end |
 | `NUMDISK` | `physics::models::numdisk` | tested with a generated table | Four-byte Fortran records, f32 scales, lower-cell temperature lookup and zero-angle polarization. The Rust reader extends the upstream inner temperature floor outside the radial grid where upstream subscripts are undefined. An 8×8 table produced an identical 4×4 FITS image on Linux. Real simulation table validation is outstanding. |
-| `HARM` | `physics::models::harm` | done | formatted dump reader, MKS→KS→BL transforms, LNRF velocities, 2D interpolation (single snapshot); fluid fixture 7.6e-6; end-to-end 4.8e-2 with the upstream integrator deviation documented in VALIDATION_PLAN §3.1 |
+| `HARM` | `physics::models::harm` | done | formatted dump reader, MKS→KS→BL transforms, LNRF velocities, 2D interpolation and rolling snapshot selection; fluid fixture 7.6e-6; end-to-end 4.8e-2 with the upstream integrator deviation documented in VALIDATION_PLAN §3.1 |
 | `HARM3D`, `HARMPI`, `IHARM`, `KORAL*`, `MB09`, `THICKDISK` | — | blocked | require simulation dumps not shipped with the upstream repository |
 
 ## Transfer
@@ -90,7 +90,7 @@ Documented upstream quirks reproduced or resolved:
 | Upstream | Rust item | Status | Notes |
 | --- | --- | --- | --- |
 | `grtrans_driver.f90` | `grtrans::driver` | partial (extra diagnostics outstanding) | single-point and integrated paths validated (THINDISK, FFJET ray chain) |
-| `pgrtrans.f90` time loop and `initialize_geo_tabs` | `grtrans::run` | partial | `nt`, `dt` and `nload` tested on both analytic hotspots. Multi-snapshot HARM and the other file-backed evolutions remain outstanding. |
+| `pgrtrans.f90` time loop and `initialize_geo_tabs` | `grtrans::run` | partial | `nt`, `dt` and `nload` tested on both analytic hotspots. HARM rolls a window of formatted dumps with upstream temporal weighting. Other file-backed time evolutions remain outstanding. |
 | `read_inputs.f90` | `grtrans::cli` (in progress) | partial | namelist parsing |
 | FITS output (`camera.f90` `kwrite_raytrace_camera`, cflag=1) | `grtrans::fits::write_fits` | done | dependency-free writer (2880-byte blocks, big-endian f32); primary + one IMAGE extension per frequency, NX/NY/NU at positional cards 6/7/8 as the upstream Python reader assumes. Validated with astropy + the upstream reader logic on THINDISK (1.14e-7, ab exact) and a structural round-trip test |
 | plain binary output | `grtrans::run::write_binary` | partial | CLI THINDISK binary regression. Full upstream key/header coverage remains outstanding. |
