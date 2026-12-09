@@ -83,3 +83,21 @@ fn moving_hotspots_match_each_fortran_frame() {
         }
     }
 }
+
+#[test]
+fn partial_camera_uses_zero_for_untraced_arrival_times() {
+    // Fortran reads unassigned t0 entries outside i1:i2 during normalization.
+    // Upstream with zero-filled allocations gives the following Stokes I sums.
+    let mut inp = deck("schnittman");
+    inp.i1 = 5;
+    inp.nt = 2;
+    inp.nload = 2;
+    inp.ename = "RHO".into();
+    inp.nvals = 1;
+    let images = run::try_run(&inp).unwrap();
+    assert_eq!(images.len(), 2);
+    for (image, expected) in images.iter().zip([3.57405223e13, 3.44128810e13]) {
+        assert_eq!(image.ivals[..4], [0.0; 4]);
+        check_sum(image, 0, expected);
+    }
+}
