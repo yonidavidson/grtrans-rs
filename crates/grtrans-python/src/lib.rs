@@ -9,7 +9,7 @@
 //! ```
 
 mod geokerr;
-use geokerr::{_geokerr_path, _geokerr_pixel};
+use geokerr::{_geokerr_path, _geokerr_pixel, _geokerr_prompt};
 use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray3, PyArrayMethods};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -343,6 +343,11 @@ fn geodesic_ray<'py>(
     uout: f64,
     nup: usize,
 ) -> PyResult<RayArrays<'py>> {
+    if !matches!(standard, 1 | 2) || nup == 0 {
+        return Err(PyValueError::new_err(
+            "geodesic_ray requires standard=1 or 2 and nup >= 1",
+        ));
+    }
     let args = grtrans_geodesics::rays::initialize_pixels(
         true, standard, mu0, -0.5, spin, uout, 1.0, 1.0, 2, alpha, alpha, beta, beta, 1, 1, nup,
     );
@@ -409,6 +414,7 @@ fn mb09_jet_wind_power(
 
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(_geokerr_prompt, m)?)?;
     m.add_function(wrap_pyfunction!(_geokerr_pixel, m)?)?;
     m.add_function(wrap_pyfunction!(_geokerr_path, m)?)?;
     m.add_function(wrap_pyfunction!(_pgrtrans_camera, m)?)?;

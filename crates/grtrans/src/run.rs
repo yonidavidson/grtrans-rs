@@ -33,6 +33,14 @@ pub fn run(inp: &Inputs) -> Vec<Image> {
 
 /// Run an image calculation, returning an input error for invalid camera bounds or an unsupported fluid model.
 pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
+    if !inp.use_geokerr {
+        return Err("use_geokerr must be true: c76cb11 has no alternate ray solver".into());
+    }
+    if !matches!(inp.standard, 1 | 2) {
+        return Err(
+            "camera standard must be 1 or 2; use the CLI for interactive standard=99".into(),
+        );
+    }
     let source_type = match inp.stype.trim() {
         "const" => CONSTANT_SOURCE,
         "tail" => TAIL_SOURCE,

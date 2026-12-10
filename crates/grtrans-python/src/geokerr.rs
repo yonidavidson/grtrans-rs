@@ -3,6 +3,32 @@ use grtrans_geodesics::geokerr::{geokerr, initialize_camera_geokerr};
 use numpy::IntoPyArray;
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyDict};
 
+/// Read the upstream STANDARD=99 dialogue without borrowing Python array buffers.
+#[pyfunction]
+pub fn _geokerr_prompt<'py>(
+    py: Python<'py>,
+    bounds: [f64; 4],
+    rcut: f64,
+) -> PyResult<Bound<'py, PyDict>> {
+    let camera = py.detach(|| {
+        grtrans_geodesics::geokerr::prompt::prompt_camera(
+            std::io::stdin().lock(),
+            std::io::stdout().lock(),
+            bounds,
+            rcut,
+        )
+    })?;
+    let d = PyDict::new(py);
+    d.set_item("standard", 1)?;
+    d.set_item("avals", camera.bounds)?;
+    d.set_item("rcut", camera.rcut)?;
+    d.set_item("nrotype", camera.nrotype)?;
+    d.set_item("n", camera.dimensions)?;
+    d.set_item("a", camera.spin)?;
+    d.set_item("mu0", camera.mu0)?;
+    Ok(d)
+}
+
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 pub fn _geokerr_pixel<'py>(

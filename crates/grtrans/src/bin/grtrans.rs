@@ -16,7 +16,30 @@ fn main() {
     };
     let (ifile, ofile) = inputs::read_files_in(&files_in);
     println!("grtrans-rs: ifile={ifile} ofile={ofile}");
-    let inp = inputs::read_inputs(&PathBuf::from(&ifile));
+    let mut inp = inputs::read_inputs(&PathBuf::from(&ifile));
+    if inp.standard == 99 {
+        let camera = grtrans_geodesics::geokerr::prompt::prompt_camera(
+            std::io::stdin().lock(),
+            std::io::stdout().lock(),
+            inp.gridvals,
+            inp.rcut,
+        )
+        .unwrap_or_else(|err| {
+            eprintln!("grtrans: {err}");
+            std::process::exit(1);
+        });
+        inp.standard = 1;
+        inp.spin = camera.spin;
+        inp.mumin = camera.mu0;
+        inp.mumax = camera.mu0;
+        inp.nmu = 1;
+        inp.nrotype = camera.nrotype;
+        inp.gridvals = camera.bounds;
+        inp.rcut = camera.rcut;
+        inp.nn = camera
+            .dimensions
+            .map(|v| i64::try_from(v).unwrap_or(i64::MAX));
+    }
     let images = run::try_run(&inp).unwrap_or_else(|err| {
         eprintln!("grtrans: {err}");
         std::process::exit(1);
