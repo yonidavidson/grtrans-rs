@@ -90,7 +90,7 @@ fn f_int(x: f64) -> i32 {
 /// Roots of M(mu) = 0 (upstream `findmroots`). Returns `(muminus, muplus)`.
 pub fn findmroots(q2: f64, l: f64, a: f64, mu0: f64) -> (f64, f64) {
     let ql2 = q2 + l * l;
-    let s = if a * a - ql2 >= 0.0 { 1.0 } else { -1.0 };
+    let s = 1.0_f64.copysign(a * a - ql2);
     let yy = -0.5 * (a * a - ql2 + s * ((a * a - ql2).powi(2) + 4.0 * q2 * a * a).sqrt());
     let (mneg, mut mpos) = if (a * a - ql2) < 0.0 {
         (-yy / a / a, q2 / yy)
@@ -100,7 +100,7 @@ pub fn findmroots(q2: f64, l: f64, a: f64, mu0: f64) -> (f64, f64) {
     mpos = mpos.min(1.0);
     if mneg > 0.0 {
         // asymmetric roots
-        let sgn = if mu0 >= 0.0 { 1.0 } else { -1.0 };
+        let sgn = 1.0_f64.copysign(mu0);
         let mut muplus = sgn * mpos.sqrt();
         let mut muminus = sgn * mneg.sqrt();
         if muminus.abs() > mu0.abs() {
@@ -141,21 +141,24 @@ pub fn indep_muf(
         let dtpm = tpmf - tpm0;
         let a1 = sm * neg_one_pow(tpm0);
         let a2 = sm * neg_one_pow(tpmf);
-        let a3 = 2.0 * ((2.0 * dtpm as f64 + 3.0 - a1) / 4.0).floor() - 1.0;
+        // The native turning-count expressions and FLOAT(NPTS) use default REAL.
+        let crossing_factor = |turns: i32| {
+            let pairs = ((2.0 * turns as f32 + 3.0 - a1 as f32) / 4.0).floor();
+            f64::from(2.0 * pairs - 1.0)
+        };
+        let a3 = crossing_factor(dtpm);
         let dmu = a1 * (muplus - mu0) + a2 * (muf - muminus) + a3 * (muplus - muminus);
         let mu1 = (a1 + 1.0) / 2.0 * muplus + (1.0 - a1) / 2.0 * muminus;
         let mu2 = (1.0 - a1) / 2.0 * muplus + (a1 + 1.0) / 2.0 * muminus;
         let dmu1 = (mu1 - mu0).abs();
         let dmu2 = (mu2 - mu1).abs();
-        let dmuk = (k as f64 - offset) * dmu / npts as f64;
-        let mut dmukdmu1 = f_int(dmuk / dmu1);
-        if dmukdmu1 < 0 {
-            dmukdmu1 = 1;
-        }
-        tpmk = dmukdmu1.min(1) + f_int((dmuk - dmu1) / dmu2).max(0);
+        let dmuk = (k as f64 - offset) * dmu / f64::from(npts as f32);
+        // Starting on the first turning point counts that turn even at zero distance.
+        let crossed_first = dmu1 == 0.0 || f_int(dmuk / dmu1) != 0;
+        tpmk = i32::from(crossed_first) + f_int((dmuk - dmu1) / dmu2).max(0);
         let a1k = sm * neg_one_pow(tpm0);
         let a2k = sm * neg_one_pow(tpmk + tpm0);
-        let a3k = 2.0 * f_int((2.0 * tpmk as f64 + 3.0 - a1k) / 4.0) as f64 - 1.0;
+        let a3k = crossing_factor(tpmk);
         mun = muminus + 1.0 / a2k * (dmuk - a1k * (muplus - mu0) - a3k * (muplus - muminus));
     } else {
         // no solution exists

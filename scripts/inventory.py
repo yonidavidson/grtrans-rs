@@ -226,6 +226,8 @@ DIRECT_CHECKS = {
         ("poly poly_msk", "crates/grtrans-core/tests/bessel_limits.rs"),
     ],
     "geokerr_wrapper.f": [
+        ("findmroots indep_muf asech calcimuasym calcimuasymf calcimusym calcimusymf sncndn gauleg",
+         "crates/grtrans-geodesics/tests/polar_motion.rs"),
         ("rf rc rd rj", "crates/grtrans-geodesics/tests/elliptic_fixture.rs"),
         ("ellcubicreal ellcubiccomplex ellquarticreal ellquarticcomplex elldoublecomplex geophitime",
          "crates/grtrans-geodesics/tests/geokerr_quartic.rs"),

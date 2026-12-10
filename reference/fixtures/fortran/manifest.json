@@ -118,6 +118,9 @@
     "geokerr_module.txt": {
       "sha256": "25777d6231ac9ed6b3bc2e8c674972e1d6a57c2820dc6bafcaa44e397c8248ec"
     },
+    "geokerr_polar.txt": {
+      "sha256": "4262dff55d9ad38d2068e5c66c7ccc47117fffc9abfae2d3c115dd376f94a498"
+    },
     "geokerr_prompt.txt": {
       "sha256": "63633e05c7f0198d8efb185096a189ab81176ac0c354473845d3c56e1fd535a9"
     },

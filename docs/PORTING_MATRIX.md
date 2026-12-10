@@ -1088,3 +1088,19 @@ The `odepack::norms` module exposes DEWSET, DVNORM, DMNORM, DFNORM and DBNORM. A
 The native test uses orders 1, 3, 5, 7 and 9, all four tolerance modes, zero and signed state values, unequal component weights, every valid pair of upper and lower bandwidths, and both minimal and padded storage. Padding is filled with a large sentinel to expose accidental reads. All 1,131 finite values matched the pinned Fortran on x86-64 Linux. Four weighted RMS comparisons overflowed during squaring in both implementations. The finite nonzero results have a relative test tolerance of 2×10⁻¹⁴. [Fortran driver](../reference/upstream/odepack_norms.f90) · [Reference values](../reference/fixtures/fortran/odepack_norms.txt) · [Rust comparison](../crates/grtrans-transfer/tests/odepack_norms.rs)
 
 To regenerate, use the [coefficient and history build command](#odepack-method-coefficients-and-dense-output) with `odepack_norms.f90` as the driver and compare its standard output with `odepack_norms.txt`.
+
+### Geokerr polar motion
+
+The standalone reference compares symmetric and asymmetric polar roots, initial and terminal polar integrals, turning counts and sampled cosines. Inputs include both spin signs, both hemispheres, equator crossings, signed zero, and points at the ends of the permitted polar range. The Rust root calculation now preserves the Fortran SIGN convention for negative zero. This matters in the standalone asymmetric-root calculation where the initial cosine selects a hemisphere.
+
+For rays starting exactly at their first turning point, Rust counts the turn even at zero distance. The original uses a floating-to-integer conversion of a nonfinite quotient for this case. Rust handles it explicitly and agrees with GNU Fortran 14 at both optimization levels tested. Counts and sample grids above 2²⁴ also exercise the original single-precision integer conversions. These stress cases test arithmetic and do not require allocating a camera of that size.
+
+The regression also covers seven Jacobi complementary parameters including the hyperbolic and circular limits, the inverse hyperbolic secant near zero and one, and Gauss–Legendre rules of orders 1, 2, 7, 16 and 33 on ascending, descending and zero-length intervals. `gauleg_into` accepts larger caller-owned buffers and preserves their trailing entries. Of 3,014 values, all 3,013 finite results were exact on x86-64 Linux and both implementations returned NaN for the out-of-domain secant. The bounds-checked and optimized native builds agreed across the fixture. The Rust comparison allows an absolute difference divided by max(1, |reference|) below 2×10⁻¹³. [Native driver](../reference/upstream/geokerr_polar.f90) · [Rust regression](../crates/grtrans-geodesics/tests/polar_motion.rs)
+
+To regenerate from the Rust repository, set `upstream` to the absolute path of c76cb11:
+
+```sh
+gfortran -O0 -std=legacy -ffixed-line-length-132 -fcheck=bounds "$upstream/geokerr_wrapper.f" reference/upstream/geokerr_polar.f90 -o /tmp/grtrans-polar-motion
+/tmp/grtrans-polar-motion > /tmp/grtrans-polar-motion.txt
+cmp /tmp/grtrans-polar-motion.txt reference/fixtures/fortran/geokerr_polar.txt
+```
