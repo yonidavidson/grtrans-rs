@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 import grtrans_python as gt
+from test_harm3d import check_harm3d
 from test_harm_series import check_harm_time_window
 
 
@@ -70,6 +71,7 @@ def main() -> int:
                   gridvals=[6, 10, 6, 10], mbh=10)
     check_numdisk(camera)
     check_harm_time_window(root)
+    check_harm3d(root)
     _, single, _ = gt.run_image(**camera, nn=[1, 1, 1])
     np.testing.assert_allclose(single[0, 0, 0], 35.08245, rtol=1e-5)
     _, full, _ = gt.run_image(**camera, nn=[2, 2, 1], i2=10000)

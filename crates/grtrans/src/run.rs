@@ -48,6 +48,9 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     {
         return Err("HARM findf and fnt exceed the supported integer range".into());
     }
+    if inp.fname == "HARM3D" && (inp.nt != 1 || inp.fnt != 1 || i32::try_from(inp.findf).is_err()) {
+        return Err("HARM3D currently requires nt=1, fnt=1 and a 32-bit snapshot index".into());
+    }
     let [nx, ny, steps] = inp.nn;
     let dimension = |value| {
         usize::try_from(value)
