@@ -3,6 +3,7 @@ mod driver;
 mod order;
 pub(super) use driver::SparseState;
 pub use driver::{dlsodes, SparseCorrector, SparseSource, SparseStats};
+pub use order::{odrv, OrderingError};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
