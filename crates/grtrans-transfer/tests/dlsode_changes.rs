@@ -55,14 +55,18 @@ fn compare<const N: usize>(s: &mut OdeSession<N>, problem: &Problem, r: &[f64]) 
     };
     let (t, y) = s.advance(problem, target, task).unwrap();
     let mut worst = 0_f64;
-    for (a, &want) in [t]
+    for (index, (a, &want)) in [t]
         .into_iter()
         .chain(y)
         .chain([s.last_step(), s.next_step(), s.time()])
         .zip(r[8..9 + N].iter().chain(&r[12..15]))
+        .enumerate()
     {
         let error = (a - want).abs();
-        assert!(error < 1e-7, "{r:?}: {a} vs {want}");
+        // RWORK(11:13) are adaptive mesh diagnostics. libm differences
+        // accumulate across 400+ steps and several reconfigurations on macOS.
+        let tolerance = if index <= N { 1e-7 } else { 5e-7 };
+        assert!(error < tolerance, "{r:?}: {a} vs {want}");
         worst = worst.max(error);
     }
     let (f, j) = s.evaluations();
