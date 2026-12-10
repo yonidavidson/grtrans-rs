@@ -174,6 +174,7 @@ DIRECT_CHECKS = {
         ("rf rc rd rj", "crates/grtrans-geodesics/tests/elliptic_fixture.rs"),
         ("ellcubicreal ellcubiccomplex ellquarticreal ellquarticcomplex elldoublecomplex geophitime",
          "crates/grtrans-geodesics/tests/geokerr_quartic.rs"),
+        ("laguer", "crates/grtrans-geodesics/tests/laguer_fixture.rs"),
         ("zroots", "crates/grtrans-geodesics/tests/zroots_fixture.rs"),
         ("geomu", "crates/grtrans-geodesics/tests/geomu_fixture.rs"),
         ("geokerr", "crates/grtrans-geodesics/tests/geokerr_fixture.rs"),
