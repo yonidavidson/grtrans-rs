@@ -1,4 +1,4 @@
-//! Stateful dense DLSODA driver. A session owns the step history that
+//! Stateful DLSODA driver. A session owns the step history that
 //! Fortran keeps in common blocks. Cloning it saves a continuation point.
 use super::{norm, Method, Stepper, System};
 use std::fmt;
@@ -11,6 +11,8 @@ pub struct Options {
     pub max_step: f64,
     /// Accepted internal steps allowed per advance (MXSTEP).
     pub max_steps: usize,
+    /// Lower and upper Jacobian bandwidths (ML, MU). None selects dense storage.
+    pub bandwidth: Option<(usize, usize)>,
 }
 impl Default for Options {
     fn default() -> Self {
@@ -18,6 +20,7 @@ impl Default for Options {
             initial_step: 0.,
             max_step: 0.,
             max_steps: 500,
+            bandwidth: None,
         }
     }
 }
@@ -100,6 +103,14 @@ impl<const N: usize> Lsoda<N> {
             || !y.iter().all(|v| v.is_finite())
             || !rtol.iter().chain(&atol).all(|v| v.is_finite() && *v >= 0.)
             || !(options.max_step.is_finite() && options.max_step >= 0.)
+            || options.bandwidth.is_some_and(|(l, u)| {
+                l >= N
+                    || u >= N
+                    || l.checked_mul(2)
+                        .and_then(|x| x.checked_add(u + 1))
+                        .and_then(|x| x.checked_mul(N))
+                        .is_none()
+            })
             || options.max_steps == 0
             || !options.initial_step.is_finite()
             || options.initial_step * delta < 0.
@@ -137,7 +148,7 @@ impl<const N: usize> Lsoda<N> {
             return Err(SolverError::StepFailed);
         }
         Ok(Self {
-            state: Stepper::new(start, h, options.max_step, y, rhs),
+            state: Stepper::new(start, h, options.max_step, y, rhs, options.bandwidth),
             rtol,
             atol,
             max_steps: options.max_steps,
