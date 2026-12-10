@@ -12,6 +12,7 @@
 //! Headers are 80-character cards in 2880-byte blocks; data blocks are padded
 //! with zeros. No external FITS dependency.
 
+use crate::camera::{standard_keywords, CameraKeyword};
 use crate::inputs::Inputs;
 use crate::run::Image;
 use std::io::Write;
@@ -22,14 +23,17 @@ const CARD: usize = 80;
 
 /// cfitsio-style scientific notation with six decimals and a signed,
 /// at-least-two-digit exponent (e.g. `2.000000E+02`, `-5.000000E-01`).
-fn fmt_e6(v: f64) -> String {
-    if v == 0.0 {
-        return "0.000000E+00".to_string();
+fn fmt_e6(v: f64) -> std::io::Result<String> {
+    if !v.is_finite() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "nonfinite FITS keyword value",
+        ));
     }
     let s = format!("{:.6E}", v); // e.g. "2.000000E2" or "-5.000000E-1"
     let (mant, exp) = s.split_once('E').expect("scientific format");
     let e: i32 = exp.parse().expect("exponent");
-    format!("{}E{:+03}", mant, e)
+    Ok(format!("{}E{:+03}", mant, e))
 }
 
 fn pad_card(s: String) -> [u8; CARD] {
@@ -50,17 +54,19 @@ fn card_str(name: &str, value: &str, comment: &str) -> [u8; CARD] {
     pad_card(format!(
         "{:<8}= {:<20} / {}",
         name,
-        format!("'{}'", value),
+        format!("'{:<8}'", value.replace("'", "''")),
         comment
     ))
 }
 
 fn card_hierarch_num(name: &str, value: &str, comment: &str) -> [u8; CARD] {
-    pad_card(format!("HIERARCH {} = {:>20} / {}", name, value, comment))
+    let prefix = format!("HIERARCH {name} = ");
+    let width = 30usize.saturating_sub(prefix.len());
+    pad_card(format!("{prefix}{value:>width$} / {comment}"))
 }
 
 fn card_hierarch_str(name: &str, value: &str, comment: &str) -> [u8; CARD] {
-    pad_card(format!("HIERARCH {} = '{}' / {}", name, value, comment))
+    pad_card(format!("HIERARCH {} = '{:<8}' / {}", name, value, comment))
 }
 
 struct Header {
@@ -130,7 +136,7 @@ fn primary_header(npix2: usize) -> Header {
     h
 }
 
-fn extension_header(img: &Image, inp: &Inputs) -> Header {
+fn image_header(img: &Image) -> Header {
     let mut h = Header::new();
     h.push(pad_card(format!(
         "{:<8}= {:<20} / {}",
@@ -145,30 +151,25 @@ fn extension_header(img: &Image, inp: &Inputs) -> Header {
     ));
     h.push(card_num("PCOUNT", "0", "required keyword; must = 0"));
     h.push(card_num("GCOUNT", "1", "required keyword; must = 1"));
-    // positions 6,7,8: NX, NY, NU (read positionally by the upstream reader).
-    // upstream passes these as single-precision kvals, hence the f32 cast.
-    h.push(card_num("NX", &fmt_e6(img.nx as f32 as f64), "# x pixels"));
-    h.push(card_num("NY", &fmt_e6(img.ny as f32 as f64), "# y pixels"));
-    h.push(card_num(
-        "NU",
-        &fmt_e6(img.nu as f32 as f64),
-        "Frequency (Hz)",
-    ));
+    h
+}
+
+fn add_inputs(h: &mut Header, inp: &Inputs) -> std::io::Result<()> {
     // input parameters (kwrite_raytrace_camera)
     h.push(card_num("STANDARD", &inp.standard.to_string(), "standard"));
-    h.push(card_num("MUMIN", &fmt_e6(inp.mumin), "mumin"));
-    h.push(card_num("MUMAX", &fmt_e6(inp.mumax), "mumax"));
+    h.push(card_num("MUMIN", &fmt_e6(inp.mumin)?, "mumin"));
+    h.push(card_num("MUMAX", &fmt_e6(inp.mumax)?, "mumax"));
     h.push(card_num("NMU", &inp.nmu.to_string(), "nmu"));
-    h.push(card_num("PHI0", &fmt_e6(inp.phi0), "phi0"));
-    h.push(card_num("SPIN", &fmt_e6(inp.spin), "spin"));
-    h.push(card_num("UOUT", &fmt_e6(inp.uout), "uout"));
-    h.push(card_num("UIN", &fmt_e6(inp.uin), "uin"));
-    h.push(card_num("RCUT", &fmt_e6(inp.rcut), "rcut"));
+    h.push(card_num("PHI0", &fmt_e6(inp.phi0)?, "phi0"));
+    h.push(card_num("SPIN", &fmt_e6(inp.spin)?, "spin"));
+    h.push(card_num("UOUT", &fmt_e6(inp.uout)?, "uout"));
+    h.push(card_num("UIN", &fmt_e6(inp.uin)?, "uin"));
+    h.push(card_num("RCUT", &fmt_e6(inp.rcut)?, "rcut"));
     h.push(card_num("NROTYPE", &inp.nrotype.to_string(), "nrotype"));
     for k in 0..4 {
         h.push(card_hierarch_num(
             &format!("GRIDVALS({})", k + 1),
-            &fmt_e6(inp.gridvals[k]),
+            &fmt_e6(inp.gridvals[k])?,
             &format!("gridvals({})", k + 1),
         ));
     }
@@ -180,23 +181,23 @@ fn extension_header(img: &Image, inp: &Inputs) -> Header {
         ));
     }
     h.push(card_str("FNAME", inp.fname.trim(), "fname"));
-    h.push(card_num("DT", &fmt_e6(inp.dt), "dt"));
+    h.push(card_num("DT", &fmt_e6(inp.dt)?, "dt"));
     h.push(card_num("NT", &inp.nt.to_string(), "nt"));
     h.push(card_num("NLOAD", &inp.nload.to_string(), "nload"));
     h.push(card_num("NMDOT", &inp.nmdot.to_string(), "nmdot"));
-    h.push(card_num("MDOTMIN", &fmt_e6(inp.mdotmin), "mdotmin"));
-    h.push(card_num("MDOTMAX", &fmt_e6(inp.mdotmax), "mdotmax"));
+    h.push(card_num("MDOTMIN", &fmt_e6(inp.mdotmin)?, "mdotmin"));
+    h.push(card_num("MDOTMAX", &fmt_e6(inp.mdotmax)?, "mdotmax"));
     h.push(card_str("ENAME", inp.ename.trim(), "ename"));
-    h.push(card_num("MBH", &fmt_e6(inp.mbh), " mbh"));
+    h.push(card_num("MBH", &fmt_e6(inp.mbh)?, " mbh"));
     h.push(card_num("NFREQ", &inp.nfreq.to_string(), "nfreq"));
-    h.push(card_num("FMIN", &fmt_e6(inp.fmin), "fmin"));
-    h.push(card_num("FMAX", &fmt_e6(inp.fmax), "fmax"));
-    h.push(card_num("MUVAL", &fmt_e6(inp.muval), "muval"));
-    h.push(card_num("GMIN", &fmt_e6(inp.gmin), "gmin"));
-    h.push(card_num("GMAX", &fmt_e6(inp.gmax), "gmax"));
-    h.push(card_num("P1", &fmt_e6(inp.p1), "p1"));
-    h.push(card_num("P2", &fmt_e6(inp.p2), "p2"));
-    h.push(card_num("JETALPHA", &fmt_e6(inp.jetalpha), "jetalpha"));
+    h.push(card_num("FMIN", &fmt_e6(inp.fmin)?, "fmin"));
+    h.push(card_num("FMAX", &fmt_e6(inp.fmax)?, "fmax"));
+    h.push(card_num("MUVAL", &fmt_e6(inp.muval)?, "muval"));
+    h.push(card_num("GMIN", &fmt_e6(inp.gmin)?, "gmin"));
+    h.push(card_num("GMAX", &fmt_e6(inp.gmax)?, "gmax"));
+    h.push(card_num("P1", &fmt_e6(inp.p1)?, "p1"));
+    h.push(card_num("P2", &fmt_e6(inp.p2)?, "p2"));
+    h.push(card_num("JETALPHA", &fmt_e6(inp.jetalpha)?, "jetalpha"));
     h.push(card_str("STYPE", inp.stype.trim(), "stype"));
     h.push(card_hierarch_str(
         "USE_GEOKERR",
@@ -207,20 +208,70 @@ fn extension_header(img: &Image, inp: &Inputs) -> Header {
     h.push(card_str("INAME", inp.iname.trim(), "iname"));
     h.push(card_num("CFLAG", &inp.cflag.to_string(), "cflag"));
     h.push(card_num("EXTRA", &inp.extra.to_string(), "extra"));
-    h
+    Ok(())
+}
+
+pub(crate) fn write_standalone_frame(
+    w: &mut impl Write,
+    image: &Image,
+    first: bool,
+    keys: &[CameraKeyword<'_>],
+    inp: Option<&Inputs>,
+) -> std::io::Result<()> {
+    let mut header = image_header(image);
+    for key in keys {
+        let name = key.name.trim_end().to_ascii_uppercase();
+        if name.len() > 8
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        {
+            header.push(card_hierarch_num(
+                &name,
+                &fmt_e6(f64::from(key.value))?,
+                key.comment,
+            ));
+        } else {
+            header.push(card_num(&name, &fmt_e6(f64::from(key.value))?, key.comment));
+        }
+    }
+    if let Some(inp) = inp {
+        add_inputs(&mut header, inp)?;
+    }
+    if first {
+        write_primary(w, image)?;
+    }
+    header.write(w)?;
+    write_data(w, &image.ivals)
+}
+
+fn write_primary(w: &mut impl Write, first: &Image) -> std::io::Result<()> {
+    primary_header(first.ab.len() * 2).write(w)?;
+    let ab: Vec<f32> = first.ab.iter().flatten().copied().collect();
+    write_data(w, &ab)
 }
 
 /// Write all images to a FITS file (`cflag=1`). The first image supplies the
 /// primary pixel-location HDU; every image becomes one `IMAGE` extension.
 pub fn write_fits(images: &[Image], inp: &Inputs, path: &Path) -> std::io::Result<()> {
-    let mut f = std::fs::File::create(path)?;
-    let first = images.first().expect("at least one image");
-    primary_header(first.ab.len() * 2).write(&mut f)?;
-    let ab: Vec<f32> = first.ab.iter().flat_map(|p| [p[0], p[1]]).collect();
-    write_data(&mut f, &ab)?;
-    for img in images {
-        extension_header(img, inp).write(&mut f)?;
-        write_data(&mut f, &img.ivals)?;
+    if images.is_empty() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "FITS output requires at least one image",
+        ));
+    }
+    for image in images {
+        image.validate_storage()?;
+    }
+    let mut file = std::fs::File::create(path)?;
+    for (index, image) in images.iter().enumerate() {
+        write_standalone_frame(
+            &mut file,
+            image,
+            index == 0,
+            &standard_keywords(image),
+            Some(inp),
+        )?;
     }
     Ok(())
 }
@@ -231,10 +282,10 @@ mod tests {
 
     #[test]
     fn e6_format() {
-        assert_eq!(fmt_e6(200.0), "2.000000E+02");
-        assert_eq!(fmt_e6(3.45e11), "3.450000E+11");
-        assert_eq!(fmt_e6(-0.5), "-5.000000E-01");
-        assert_eq!(fmt_e6(0.0), "0.000000E+00");
-        assert_eq!(fmt_e6(1.0), "1.000000E+00");
+        assert_eq!(fmt_e6(200.0).unwrap(), "2.000000E+02");
+        assert_eq!(fmt_e6(3.45e11).unwrap(), "3.450000E+11");
+        assert_eq!(fmt_e6(-0.5).unwrap(), "-5.000000E-01");
+        assert_eq!(fmt_e6(0.0).unwrap(), "0.000000E+00");
+        assert_eq!(fmt_e6(1.0).unwrap(), "1.000000E+00");
     }
 }

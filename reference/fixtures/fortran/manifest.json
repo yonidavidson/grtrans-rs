@@ -271,6 +271,9 @@
     "kerr_operations.txt": {
       "sha256": "c89ee7c5eab50ad6111f5da678ddedb794b5adc40b01260292334d3f11798742"
     },
+    "keyword_camera.fits": {
+      "sha256": "c8474f2dbf4ee74d133f0c89ce86782709e0e3ec451ae92202f8d853c192ea1f"
+    },
     "koral3d_botjet_polsynchth_-1_1.txt": {
       "sha256": "07ffd23a3b0c4e0af4d9fde8a5e6f425b91ce44eba5aaf9f8dcf31b83378d65a"
     },
@@ -489,6 +492,12 @@
     },
     "spherical_toy_profiles.txt": {
       "sha256": "e52110accf888b2186374d03b82d867627a1d7ce02c40399d2add61fec6b0b2a"
+    },
+    "standalone_camera.dat": {
+      "sha256": "0602b92dbeda366cd5ddfe0c7d5f295d3a48b69feaa8b8718013f8a4128a4a5e"
+    },
+    "standalone_camera.fits": {
+      "sha256": "5ff3b14b037dbffa87640ff0513f7dee1c9f24eaeb80161701ec9100b0eaaf82"
     },
     "test_angular_integrals.txt": {
       "sha256": "4837955ff618055c1e3e99cadeb985c7448c58c0feb64dd7373de01c55edb367"
