@@ -13,117 +13,8 @@ use std::path::Path;
 /// One parsed namelist block: key -> raw string values.
 pub type Block = HashMap<String, Vec<String>>;
 
-/// Parse a Fortran namelist file into blocks keyed by namelist name.
-pub fn parse_namelists(text: &str) -> HashMap<String, Block> {
-    // strip comments
-    let mut cleaned = String::new();
-    let mut in_quote: Option<char> = None;
-    for line in text.lines() {
-        for ch in line.chars() {
-            if let Some(q) = in_quote {
-                cleaned.push(ch);
-                if ch == q {
-                    in_quote = None;
-                }
-            } else if ch == '\'' || ch == '"' {
-                in_quote = Some(ch);
-                cleaned.push(ch);
-            } else if ch == '!' {
-                break;
-            } else {
-                cleaned.push(ch);
-            }
-        }
-        cleaned.push('\n');
-    }
-    let mut blocks: HashMap<String, Block> = HashMap::new();
-    let bytes: Vec<char> = cleaned.chars().collect();
-    let mut i = 0usize;
-    while i < bytes.len() {
-        if bytes[i] == '&' {
-            // read the namelist name
-            let mut name = String::new();
-            i += 1;
-            while i < bytes.len() && bytes[i].is_alphanumeric() {
-                name.push(bytes[i]);
-                i += 1;
-            }
-            // find the terminating '/' outside quotes
-            let start = i;
-            let mut end = i;
-            let mut q: Option<char> = None;
-            while end < bytes.len() {
-                let c = bytes[end];
-                if let Some(qq) = q {
-                    if c == qq {
-                        q = None;
-                    }
-                } else if c == '\'' || c == '"' {
-                    q = Some(c);
-                } else if c == '/' {
-                    break;
-                }
-                end += 1;
-            }
-            let body: String = bytes[start..end].iter().collect();
-            let block = parse_block(&body);
-            blocks.insert(name.to_lowercase(), block);
-            i = end + 1;
-        } else {
-            i += 1;
-        }
-    }
-    blocks
-}
-
-fn parse_block(body: &str) -> Block {
-    let mut out: Block = HashMap::new();
-    // split on commas outside quotes
-    let mut items: Vec<String> = Vec::new();
-    let mut cur = String::new();
-    let mut q: Option<char> = None;
-    for ch in body.chars() {
-        if let Some(qq) = q {
-            cur.push(ch);
-            if ch == qq {
-                q = None;
-            }
-        } else if ch == '\'' || ch == '"' {
-            q = Some(ch);
-            cur.push(ch);
-        } else if ch == ',' || ch == '\n' {
-            if !cur.trim().is_empty() {
-                items.push(cur.clone());
-            }
-            cur.clear();
-        } else {
-            cur.push(ch);
-        }
-    }
-    if !cur.trim().is_empty() {
-        items.push(cur);
-    }
-    // array values are comma-separated and were split above; values without
-    // '=' continue the most recently seen key (insertion order matters)
-    let mut last_key: Option<String> = None;
-    for item in items {
-        if let Some(eq) = item.find('=') {
-            let key = item[..eq].trim().to_lowercase();
-            let val = item[eq + 1..].trim().to_string();
-            if key.is_empty() {
-                if let Some(last) = &last_key {
-                    out.get_mut(last).unwrap().push(val);
-                }
-            } else {
-                out.insert(key.clone(), vec![val]);
-                last_key = Some(key);
-            }
-        } else if let Some(last) = &last_key {
-            out.get_mut(last).unwrap().push(item.trim().to_string());
-        }
-    }
-    out
-}
+mod namelist;
+pub use namelist::parse_namelists;
 
 fn as_f64(s: &str) -> f64 {
     let t = s.trim().trim_end_matches('_').replace(['d', 'D'], "e");
@@ -145,7 +36,15 @@ fn as_bool(s: &str) -> bool {
 }
 
 fn as_string(s: &str) -> String {
-    s.trim().trim_matches(|c| c == '\'' || c == '"').to_string()
+    let word = s.trim();
+    if let Some(q) = word.chars().next().filter(|q| *q == '\'' || *q == '"') {
+        let inner = word
+            .strip_prefix(q)
+            .and_then(|s| s.strip_suffix(q))
+            .expect("unclosed namelist string");
+        return inner.trim_end().replace(&format!("{q}{q}"), &q.to_string());
+    }
+    word.to_string()
 }
 
 /// Typed accessor for a namelist block.
@@ -180,7 +79,9 @@ impl<'a> Nml<'a> {
             Some(v) => {
                 let mut out = default;
                 for (i, s) in v.iter().take(N).enumerate() {
-                    out[i] = as_f64(s);
+                    if !s.is_empty() {
+                        out[i] = as_f64(s);
+                    }
                 }
                 out
             }
@@ -192,7 +93,9 @@ impl<'a> Nml<'a> {
             Some(v) => {
                 let mut out = default;
                 for (i, s) in v.iter().take(N).enumerate() {
-                    out[i] = as_i64(s);
+                    if !s.is_empty() {
+                        out[i] = as_i64(s);
+                    }
                 }
                 out
             }
@@ -216,7 +119,7 @@ pub fn read_files_in(path: &Path) -> (String, String) {
 }
 
 /// The complete GRTRANS input deck (upstream `grtrans_inputs`).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Inputs {
     // geodata
     pub standard: i32,
