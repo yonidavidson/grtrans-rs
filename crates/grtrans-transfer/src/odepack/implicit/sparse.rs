@@ -100,6 +100,7 @@ impl<const N: usize> ImplicitSparseSource<'_, N> {
         w: [f64; N],
         integration_jacobian: Option<&ResidualJacobian<'_, N>>,
         mesh_derivative: Option<[f64; N]>,
+        work_lengths: Option<(usize, usize)>,
     ) -> Result<SparsePattern, SolverError> {
         let (mass, jac) = match self {
             Self::Supplied { mass, jacobian } => return union::<N>(mass, jacobian, false),
@@ -121,7 +122,22 @@ impl<const N: usize> ImplicitSparseSource<'_, N> {
         } else {
             ResidualPurpose::Difference
         };
-        let base = system.residual(time, &trial, &derivative, purpose)?;
+        let residual = |trial: &[f64; N], column| {
+            system.residual(time, trial, &derivative, purpose).map_err(
+                |reason| match work_lengths {
+                    Some((required_real, required_integer)) => {
+                        SolverError::SparseDiscoveryResidual {
+                            reason,
+                            column,
+                            required_real,
+                            required_integer,
+                        }
+                    }
+                    None => reason.into(),
+                },
+            )
+        };
+        let base = residual(&trial, None)?;
         let sort = mass.is_none();
         let mass = mass.unwrap_or_else(|| collect(|m| system.add_mass(time, &trial, m)));
         let jacobian = if let Some(callback) = jac {
@@ -131,7 +147,7 @@ impl<const N: usize> ImplicitSparseSource<'_, N> {
             for j in 0..N {
                 let saved = trial[j];
                 trial[j] += (1. / w[j]).copysign(saved);
-                let shifted = system.residual(time, &trial, &derivative, purpose)?;
+                let shifted = residual(&trial, Some(j))?;
                 trial[j] = saved;
                 columns.push((0..N).filter(|&i| shifted[i] != base[i]).collect());
             }
@@ -178,7 +194,15 @@ pub fn dlsodis<'a, 's, const N: usize>(
     )?;
     let w = crate::odepack::session::weights(&y, &rtol, &atol)?;
     let integer_words = source.integer_words();
-    let pattern = source.pattern(system, start, y, w, jacobian, None)?;
+    let pattern = source.pattern(
+        system,
+        start,
+        y,
+        w,
+        jacobian,
+        None,
+        capacity.as_ref().and_then(|c| c.discovery_work_lengths()),
+    )?;
     if let Some(capacity) = capacity {
         capacity.check_pattern(&pattern)?;
     }
@@ -259,6 +283,7 @@ impl<const N: usize> SparseAllocation<ImplicitSparseSource<'_, N>> {
             weights,
             jacobian,
             Some(solver.state.history[1]),
+            capacity.as_ref().and_then(|c| c.discovery_work_lengths()),
         )?;
         if let Some(capacity) = capacity {
             capacity.check_pattern(&pattern)?;

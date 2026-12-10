@@ -231,3 +231,6 @@ fn malformed_descriptors_return_errors_and_unused_words_are_ignored() {
 
 #[path = "support/sparse_real_workspace.rs"]
 mod real_workspace;
+
+#[path = "support/sparse_discovery_residual.rs"]
+mod discovery_residual;
