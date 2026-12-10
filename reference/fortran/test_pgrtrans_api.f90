@@ -7,6 +7,7 @@ program test_pgrtrans_api
     integer :: pix, frame
     call get_command_argument(1,deck)
     call get_command_argument(2,array_file)
+    if (allocated(positions).or.allocated(values).or.allocated(nu)) error stop "outputs initially allocated"
     call read_inputs(deck)
     nn=[3,3,120]; gridvals=[5d0,15d0,5d0,15d0]; i2=9; nvals=4
     nmu=2; mumin=0.45d0; mumax=0.55d0
@@ -21,6 +22,7 @@ program test_pgrtrans_api
             fwmin,fwmax,ffmin,ffmax,frmax,fsigt,ffcol,fmdot,fnscl,fnnthscl,fnnthp,fbeta, &
             fbl06,fnp,ftp,frin,frout,fthin,fthout,fphiin,fphiout,fscalefac,sigcut,coefindx, &
             [1.7d0, 2d0, 0.23d0, 0.77d0],4)
+    if (any(shape(values)/=[4,9,4]).or.any(shape(positions)/=[2,9]).or.size(nu)/=2) error stop "camera shape"
     open(82,file=array_file,status='replace')
     do frame=1,size(values,3)
         do pix=1,size(values,2)
@@ -29,4 +31,5 @@ program test_pgrtrans_api
     end do
     close(82)
     call del_pgrtrans_data()
+    if (allocated(positions).or.allocated(values).or.allocated(nu)) error stop "outputs still allocated"
 end program

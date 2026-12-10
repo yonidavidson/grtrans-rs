@@ -511,6 +511,15 @@
     "standalone_camera.fits": {
       "sha256": "5ff3b14b037dbffa87640ff0513f7dee1c9f24eaeb80161701ec9100b0eaaf82"
     },
+    "surface_camera.dat": {
+      "sha256": "ffa8eb4fdf541ac3dfbb6c59bd303b66d0926eae508584752526ab2f1ca1a60b"
+    },
+    "surface_debug_stokes.txt": {
+      "sha256": "628de030f5d33ad142f94c10e61335a4a85b284e31be00490de413c0d1dff7e9"
+    },
+    "surface_transfer.txt": {
+      "sha256": "0ec4256d39418fdcb1769dadcb153fb3b2442a74bbd298011ae18ad44fbb0bff"
+    },
     "test_angular_integrals.txt": {
       "sha256": "4837955ff618055c1e3e99cadeb985c7448c58c0feb64dd7373de01c55edb367"
     },

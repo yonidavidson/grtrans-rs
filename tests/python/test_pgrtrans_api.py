@@ -37,7 +37,7 @@ def check_pgrtrans(root):
 
     params = camera(root)
     data = np.loadtxt(root/"reference/fixtures/fortran/test_pgrtrans_api.txt").reshape(4,9,9)
-    assert pgrtrans.ivals is None
+    assert pgrtrans.ivals is None and pgrtrans.ab is None and pgrtrans.freqs is None
     pgrtrans.grtrans_main(*params.values(), len(params["epotherargs"]))
     try:
         assert pgrtrans.ivals.shape == (4,9,4)
@@ -56,7 +56,7 @@ def check_pgrtrans(root):
             raise AssertionError("expected occupied pgrtrans output")
     finally:
         pgrtrans.del_pgrtrans_data()
-    assert pgrtrans.ab is None and pgrtrans.freqs is None
+    assert pgrtrans.ivals is None and pgrtrans.ab is None and pgrtrans.freqs is None
     with TemporaryDirectory() as directory:
         for flag in (0,1):
             path=Path(directory)/("camera.fits" if flag else "camera.bin")
@@ -72,6 +72,6 @@ def check_pgrtrans(root):
         assert "nepotherargs" in str(err)
     else:
         raise AssertionError("expected inconsistent decomposition length")
-    assert pgrtrans.ivals is None
+    assert pgrtrans.ivals is None and pgrtrans.ab is None and pgrtrans.freqs is None
     _, image, _ = run_image(**params)
     np.testing.assert_array_equal(image.transpose(2,0,1),values)

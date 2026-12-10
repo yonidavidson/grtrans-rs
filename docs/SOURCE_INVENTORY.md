@@ -640,7 +640,7 @@ Individual evidence under review
 
 <details><summary>grtrans.f90 (1 definitions)</summary>
 
-Individual evidence under review
+Compared by [surface_transfer.rs](../crates/grtrans/tests/surface_transfer.rs)
 
 [`grtrans_run`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/grtrans.f90#L2)
 
@@ -648,15 +648,19 @@ Individual evidence under review
 
 <details><summary>grtrans_driver.f90 (4 definitions)</summary>
 
+Compared by [surface_transfer.rs](../crates/grtrans/tests/surface_transfer.rs)
+
+[`transpol`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/grtrans_driver.f90#L483), [`grtrans_compute_intensity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/grtrans_driver.f90#L507)
+
 Individual evidence under review
 
-[`grtrans_driver`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/grtrans_driver.f90#L57), [`convert_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/grtrans_driver.f90#L468), [`transpol`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/grtrans_driver.f90#L483), [`grtrans_compute_intensity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/grtrans_driver.f90#L507)
+[`grtrans_driver`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/grtrans_driver.f90#L57), [`convert_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/grtrans_driver.f90#L468)
 
 </details>
 
 <details><summary>grtrans_program.f90 (1 definitions)</summary>
 
-Individual evidence under review
+Compared by [surface_transfer.rs](../crates/grtrans/tests/surface_transfer.rs)
 
 [`call_grtrans`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/grtrans_program.f90#L1)
 
@@ -824,7 +828,7 @@ Compared by [dlsodis.rs](../crates/grtrans-transfer/tests/dlsodis.rs)
 
 <details><summary>pgrtrans.f90 (2 definitions)</summary>
 
-Individual evidence under review
+Compared by [test_pgrtrans_api.py](../tests/python/test_pgrtrans_api.py)
 
 [`grtrans_main`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/pgrtrans.f90#L12), [`del_pgrtrans_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/pgrtrans.f90#L255)
 
@@ -926,5 +930,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 443 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 449 of 727 definitions. The README lists scientific feature coverage.
 

@@ -220,7 +220,8 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
             inp.ename
         ));
     }
-    let atmosphere = if inp.ename.trim_end() == "BBPOL" {
+    let surface_polarization = nup == 1 && nvals == 4 && inp.extra == 1;
+    let atmosphere = if inp.ename.trim_end() == "BBPOL" || surface_polarization {
         match grtrans_core::chandra::ChandraTableF32::read(Path::new("ch24_vals.txt")) {
             Ok(table) => Some(table),
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,

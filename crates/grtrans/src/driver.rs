@@ -2,7 +2,7 @@
 //!
 //! Direct translation of `grtrans_driver.f90` (upstream GRTRANS).
 
-use grtrans_core::chandra::ChandraTableF32;
+use grtrans_core::chandra::{interp_chandra_tab24_f32, ChandraTableF32};
 use grtrans_core::constants::{C2, G, MSUN};
 use grtrans_core::kerr::{comoving_ortho_with_basis, ComovingBasis};
 use grtrans_geodesics::rays::Ray;
@@ -31,6 +31,58 @@ impl RadTrans {
             i: vec![0.0; neq * npts],
         }
     }
+    /// Copy sampled emissivity into channel-major intensity storage. Native
+    /// `grtrans_compute_intensity` leaves padding and extra channels untouched.
+    pub fn copy_surface_intensity(&mut self, e: &Emis) {
+        if e.npts == 0 || self.neq == 0 {
+            return;
+        }
+        let stride = self.i.len() / self.neq;
+        assert!(e.npts <= stride);
+        for (q, destination) in self.i.chunks_exact_mut(stride).take(e.neq).enumerate() {
+            for (value, sample) in destination
+                .iter_mut()
+                .zip(e.j.chunks_exact(e.neq).take(e.npts))
+            {
+                *value = sample[q];
+            }
+        }
+    }
+}
+
+/// Apply the native CPS80 surface polarization at one ray sample. Returns
+/// sin(2ψ), cos(2ψ) and the emission cosine. A four-channel slice receives the
+/// transformed Stokes emissivity. Scalar rays use only the geometric outputs.
+pub fn transpol(
+    ray: &Ray,
+    point: usize,
+    redshift: f64,
+    stokes: &mut [f64],
+    atmosphere: Option<&ChandraTableF32>,
+) -> (f64, f64, f64) {
+    let x = ray.x[point].data;
+    let (sin, cos, mu) = grtrans_core::kerr::calc_polar_psi(
+        x[1],
+        x[2].cos(),
+        ray.q2,
+        ray.a,
+        ray.alpha,
+        ray.beta,
+        redshift,
+        ray.mu0,
+        &ray.k[point],
+    );
+    if let [i, q, u, v] = stokes {
+        let (intensity, polarization) = atmosphere.map_or_else(
+            || interp_chandra_tab24_f32(mu as f32),
+            |table| table.interpolate(mu as f32),
+        );
+        *i *= f64::from(intensity);
+        *q = *i * cos * f64::from(polarization);
+        *u = *i * sin * f64::from(polarization);
+        *v = 0.;
+    }
+    (sin, cos, mu)
 }
 
 /// Options for tracing one ray.
@@ -289,19 +341,11 @@ pub(crate) fn trace_ray_with_diagnostics(
                 }
             } else {
                 invariant_emis(&mut e, &rshift, 3);
+                // Save the image intensity before transpol updates the debug emissivity.
+                r.copy_surface_intensity(&e);
                 if nextra >= 7 {
-                    let x = ray.x[0].data;
-                    let (s2psi, c2psi, emission_cosine) = grtrans_core::kerr::calc_polar_psi(
-                        x[1],
-                        x[2].cos(),
-                        ray.q2,
-                        a,
-                        ray.alpha,
-                        ray.beta,
-                        rshift[0],
-                        ray.mu0,
-                        &ray.k[0],
-                    );
+                    let (s2psi, c2psi, emission_cosine) =
+                        transpol(ray, 0, rshift[0], &mut e.j[..e.neq], atmosphere);
                     let start = k * channels + nvals;
                     out[start..start + 7].copy_from_slice(&[
                         s2xi[0],
@@ -312,12 +356,6 @@ pub(crate) fn trace_ray_with_diagnostics(
                         c2xi[0],
                         c2psi,
                     ]);
-                }
-                // grtrans_compute_intensity: r%I = transpose(e%j)
-                for i in 0..npts {
-                    for q in 0..nvals.min(e.neq) {
-                        r.i[q * npts + i] = e.j[i * e.neq + q];
-                    }
                 }
             }
             for q in 0..nvals.min(e.neq) {
