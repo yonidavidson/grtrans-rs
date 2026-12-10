@@ -23,7 +23,9 @@ pub use sparse::{
     dlsodes, SparseAnalysis, SparseCorrector, SparseLu, SparsePattern, SparseSource, SparseStats,
 };
 mod session;
-pub use session::{dlsode, Lsoda, Lsodar, OdeSession, Options, RootOutput, SolverError, Task};
+pub use session::{
+    dlsode, Lsoda, Lsodar, OdeSession, Options, RootOutput, SolverError, StepLimits, Task,
+};
 
 /// Ordinary differential equations with optional analytic Jacobians.
 pub trait System<const N: usize> {
@@ -281,6 +283,7 @@ struct Stepper<const N: usize> {
     time: f64,
     h: f64,
     inverse_max_step: f64,
+    limits: StepLimits,
     method: Method,
     order: usize,
     // Column j stores h^j/j! times the jth derivative (Nordsieck history).
@@ -358,6 +361,7 @@ impl<const N: usize> Stepper<N> {
         Self {
             time,
             h,
+            limits: StepLimits::default(),
             inverse_max_step: if hmax > 0.0 { 1.0 / hmax } else { 0.0 },
             method,
             strategy,
@@ -401,6 +405,11 @@ impl<const N: usize> Stepper<N> {
         self.order = q;
     }
 
+    fn rescale_step(&mut self, ratio: f64) {
+        self.rescale(ratio.max(self.limits.min_step / self.h.abs()));
+    }
+
+    // An external critical-time barrier can require a step below HMIN.
     fn rescale(&mut self, ratio: f64) {
         let mut ratio = ratio.min(self.growth_limit);
         ratio /= (self.h.abs() * self.inverse_max_step * ratio).max(1.0);
@@ -668,22 +677,36 @@ impl<const N: usize> Stepper<N> {
         }
     }
 
-    fn switch_method(&mut self, error: f64, pnorm: f64) -> bool {
+    fn switch_method(&mut self, error: f64, pnorm: f64, weights: &[f64; N]) -> bool {
         self.switch_count -= 1;
         if self.switch_count >= 0 || self.order > 5 {
             return false;
         }
         let q = self.order;
-        let exp = 1.0 / (q + 1) as f64;
-        let factor = |method: Method| method.table().test[q][1] * method.table().el[q][q];
-        let estimate = |err: f64| 1.0 / (1.2 * err.powf(exp) + 0.0000012);
-        let constrained = |ratio: f64, pd: f64| {
+        let other = match self.method {
+            Method::Adams => Method::Bdf,
+            Method::Bdf => Method::Adams,
+        };
+        let other_q = q.min(self.limits.order(other));
+        let factor = |method: Method, order: usize| {
+            method.table().test[order][1] * method.table().el[order][order]
+        };
+        let estimate =
+            |err: f64, order: usize| 1.0 / (1.2 * err.powf(1.0 / (order + 1) as f64) + 0.0000012);
+        let constrained = |ratio: f64, pd: f64, order: usize| {
             let bound = if pd * ratio > 0.00001 {
-                STABILITY[q] / pd
+                STABILITY[order] / pd
             } else {
                 2.0 * ratio
             };
             ratio.min(bound)
+        };
+        let other_error = || {
+            if other_q < q {
+                norm(&self.history[other_q + 1], weights) / factor(other, other_q)
+            } else {
+                error * (factor(self.method, q) / factor(other, q))
+            }
         };
         let ratio = match self.method {
             Method::Adams if error <= 100.0 * pnorm * f64::EPSILON || self.pdest == 0.0 => {
@@ -693,18 +716,19 @@ impl<const N: usize> Stepper<N> {
                 2.0
             }
             Method::Adams => {
-                let adams = constrained(estimate(error), self.pdlast * self.h.abs());
-                let bdf = estimate(error * (factor(Method::Adams) / factor(Method::Bdf)));
+                let adams = constrained(estimate(error, q), self.pdlast * self.h.abs(), q);
+                let bdf = estimate(other_error(), other_q);
                 if bdf < 5.0 * adams {
                     return false;
                 }
                 bdf
             }
             Method::Bdf => {
-                let dm = error * (factor(Method::Bdf) / factor(Method::Adams));
-                let adams = constrained(estimate(dm), self.pdnorm * self.h.abs());
-                if adams * 5.0 < 5.0 * estimate(error)
-                    || adams.max(0.001).powf(exp) * dm <= 1000.0 * f64::EPSILON * pnorm
+                let dm = other_error();
+                let adams = constrained(estimate(dm, other_q), self.pdnorm * self.h.abs(), other_q);
+                if adams * 5.0 < 5.0 * estimate(error, q)
+                    || adams.max(0.001).powf(1.0 / (other_q + 1) as f64) * dm
+                        <= 1000.0 * f64::EPSILON * pnorm
                 {
                     return false;
                 }
@@ -712,14 +736,12 @@ impl<const N: usize> Stepper<N> {
             }
         };
         self.switch_time = self.time;
-        self.method = match self.method {
-            Method::Adams => Method::Bdf,
-            Method::Bdf => Method::Adams,
-        };
+        self.method = other;
+        self.order = other_q;
         self.switch_count = 20;
         self.pdlast = 0.0;
         self.refresh = true;
-        self.rescale(ratio);
+        self.rescale_step(ratio);
         self.growth_limit = 10.0;
         true
     }
@@ -732,7 +754,7 @@ impl<const N: usize> Stepper<N> {
         failures: usize,
     ) {
         let q = self.order;
-        let limit = self.method.max_order();
+        let limit = self.limits.order(self.method);
         let table = self.method.table();
         let test = table.test[q];
         let mut same = 1.0 / (1.2 * error.powf(1.0 / (q + 1) as f64) + 0.0000012);
@@ -792,7 +814,7 @@ impl<const N: usize> Stepper<N> {
             }
         }
         self.set_order(order);
-        self.rescale(ratio);
+        self.rescale_step(ratio);
         if failures == 0 {
             self.growth_limit = 10.0;
         }
@@ -844,10 +866,10 @@ impl<const N: usize> Stepper<N> {
                 if let Some(s) = self.sparse.as_mut() {
                     s.failure = 2;
                 }
-                if convergence_failures == 10 {
+                if convergence_failures == 10 || self.h.abs() <= self.limits.min_step * 1.00001 {
                     return Err(result.err().unwrap_or(SolverError::StepFailed));
                 }
-                self.rescale(if self.krylov_stats.is_some() {
+                self.rescale_step(if self.krylov_stats.is_some() {
                     0.5
                 } else {
                     0.25
@@ -879,12 +901,12 @@ impl<const N: usize> Stepper<N> {
                         self.history[j][i] += coefficient * correction[i];
                     }
                 }
-                if self.strategy != Strategy::Auto || !self.switch_method(error, pnorm) {
+                if self.strategy != Strategy::Auto || !self.switch_method(error, pnorm, weights) {
                     self.order_wait -= 1;
                     if self.order_wait == 0 {
                         self.select_order(&correction, error, weights, 0);
-                    } else if self.order_wait == 1 && q < self.method.max_order() {
-                        self.history[self.method.max_order()] = correction;
+                    } else if self.order_wait == 1 && q < self.limits.order(self.method) {
+                        self.history[self.limits.order(self.method)] = correction;
                     }
                 }
                 return Ok(());
@@ -892,6 +914,9 @@ impl<const N: usize> Stepper<N> {
             self.time = start;
             self.predict(true);
             failures += 1;
+            if self.h.abs() <= self.limits.min_step * 1.00001 {
+                return Err(SolverError::StepFailed);
+            }
             self.growth_limit = 2.0;
             if matches!(self.strategy, Strategy::Implicit(_)) {
                 if failures == 7 {
@@ -904,7 +929,7 @@ impl<const N: usize> Stepper<N> {
                 if failures == 10 {
                     return Err(SolverError::StepFailed);
                 }
-                self.h *= 0.1;
+                self.h *= 0.1_f64.max(self.limits.min_step / self.h.abs());
                 self.rhs_calls += 1;
                 self.history[1] = problem.restart(start, &self.history[0]).map(|v| v * self.h);
                 self.refresh = true;

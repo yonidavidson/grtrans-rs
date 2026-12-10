@@ -27,6 +27,28 @@ impl Default for Options {
     }
 }
 
+/// Optional HMIN, MXORDN and MXORDS controls. A fixed-method driver uses
+/// its method's order limit for MAXORD. Zero selects the native default.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StepLimits {
+    pub min_step: f64,
+    pub adams_order: usize,
+    pub bdf_order: usize,
+}
+impl StepLimits {
+    pub(super) fn order(self, method: Method) -> usize {
+        let requested = match method {
+            Method::Adams => self.adams_order,
+            Method::Bdf => self.bdf_order,
+        };
+        if requested == 0 {
+            method.max_order()
+        } else {
+            requested.min(method.max_order())
+        }
+    }
+}
+
 /// ODEPACK ITASK=1 through 5, respectively.
 #[derive(Clone, Copy, Debug)]
 pub enum Task {
@@ -85,6 +107,7 @@ pub struct OdeSession<const N: usize> {
     rtol: [f64; N],
     atol: [f64; N],
     max_steps: usize,
+    tolerance_scale: Option<f64>,
 }
 
 pub(super) fn weights<const N: usize>(
@@ -260,7 +283,33 @@ impl<const N: usize> OdeSession<N> {
             rtol,
             atol,
             max_steps: options.max_steps,
+            tolerance_scale: None,
         })
+    }
+
+    /// Set optional step and order bounds before the first successful step.
+    pub fn set_step_limits(&mut self, limits: StepLimits) -> Result<(), SolverError> {
+        if self.steps() != 0 || !limits.min_step.is_finite() || limits.min_step < 0. {
+            return Err(SolverError::InvalidInput);
+        }
+        self.state.limits = limits;
+        Ok(())
+    }
+
+    /// Last RWORK(14) recommendation after ExcessAccuracy.
+    pub fn tolerance_scale(&self) -> Option<f64> {
+        self.tolerance_scale
+    }
+
+    /// Replace the per-component tolerances for subsequent advances.
+    pub fn set_tolerances(&mut self, rtol: [f64; N], atol: [f64; N]) -> Result<(), SolverError> {
+        if !rtol.iter().chain(&atol).all(|v| v.is_finite() && *v >= 0.) {
+            return Err(SolverError::InvalidInput);
+        }
+        weights(&self.state.history[0], &rtol, &atol)?;
+        self.rtol = rtol;
+        self.atol = atol;
+        Ok(())
     }
 
     /// Current internal time. An interpolated output can precede this point.
@@ -393,7 +442,9 @@ impl<const N: usize> OdeSession<N> {
                 }
             }
             let w = weights(&self.state.history[0], &self.rtol, &self.atol)?;
-            if self.state.strategy.norm(&self.state.history[0], &w) * f64::EPSILON > 1. {
+            let scale = self.state.strategy.norm(&self.state.history[0], &w) * f64::EPSILON;
+            if scale > 1. {
+                self.tolerance_scale = Some(2. * scale);
                 return Err(SolverError::ExcessAccuracy);
             }
             self.state.step(problem, &w)?;

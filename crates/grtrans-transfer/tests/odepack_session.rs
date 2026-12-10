@@ -162,3 +162,133 @@ fn one_step_with_barrier_stops_at_the_critical_time() {
         );
     }
 }
+
+#[test]
+fn optional_step_and_order_limits_match_native_returns() {
+    use grtrans_transfer::odepack::{dlsode, Iteration, StepLimits};
+    let mut lines = include_str!("../../../reference/fixtures/fortran/ode_step_limits.txt").lines();
+    let mut next = || -> Vec<f64> {
+        lines
+            .next()
+            .unwrap()
+            .split_whitespace()
+            .map(|v| v.parse().unwrap())
+            .collect()
+    };
+    for dir in [-1., 1.] {
+        let system = Problem {
+            dir,
+            analytic: true,
+        };
+        for driver in 1..=3 {
+            for cap in 1..=3usize {
+                let opts = Options {
+                    initial_step: dir * 1e-5,
+                    max_steps: 50000,
+                    max_step: 0.1,
+                    ..Default::default()
+                };
+                let (rtol, atol) = ([1e-5, 3e-5], [1e-8; 2]);
+                let mut session = if driver == 1 {
+                    Lsoda::new(&system, 0., [1., 2.], dir * 0.06, rtol, atol, opts)
+                } else {
+                    let (method, iteration) = if driver == 2 {
+                        (Method::Adams, Iteration::Functional)
+                    } else {
+                        (Method::Bdf, Iteration::Chord)
+                    };
+                    dlsode(
+                        &system,
+                        0.,
+                        [1., 2.],
+                        dir * 0.06,
+                        rtol,
+                        atol,
+                        opts,
+                        method,
+                        iteration,
+                    )
+                }
+                .unwrap();
+                session
+                    .set_step_limits(StepLimits {
+                        min_step: 1e-10,
+                        adams_order: cap,
+                        bdf_order: if driver == 1 { (cap - 1).max(1) } else { cap },
+                    })
+                    .unwrap();
+                for k in 1..=4 {
+                    if k == 3 {
+                        session
+                            .set_tolerances(rtol.map(|v| v * 2.), atol.map(|v| v * 3.))
+                            .unwrap();
+                    }
+                    let (t, y) = session
+                        .advance(&system, dir * f64::from(k) * 0.06, Task::At)
+                        .unwrap();
+                    let r = next();
+                    assert_eq!(r[..4], [dir, f64::from(driver), cap as f64, f64::from(k)]);
+                    for (&a, &b) in [t, y[0], y[1], session.last_step()].iter().zip(&r[4..8]) {
+                        assert!((a - b).abs() < 1e-8, "{driver}/{cap}/{k}: {a} vs {b}");
+                    }
+                    let (rhs, jac) = session.evaluations();
+                    assert_eq!(
+                        [
+                            session.steps(),
+                            rhs,
+                            jac,
+                            session.last_order(),
+                            session.order()
+                        ]
+                        .map(|v| v as f64),
+                        r[8..],
+                        "{driver}/{cap}/{k}"
+                    );
+                }
+            }
+        }
+    }
+    let sys = Problem {
+        dir: 1.,
+        analytic: true,
+    };
+    for i in 1..=2 {
+        let r = next();
+        let (rt, at) = if i == 1 {
+            (1e-8, 1e-12)
+        } else {
+            (1e-21, 1e-25)
+        };
+        let mut session = Lsoda::new(
+            &sys,
+            0.,
+            [1., 2.],
+            1.,
+            [rt; 2],
+            [at; 2],
+            Options {
+                initial_step: 0.05,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        session
+            .set_step_limits(StepLimits {
+                min_step: 0.05,
+                ..Default::default()
+            })
+            .unwrap();
+        let error = session.advance(&sys, 1., Task::At).unwrap_err();
+        assert_eq!(session.time(), r[2]);
+        if i == 1 {
+            assert_eq!(error, SolverError::StepFailed);
+            assert_eq!(r[1], -5.);
+            assert_eq!(session.evaluations().0 as f64, r[5]);
+        } else {
+            assert_eq!(error, SolverError::ExcessAccuracy);
+            assert_eq!(session.tolerance_scale(), Some(r[3]));
+            assert_eq!(r[1], -3.);
+        }
+    }
+    assert!(lines.next().is_none());
+}
