@@ -1,9 +1,6 @@
-//! Optically thick SARIAF pixel: our stiff-stable integrator must match an
-//! independent high-accuracy RK4 solution of the upstream shifted ODE, NOT
-//! upstream LSODA (which is itself ~20% off on this pixel).
-//!
-//! Fixture: upstream-dumped j/K/s/tau and LSODA intensity for one pixel with
-//! K up to ~5e2 and tau up to ~1e3. See docs/VALIDATION_PLAN.md.
+//! Four-component transfer on coefficients from a thick SARIAF pixel.
+//! Compare with independent fine-step RK4. The original image fixture
+//! requested one intensity equation, so its I history is a separate test.
 #![allow(clippy::chunks_exact_to_as_chunks)]
 
 use grtrans_transfer::lsoda::integrate_lsoda;
@@ -107,7 +104,6 @@ fn thick_pixel_matches_exact_not_lsoda_error() {
     let jb = read("j");
     let kb = read("K");
     let tau = read("tau");
-    let i1up = read("I1");
     let n = s.len();
     let mut j = vec![[0.0f64; 4]; n];
     let mut a = vec![[0.0f64; 4]; n];
@@ -126,12 +122,8 @@ fn thick_pixel_matches_exact_not_lsoda_error() {
     let exact = rk4_exact(&s, &j, &a, &rho, iobs);
     let rel = (ours[iobs][0] - exact).abs() / exact.abs();
     println!(
-        "thick pixel: ours={:.10e} exact={:.10e} upstream={:.10e} rel(ours,exact)={:.3e} upstream_dev={:.4}",
-        ours[iobs][0],
-        exact,
-        i1up[iobs],
-        rel,
-        ours[iobs][0] / i1up[iobs] - 1.0
+        "thick pixel: four-Stokes I={:.10e}, RK4={exact:.10e}, error={rel:.3e}",
+        ours[iobs][0]
     );
     assert!(
         rel < 1e-4,
