@@ -7,6 +7,14 @@ complete, validation pending; **partial** = subset implemented (details);
 The [source inventory](SOURCE_INVENTORY.md#fortran-procedure-inventory) lists definitions and direct comparisons by Fortran file. Validation evidence is in
 `docs/VALIDATION_PLAN.md` and `docs/REFERENCE_RESULTS.md`.
 
+When adding or changing a comparison, update the workflow row in the README with the tested inputs, measured error and any limit on using the result. For direct procedure comparisons, add the routine and its test to `DIRECT_CHECKS` in `scripts/inventory.py`. Regenerate the source inventory and the README audit count together, using the pinned upstream checkout.
+
+```sh
+python3 scripts/inventory.py --upstream /path/to/grtrans --readme README.md
+```
+
+Linux CI checks both documents against that revision. The README workflow rows describe the scientific evidence for each feature.
+
 ## Core reference coverage
 
 | Upstream | Rust item | Status | Notes |

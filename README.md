@@ -92,7 +92,11 @@ Open comparisons include the high-level ODEPACK drivers’ workspace and error r
 
 Several simulation readers have been compared using generated snapshots. The model rows identify the comparisons that also use a distributed data file. Researchers evaluating a different simulation export can use those rows to check the format and the observables covered.
 
-The procedure inventory lists 727 definitions across all 59 Fortran files. Expand a file to see its individual reference tests and the routines still under review. A camera regression can exercise many routines at once, so the number of individually checked routines measures the progress of the audit. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)
+<!-- fortran-inventory:start -->
+The source audit covers 727 definitions in 59 Fortran files. 279 definitions have individual reference checks linked in the inventory.
+<!-- fortran-inventory:end -->
+
+A camera test exercises several routines together. The count above tracks individual comparisons. Use the feature tables for the models, file formats and observables tested on each workflow. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)
 
 ## What GRTRANS computes
 
