@@ -40,6 +40,11 @@ for f in "$SRC"/*.f90; do
     if [[ "$name" == test_lsoda_pixel ]]; then
         fixture_cwd="$REPO_ROOT/reference/fixtures/sariaf/pixel"
     fi
-    (cd "$fixture_cwd" && "/tmp/$name") > "$OUT/$name.txt"
+    if [[ "$name" == test_pgrtrans_api ]]; then
+        # read_inputs accepts a 20-character filename.
+        (cd "$REPO_ROOT/reference/fixtures/sariaf" && "/tmp/$name" inputs.in "$OUT/$name.txt")
+    else
+        (cd "$fixture_cwd" && "/tmp/$name") > "$OUT/$name.txt"
+    fi
     echo "   wrote $OUT/$name.txt ($(wc -l < "$OUT/$name.txt") lines)"
 done

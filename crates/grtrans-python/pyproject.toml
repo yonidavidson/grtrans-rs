@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.8,<2"]
+build-backend = "maturin"
+
+[project]
+name = "grtrans-python"
+dynamic = ["version"]
+dependencies = ["numpy"]
+
+[tool.maturin]
+python-source = "python"
+module-name = "grtrans_python._native"
+python-packages = ["grtrans_python", "pgrtrans"]

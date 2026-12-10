@@ -1,9 +1,7 @@
 //! Python bindings for grtrans-rs (PyO3).
 //!
-//! The public API mirrors the spirit of the upstream `grtrans_batch.py` /
-//! `pgrtrans` interface: a single `run_image(**kwargs)` entry point taking
-//! the same parameter names as `grtrans_inputs`, plus a low-level
-//! `geodesic_ray` helper.
+//! Exposes the keyword camera and low-level geodesic API. The packaged
+//! pgrtrans module also provides the positional upstream batch interface.
 //!
 //! Build with maturin:
 //! ```bash
@@ -31,6 +29,13 @@ fn f64_kw(kw: &Bound<'_, PyDict>, key: &str, default: f64) -> PyResult<f64> {
 fn i64_kw(kw: &Bound<'_, PyDict>, key: &str, default: i64) -> PyResult<i64> {
     match kw.get_item(key)? {
         Some(v) => v.extract::<i64>(),
+        None => Ok(default),
+    }
+}
+
+fn i32_kw(kw: &Bound<'_, PyDict>, key: &str, default: i32) -> PyResult<i32> {
+    match kw.get_item(key)? {
+        Some(v) => v.extract::<i32>(),
         None => Ok(default),
     }
 }
@@ -79,7 +84,7 @@ fn vec4_kw(kw: &Bound<'_, PyDict>, key: &str, default: [f64; 4]) -> PyResult<[f6
 /// `grtrans_batch.grtrans_inputs`).
 fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Inputs> {
     let mut inp = grtrans::inputs::Inputs::default();
-    inp.standard = i64_kw(kw, "standard", inp.standard as i64)? as i32;
+    inp.standard = i32_kw(kw, "standard", inp.standard)?;
     inp.mumin = f64_kw(kw, "mumin", inp.mumin)?;
     inp.mumax = f64_kw(kw, "mumax", inp.mumax)?;
     inp.nmu = i64_kw(kw, "nmu", inp.nmu)?;
@@ -88,13 +93,13 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
     inp.uout = f64_kw(kw, "uout", inp.uout)?;
     inp.uin = f64_kw(kw, "uin", inp.uin)?;
     inp.rcut = f64_kw(kw, "rcut", inp.rcut)?;
-    inp.nrotype = i64_kw(kw, "nrotype", inp.nrotype as i64)? as i32;
+    inp.nrotype = i32_kw(kw, "nrotype", inp.nrotype)?;
     inp.gridvals = vec4_kw(kw, "gridvals", inp.gridvals)?;
     inp.nn = vec3_kw(kw, "nn", inp.nn)?;
     inp.i1 = i64_kw(kw, "i1", inp.i1)?;
     inp.i2 = i64_kw(kw, "i2", inp.i2)?;
-    inp.extra = i64_kw(kw, "extra", inp.extra as i64)? as i32;
-    inp.debug = i64_kw(kw, "debug", inp.debug as i64)? as i32;
+    inp.extra = i32_kw(kw, "extra", inp.extra)?;
+    inp.debug = i32_kw(kw, "debug", inp.debug)?;
     inp.fname = str_kw(kw, "fname", &inp.fname)?;
     inp.dt = f64_kw(kw, "dt", inp.dt)?;
     inp.nt = i64_kw(kw, "nt", inp.nt)?;
@@ -106,7 +111,7 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
     inp.nmdot = i64_kw(kw, "nmdot", inp.nmdot)?;
     inp.mdotmin = f64_kw(kw, "mdotmin", inp.mdotmin)?;
     inp.mdotmax = f64_kw(kw, "mdotmax", inp.mdotmax)?;
-    if let Some(flags) = kw.get_item("coefindx")? {
+    if let Some(flags) = kw.get_item("epcoefindx")?.or(kw.get_item("coefindx")?) {
         let flags: Vec<i64> = flags.extract()?;
         inp.coefindx = flags
             .try_into()
@@ -127,7 +132,7 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
     inp.use_geokerr = bool_kw(kw, "use_geokerr", inp.use_geokerr)?;
     inp.nvals = i64_kw(kw, "nvals", inp.nvals)?;
     inp.iname = str_kw(kw, "iname", &inp.iname)?;
-    inp.cflag = i64_kw(kw, "cflag", inp.cflag as i64)? as i32;
+    inp.cflag = i32_kw(kw, "cflag", inp.cflag)?;
     inp.fdfile = str_kw(kw, "jdfile", &inp.fdfile)?;
     inp.fdfile = str_kw(kw, "dfile", &inp.fdfile)?;
     inp.fdfile = str_kw(kw, "hdfile", &inp.fdfile)?;
@@ -137,14 +142,84 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
     inp.fhfile = str_kw(kw, "fhfile", &inp.fhfile)?;
     inp.fsim = str_kw(kw, "fsim", &inp.fsim)?;
     inp.fmdot = f64_kw(kw, "tmdot", inp.fmdot)?;
+    inp.fmdot = f64_kw(kw, "fmdot", inp.fmdot)?;
     inp.ftscl = f64_kw(kw, "ntscl", inp.ftscl)?;
     inp.ftscl = f64_kw(kw, "ftscl", inp.ftscl)?;
     inp.fscalefac = f64_kw(kw, "fscalefac", inp.fscalefac)?;
     inp.frscl = f64_kw(kw, "nrscl", inp.frscl)?;
     inp.frscl = f64_kw(kw, "frscl", inp.frscl)?;
-    inp.frin = f64_kw(kw, "frin", inp.frin)?;
-    inp.frout = f64_kw(kw, "frout", inp.frout)?;
     inp.sigcut = f64_kw(kw, "sigcut", inp.sigcut)?;
+    inp.delta = f64_kw(kw, "delta", inp.delta)?;
+    inp.nweights = i64_kw(kw, "nweights", inp.nweights)?;
+    inp.fgfile = str_kw(kw, "fgfile", &inp.fgfile)?;
+    inp.fnfiles = i64_kw(kw, "fnfiles", inp.fnfiles)?;
+    inp.fjonfix = i64_kw(kw, "fjonfix", inp.fjonfix)?;
+    inp.foffset = i64_kw(kw, "foffset", inp.foffset)?;
+    inp.fdindf = i64_kw(kw, "fdindf", inp.fdindf)?;
+    inp.fmagcrit = i64_kw(kw, "fmagcrit", inp.fmagcrit)?;
+    inp.fnw = i64_kw(kw, "pnw", inp.fnw)?;
+    inp.fnw = i64_kw(kw, "fnw", inp.fnw)?;
+    inp.fwmin = f64_kw(kw, "pwmin", inp.fwmin)?;
+    inp.fwmin = f64_kw(kw, "fwmin", inp.fwmin)?;
+    inp.fwmax = f64_kw(kw, "pwmax", inp.fwmax)?;
+    inp.fwmax = f64_kw(kw, "fwmax", inp.fwmax)?;
+    inp.fnfreq_tab = i64_kw(kw, "pnfreq_tab", inp.fnfreq_tab)?;
+    inp.fnfreq_tab = i64_kw(kw, "fnfreq_tab", inp.fnfreq_tab)?;
+    inp.ffmin = f64_kw(kw, "pfmin", inp.ffmin)?;
+    inp.ffmin = f64_kw(kw, "ffmin", inp.ffmin)?;
+    inp.ffmax = f64_kw(kw, "pfmax", inp.ffmax)?;
+    inp.ffmax = f64_kw(kw, "ffmax", inp.ffmax)?;
+    inp.frmax = f64_kw(kw, "prmax", inp.frmax)?;
+    inp.frmax = f64_kw(kw, "frmax", inp.frmax)?;
+    inp.fnr = i64_kw(kw, "pnr", inp.fnr)?;
+    inp.fnr = i64_kw(kw, "fnr", inp.fnr)?;
+    inp.fsigt = f64_kw(kw, "psigt", inp.fsigt)?;
+    inp.fsigt = f64_kw(kw, "fsigt", inp.fsigt)?;
+    inp.ffcol = f64_kw(kw, "pfcol", inp.ffcol)?;
+    inp.ffcol = f64_kw(kw, "ffcol", inp.ffcol)?;
+    inp.frspot = f64_kw(kw, "hrspot", inp.frspot)?;
+    inp.frspot = f64_kw(kw, "frspot", inp.frspot)?;
+    inp.fr0spot = f64_kw(kw, "hr0spot", inp.fr0spot)?;
+    inp.fr0spot = f64_kw(kw, "fr0spot", inp.fr0spot)?;
+    inp.fn0spot = f64_kw(kw, "hn0spot", inp.fn0spot)?;
+    inp.fn0spot = f64_kw(kw, "fn0spot", inp.fn0spot)?;
+    inp.fnscl = f64_kw(kw, "snscl", inp.fnscl)?;
+    inp.fnscl = f64_kw(kw, "fnscl", inp.fnscl)?;
+    inp.fnnthscl = f64_kw(kw, "snnthscl", inp.fnnthscl)?;
+    inp.fnnthscl = f64_kw(kw, "fnnthscl", inp.fnnthscl)?;
+    inp.fnnthp = f64_kw(kw, "snnthp", inp.fnnthp)?;
+    inp.fnnthp = f64_kw(kw, "fnnthp", inp.fnnthp)?;
+    inp.fbeta = f64_kw(kw, "sbeta", inp.fbeta)?;
+    inp.fbeta = f64_kw(kw, "fbeta", inp.fbeta)?;
+    inp.fbl06 = i64_kw(kw, "sbl06", inp.fbl06)?;
+    inp.fbl06 = i64_kw(kw, "fbl06", inp.fbl06)?;
+    inp.fnp = f64_kw(kw, "snp", inp.fnp)?;
+    inp.fnp = f64_kw(kw, "fnp", inp.fnp)?;
+    inp.ftp = f64_kw(kw, "snt", inp.ftp)?;
+    inp.ftp = f64_kw(kw, "ftp", inp.ftp)?;
+    inp.frin = f64_kw(kw, "srin", inp.frin)?;
+    inp.frin = f64_kw(kw, "frin", inp.frin)?;
+    inp.frout = f64_kw(kw, "srout", inp.frout)?;
+    inp.frout = f64_kw(kw, "frout", inp.frout)?;
+    inp.fthin = f64_kw(kw, "sthin", inp.fthin)?;
+    inp.fthin = f64_kw(kw, "fthin", inp.fthin)?;
+    inp.fthout = f64_kw(kw, "sthout", inp.fthout)?;
+    inp.fthout = f64_kw(kw, "fthout", inp.fthout)?;
+    inp.fphiin = f64_kw(kw, "sphiin", inp.fphiin)?;
+    inp.fphiin = f64_kw(kw, "fphiin", inp.fphiin)?;
+    inp.fphiout = f64_kw(kw, "sphiout", inp.fphiout)?;
+    inp.fphiout = f64_kw(kw, "fphiout", inp.fphiout)?;
+    if let Some(args) = kw.get_item("epotherargs")? {
+        inp.epotherargs = Some(args.extract()?);
+    }
+    if let Some(n) = kw.get_item("nepotherargs")? {
+        let n: usize = n.extract()?;
+        if inp.epotherargs.as_ref().map(Vec::len) != Some(n) {
+            return Err(PyValueError::new_err(
+                "nepotherargs must equal the length of epotherargs",
+            ));
+        }
+    }
     Ok(inp)
 }
 
@@ -171,24 +246,65 @@ fn run_image<'py>(
 )> {
     let empty = PyDict::new(py);
     let kw = kwargs.unwrap_or(&empty);
+    render(py, kw, false)
+}
+
+type CameraArrays<'py> = (
+    Bound<'py, PyArray2<f64>>,
+    Bound<'py, PyArray3<f64>>,
+    Bound<'py, numpy::PyArray1<f64>>,
+);
+
+#[pyfunction]
+fn _pgrtrans_camera<'py>(
+    py: Python<'py>,
+    parameters: &Bound<'py, PyDict>,
+) -> PyResult<CameraArrays<'py>> {
+    render(py, parameters, true)
+}
+
+fn render<'py>(
+    py: Python<'py>,
+    kw: &Bound<'py, PyDict>,
+    upstream: bool,
+) -> PyResult<CameraArrays<'py>> {
     let inp = inputs_from_kwargs(kw)?;
+    let output = str_kw(kw, "outfile", "")?;
     let images = py
         .detach(|| grtrans::run::try_run(&inp))
         .map_err(PyValueError::new_err)?;
     if images.is_empty() {
         return Err(PyValueError::new_err("no images produced"));
     }
+    if !output.trim_end().is_empty() {
+        let path = std::path::Path::new(output.trim_end());
+        if inp.cflag == 1 {
+            grtrans::fits::write_fits(&images, &inp, path)?;
+        } else {
+            grtrans::run::write_binary(&images, path)?;
+        }
+    }
     let npix = images[0].nx * images[0].ny;
     let nvals = images[0].nvals;
     let nimg = images.len();
     let mut ab = vec![0.0f64; npix * 2];
     let mut ivals = vec![0.0f64; npix * nvals * nimg];
-    let mut nu = vec![0.0f64; nimg];
+    let coords = if upstream {
+        &images[0]
+    } else {
+        &images[nimg - 1]
+    };
+    for (i, point) in coords.ab.iter().enumerate() {
+        ab[i * 2] = f64::from(point[0]);
+        ab[i * 2 + 1] = f64::from(point[1]);
+    }
+    let nu: Vec<f64> = if upstream {
+        grtrans::inputs::freqs(&inp)
+    } else {
+        images.iter().map(|img| img.nu).collect()
+    };
     for (k, img) in images.iter().enumerate() {
-        nu[k] = img.nu;
         for i in 0..npix {
-            ab[i * 2] = img.ab[i][0] as f64;
-            ab[i * 2 + 1] = img.ab[i][1] as f64;
             for q in 0..nvals {
                 ivals[(i * nvals + q) * nimg + k] = img.ivals[i * nvals + q] as f64;
             }
@@ -242,7 +358,8 @@ fn geodesic_ray<'py>(
 }
 
 #[pymodule]
-fn grtrans_python(m: &Bound<'_, PyModule>) -> PyResult<()> {
+fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(_pgrtrans_camera, m)?)?;
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(run_image, m)?)?;
     m.add_function(wrap_pyfunction!(geodesic_ray, m)?)?;
