@@ -1,6 +1,6 @@
-//! Stateful DLSODA driver. A session owns the step history that
+//! Stateful DLSODA and DLSODE drivers. A session owns the step history that
 //! Fortran keeps in common blocks. Cloning it saves a continuation point.
-use super::{norm, Method, Stepper, System};
+use super::{Iteration, Method, Stepper, Strategy, System};
 use std::fmt;
 
 #[derive(Clone, Copy, Debug)]
@@ -47,13 +47,13 @@ pub enum SolverError {
 impl fmt::Display for SolverError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
-            Self::InvalidInput => "invalid LSODA dimensions, time, tolerance or step option",
-            Self::NonpositiveWeight => "LSODA error weight is not positive and finite",
-            Self::ExcessAccuracy => "LSODA tolerances exceed machine precision",
-            Self::ExcessWork => "LSODA internal step limit reached",
-            Self::StepFailed => "LSODA could not take an internal step",
+            Self::InvalidInput => "invalid ODEPACK dimensions, time, tolerance or step option",
+            Self::NonpositiveWeight => "ODEPACK error weight is not positive and finite",
+            Self::ExcessAccuracy => "ODEPACK tolerances exceed machine precision",
+            Self::ExcessWork => "ODEPACK internal step limit reached",
+            Self::StepFailed => "ODEPACK could not take an internal step",
             Self::HistoryRange => {
-                "requested derivative or time lies outside the available LSODA history"
+                "requested derivative or time lies outside the available ODEPACK history"
             }
         };
         f.write_str(message)
@@ -62,7 +62,7 @@ impl fmt::Display for SolverError {
 impl std::error::Error for SolverError {}
 
 #[derive(Clone)]
-pub struct Lsoda<const N: usize> {
+pub struct OdeSession<const N: usize> {
     state: Stepper<N>,
     rtol: [f64; N],
     atol: [f64; N],
@@ -82,7 +82,37 @@ fn weights<const N: usize>(
     }
 }
 
-impl<const N: usize> Lsoda<N> {
+/// A session initialized for automatic method switching.
+pub type Lsoda<const N: usize> = OdeSession<N>;
+
+/// DLSODE driver with fixed Adams or BDF method and selectable corrector.
+pub fn dlsode<const N: usize>(
+    system: &impl System<N>,
+    start: f64,
+    y: [f64; N],
+    first_target: f64,
+    rtol: [f64; N],
+    atol: [f64; N],
+    options: Options,
+    method: Method,
+    iteration: Iteration,
+) -> Result<OdeSession<N>, SolverError> {
+    if options.bandwidth.is_some() && iteration != Iteration::Chord {
+        return Err(SolverError::InvalidInput);
+    }
+    OdeSession::initialize(
+        system,
+        start,
+        y,
+        first_target,
+        rtol,
+        atol,
+        options,
+        Strategy::Fixed(method, iteration),
+    )
+}
+
+impl<const N: usize> OdeSession<N> {
     /// Start at the supplied state. The first target determines the direction
     /// and the scale used in the automatic initial step estimate. Repeating
     /// a scalar tolerance across the array gives the corresponding ITOL mode.
@@ -94,6 +124,27 @@ impl<const N: usize> Lsoda<N> {
         rtol: [f64; N],
         atol: [f64; N],
         options: Options,
+    ) -> Result<Self, SolverError> {
+        Self::initialize(
+            system,
+            start,
+            y,
+            first_target,
+            rtol,
+            atol,
+            options,
+            Strategy::Auto,
+        )
+    }
+    fn initialize(
+        system: &impl System<N>,
+        start: f64,
+        y: [f64; N],
+        first_target: f64,
+        rtol: [f64; N],
+        atol: [f64; N],
+        options: Options,
+        strategy: Strategy,
     ) -> Result<Self, SolverError> {
         let delta = first_target - start;
         if N == 0
@@ -134,7 +185,7 @@ impl<const N: usize> Lsoda<N> {
                 }
             }
             tol = tol.clamp(100. * f64::EPSILON, 0.001);
-            let der = norm(&rhs, &w);
+            let der = strategy.norm(&rhs, &w);
             h = (1. / (tol * scale * scale) + tol * der.powi(2))
                 .sqrt()
                 .recip()
@@ -148,7 +199,15 @@ impl<const N: usize> Lsoda<N> {
             return Err(SolverError::StepFailed);
         }
         Ok(Self {
-            state: Stepper::new(start, h, options.max_step, y, rhs, options.bandwidth),
+            state: Stepper::new(
+                start,
+                h,
+                options.max_step,
+                y,
+                rhs,
+                options.bandwidth,
+                strategy,
+            ),
             rtol,
             atol,
             max_steps: options.max_steps,
@@ -263,7 +322,7 @@ impl<const N: usize> Lsoda<N> {
                 }
             }
             let w = weights(&self.state.history[0], &self.rtol, &self.atol)?;
-            if norm(&self.state.history[0], &w) * f64::EPSILON > 1. {
+            if self.state.strategy.norm(&self.state.history[0], &w) * f64::EPSILON > 1. {
                 return Err(SolverError::ExcessAccuracy);
             }
             if !self.state.step(system, &w) {

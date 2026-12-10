@@ -105,11 +105,17 @@ Rust callers can use `grtrans_transfer::odepack::{Lsoda, Options, System, Task}`
 
 All 80 reported states from a stiff two-component problem are checked against c76cb11 in both directions. The reference includes the state, first and higher interpolated derivatives, last step size, current and last orders, number of evaluations, current and last methods and switch time. The step, method, order and evaluation counts matched exactly. The regression permits 5×10⁻⁸ times one plus the absolute reference for floating-point outputs. Camera calls use the same session with their original scalar tolerances and critical-time boundary.
 
-Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. Those eight drivers and additional ODEPACK control options remain outstanding.
+Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. DLSODE is covered below. The remaining seven drivers and additional ODEPACK controls are outstanding.
 
 Set `Options::bandwidth` to `Some((ml, mu))` for a Jacobian with `ml` lower and `mu` upper diagonals. For an analytic band (JT=4), implement `System::banded_jacobian` and fill the matrix by mathematical row and column. With an RHS alone (JT=5), the solver evaluates disjoint columns together. Both use compact LINPACK band storage and partial pivoting. The dense camera path retains its original analytic Jacobian.
 
 The [banded reference driver](../reference/upstream/odepack_band.f90) links against the same upstream object. It advances a stiff seven-equation system on upper, tridiagonal and lower bands. Both Jacobian modes enter BDF. The 24 outputs, step counts, RHS and Jacobian evaluation counts, and orders all matched the recorded Fortran values on x86-64 Linux. The portable regression allows an absolute error of 10⁻¹⁰ times one plus the absolute reference for each state component. A separate linear-system test forces a pivot that fills an extra diagonal.
+
+### Fixed-method DLSODE
+
+Call `grtrans_transfer::odepack::dlsode` with the same state, tolerance and step options, plus `Method::Adams` or `Method::Bdf` and an `Iteration`. Functional iteration corresponds to MF=10/20. Chord iteration uses the full or banded Jacobian supplied by the system, or finite differences, for MF=11/12/14/15 and 21/22/24/25. Diagonal iteration implements MF=13/23. Fixed-method runs use the original weighted root-mean-square norm and corrector convergence test.
+
+The [native driver](../reference/upstream/dlsode.f90) exercises all 12 flags forward and backward. It uses automatically selected initial steps and vector tolerances for a three-equation system with different decay rates. Build it with c76cb11's `odepack_aux.o` and `-fopenmp`. Its 96 states matched the recorded Fortran outputs on x86-64 Linux, including accepted steps, evaluations, Jacobian builds and integration orders. The portable state tolerance is 5×10⁻⁹ times one plus the absolute reference value.
 
 ## Driver, IO, bindings
 

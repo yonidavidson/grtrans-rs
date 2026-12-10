@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 mod band;
 pub use band::BandMatrix;
 mod session;
-pub use session::{Lsoda, Options, SolverError, Task};
+pub use session::{dlsode, Lsoda, OdeSession, Options, SolverError, Task};
 
 /// Ordinary differential equations with optional analytic Jacobians.
 pub trait System<const N: usize> {
@@ -32,6 +32,35 @@ impl<const N: usize, F: Fn(f64, &[f64; N]) -> [f64; N]> System<N> for F {
 pub enum Method {
     Adams,
     Bdf,
+}
+
+/// Corrector iteration used by DLSODE. Chord uses a dense or banded
+/// Jacobian according to Options::bandwidth and the supplied System.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Iteration {
+    Functional,
+    Chord,
+    Diagonal,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Strategy {
+    Auto,
+    Fixed(Method, Iteration),
+}
+impl Strategy {
+    fn norm<const N: usize>(self, y: &[f64; N], weights: &[f64; N]) -> f64 {
+        match self {
+            Self::Auto => norm(y, weights),
+            Self::Fixed(..) => (y
+                .iter()
+                .zip(weights)
+                .map(|(v, w)| (v * w).powi(2))
+                .sum::<f64>()
+                / N as f64)
+                .sqrt(),
+        }
+    }
 }
 
 impl Method {
@@ -182,13 +211,34 @@ impl<const N: usize> Chord<N> {
 enum Factorization<const N: usize> {
     Dense(Box<Chord<N>>),
     Band(band::BandLu),
+    Diagonal { inverse: [f64; N], previous_hl: f64 },
 }
 impl<const N: usize> Factorization<N> {
-    fn solve(&self, b: &mut [f64; N]) {
+    fn solve(&mut self, b: &mut [f64; N], hl: f64) -> bool {
         match self {
             Self::Dense(lu) => lu.solve(b),
             Self::Band(lu) => lu.solve(b),
+            Self::Diagonal {
+                inverse,
+                previous_hl,
+            } => {
+                if hl != *previous_hl {
+                    let ratio = hl / *previous_hl;
+                    for d in inverse.iter_mut() {
+                        let divisor = 1. - ratio * (1. - 1. / *d);
+                        if divisor == 0. {
+                            return false;
+                        }
+                        *d = divisor.recip();
+                    }
+                    *previous_hl = hl;
+                }
+                for (x, &d) in b.iter_mut().zip(inverse.iter()) {
+                    *x *= d;
+                }
+            }
         }
+        true
     }
 }
 
@@ -199,6 +249,7 @@ const STABILITY: [f64; 13] = [
 
 #[derive(Clone)]
 struct Stepper<const N: usize> {
+    strategy: Strategy,
     time: f64,
     h: f64,
     inverse_max_step: f64,
@@ -236,7 +287,12 @@ impl<const N: usize> Stepper<N> {
         initial: [f64; N],
         rhs: [f64; N],
         bandwidth: Option<(usize, usize)>,
+        strategy: Strategy,
     ) -> Self {
+        let method = match strategy {
+            Strategy::Auto => Method::Adams,
+            Strategy::Fixed(m, _) => m,
+        };
         let mut history = [[0.0; N]; 13];
         history[0] = initial;
         history[1] = rhs.map(|v| v * h);
@@ -244,13 +300,14 @@ impl<const N: usize> Stepper<N> {
             time,
             h,
             inverse_max_step: if hmax > 0.0 { 1.0 / hmax } else { 0.0 },
-            method: Method::Adams,
+            method,
+            strategy,
             order: 1,
             history,
             steps: 0,
             last_step: 0.,
             last_order: 0,
-            last_method: Method::Adams,
+            last_method: method,
             switch_time: time,
             rhs_calls: 1,
             jac_calls: 0,
@@ -259,7 +316,10 @@ impl<const N: usize> Stepper<N> {
             growth_limit: 10000.0,
             chord: None,
             bandwidth,
-            refresh: false,
+            refresh: matches!(
+                strategy,
+                Strategy::Fixed(_, Iteration::Chord | Iteration::Diagonal)
+            ),
             last_jac: 0,
             coefficient_ratio: 0.0,
             convergence_rate: 0.7,
@@ -279,7 +339,7 @@ impl<const N: usize> Stepper<N> {
     fn rescale(&mut self, ratio: f64) {
         let mut ratio = ratio.min(self.growth_limit);
         ratio /= (self.h.abs() * self.inverse_max_step * ratio).max(1.0);
-        if self.method == Method::Adams {
+        if self.strategy == Strategy::Auto && self.method == Method::Adams {
             let pdh = (self.h.abs() * self.pdlast).max(1e-6);
             self.stability_limited = ratio * pdh * 1.00001 >= STABILITY[self.order];
             if self.stability_limited {
@@ -321,7 +381,28 @@ impl<const N: usize> Stepper<N> {
     ) -> bool {
         let hl = self.h * el0;
         self.jac_calls += 1;
-        if let Some(widths) = self.bandwidth {
+        if matches!(self.strategy, Strategy::Fixed(_, Iteration::Diagonal)) {
+            // DPREPJ, MITER=3, forms an inverse diagonal approximation.
+            let residual: [f64; N] = std::array::from_fn(|i| self.h * rhs[i] - self.history[1][i]);
+            let perturbed = std::array::from_fn(|i| self.history[0][i] + (el0 * 0.1) * residual[i]);
+            self.rhs_calls += 1;
+            let shifted = system.rhs(self.time, &perturbed);
+            let mut inverse = [1.; N];
+            for i in 0..N {
+                if residual[i].abs() >= f64::EPSILON / weights[i] {
+                    let numerator = 0.1 * residual[i];
+                    let divisor = numerator - self.h * (shifted[i] - rhs[i]);
+                    if divisor == 0. {
+                        return false;
+                    }
+                    inverse[i] = numerator / divisor;
+                }
+            }
+            self.chord = Some(Factorization::Diagonal {
+                inverse,
+                previous_hl: hl,
+            });
+        } else if let Some(widths) = self.bandwidth {
             let (lu, pdnorm, calls) = BandMatrix::prepare(
                 system,
                 self.time,
@@ -331,6 +412,7 @@ impl<const N: usize> Stepper<N> {
                 self.h,
                 hl,
                 widths,
+                self.strategy,
             );
             self.pdnorm = pdnorm;
             self.rhs_calls += calls;
@@ -360,7 +442,8 @@ impl<const N: usize> Stepper<N> {
         } else {
             // DPRJA, MITER=2. Use the accepted component weights when
             // choosing a perturbation even for a nearly zero state.
-            let mut r0 = 1000. * self.h.abs() * f64::EPSILON * (N as f64) * norm(rhs, weights);
+            let mut r0 =
+                1000. * self.h.abs() * f64::EPSILON * (N as f64) * self.strategy.norm(rhs, weights);
             if r0 == 0. {
                 r0 = 1.;
             }
@@ -401,8 +484,12 @@ impl<const N: usize> Stepper<N> {
         let el0 = table.el[q][0];
         let test = table.test[q][1];
         let conit = 0.5 / (q + 2) as f64;
+        let functional = match self.strategy {
+            Strategy::Auto => self.method == Method::Adams,
+            Strategy::Fixed(_, iteration) => iteration == Iteration::Functional,
+        };
         loop {
-            let fresh = self.method == Method::Bdf && self.refresh;
+            let fresh = !functional && self.refresh;
             self.rhs_calls += 1;
             let mut initial_rhs = Some(system.rhs(self.time, &self.history[0]));
             if fresh && !self.prepare_chord(system, weights, el0, initial_rhs.as_ref().unwrap()) {
@@ -418,7 +505,7 @@ impl<const N: usize> Stepper<N> {
                     system.rhs(self.time, &y)
                 });
                 let mut change = [0.; N];
-                if self.method == Method::Adams {
+                if functional {
                     for i in 0..N {
                         let fitted = self.h * rhs[i] - self.history[1][i];
                         change[i] = fitted - correction[i];
@@ -428,14 +515,23 @@ impl<const N: usize> Stepper<N> {
                     for i in 0..N {
                         change[i] = self.h * rhs[i] - (self.history[1][i] + correction[i]);
                     }
-                    self.chord.as_ref()?.solve(&mut change);
+                    if !self.chord.as_mut()?.solve(&mut change, self.h * el0) {
+                        break;
+                    }
                     for i in 0..N {
                         correction[i] += change[i];
                     }
                 }
-                let delta = norm(&change, weights);
-                let mut converged = delta <= 100.0 * pnorm * f64::EPSILON;
-                if !converged && (m > 0 || self.method == Method::Bdf) {
+                let delta = self.strategy.norm(&change, weights);
+                let mut converged = if self.strategy == Strategy::Auto {
+                    delta <= 100. * pnorm * f64::EPSILON
+                } else {
+                    if m > 0 {
+                        self.convergence_rate = (0.2 * self.convergence_rate).max(delta / previous);
+                    }
+                    delta * (1.5 * self.convergence_rate).min(1.) / (test * conit) <= 1.
+                };
+                if self.strategy == Strategy::Auto && !converged && (m > 0 || !functional) {
                     if m > 0 {
                         let ratio = if delta <= 1024.0 * previous {
                             delta / previous
@@ -460,7 +556,7 @@ impl<const N: usize> Stepper<N> {
                         if m == 0 {
                             delta / test
                         } else {
-                            norm(&correction, weights) / test
+                            self.strategy.norm(&correction, weights) / test
                         },
                     ));
                 }
@@ -472,7 +568,7 @@ impl<const N: usize> Stepper<N> {
                     y[i] = self.history[0][i] + el0 * correction[i];
                 }
             }
-            if self.method == Method::Adams || fresh {
+            if functional || fresh {
                 return None;
             }
             self.refresh = true;
@@ -548,20 +644,20 @@ impl<const N: usize> Stepper<N> {
         let test = table.test[q];
         let mut same = 1.0 / (1.2 * error.powf(1.0 / (q + 1) as f64) + 0.0000012);
         let mut down = if q > 1 {
-            let dd = norm(&self.history[q], weights) / test[0];
+            let dd = self.strategy.norm(&self.history[q], weights) / test[0];
             1.0 / (1.3 * dd.powf(1.0 / q as f64) + 0.0000013)
         } else {
             0.0
         };
         let mut up = if failures == 0 && q < limit {
             let change = std::array::from_fn(|i| correction[i] - self.history[limit][i]);
-            let du = norm(&change, weights) / test[2];
+            let du = self.strategy.norm(&change, weights) / test[2];
             1.0 / (1.4 * du.powf(1.0 / (q + 2) as f64) + 0.0000014)
         } else {
             0.0
         };
         let pdh = (self.h.abs() * self.pdlast).max(1e-6);
-        if self.method == Method::Adams {
+        if self.strategy == Strategy::Auto && self.method == Method::Adams {
             if q < limit {
                 up = up.min(STABILITY[q + 1] / pdh);
             }
@@ -589,7 +685,9 @@ impl<const N: usize> Stepper<N> {
             if order < q && failures > 0 {
                 ratio = ratio.min(1.0);
             }
-            let stable = self.method == Method::Bdf || ratio * pdh * 1.00001 < STABILITY[order];
+            let stable = self.strategy != Strategy::Auto
+                || self.method == Method::Bdf
+                || ratio * pdh * 1.00001 < STABILITY[order];
             if failures == 0 && stable && ratio < 1.1 {
                 self.order_wait = 3;
                 return;
@@ -618,7 +716,7 @@ impl<const N: usize> Stepper<N> {
                 return false;
             }
             self.predict(false);
-            let pnorm = norm(&self.history[0], weights);
+            let pnorm = self.strategy.norm(&self.history[0], weights);
             let Some((correction, error)) = self.correct(system, weights, pnorm) else {
                 self.time = start;
                 self.predict(true);
@@ -648,7 +746,7 @@ impl<const N: usize> Stepper<N> {
                         self.history[j][i] += table.el[q][j] * correction[i];
                     }
                 }
-                if !self.switch_method(error, pnorm) {
+                if self.strategy != Strategy::Auto || !self.switch_method(error, pnorm) {
                     self.order_wait -= 1;
                     if self.order_wait == 0 {
                         self.select_order(&correction, error, weights, 0);
