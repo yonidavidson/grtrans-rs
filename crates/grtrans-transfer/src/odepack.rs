@@ -935,23 +935,32 @@ pub(super) fn solve<const N: usize>(
     atol: f64,
     rtol: f64,
     hmax: f64,
-) -> bool {
+    max_steps: usize,
+) -> (bool, [usize; 4]) {
     let options = Options {
         max_step: hmax,
-        max_steps: 100000,
+        max_steps,
         ..Options::default()
     };
     let Ok(mut session) = Lsoda::new(
         system, times[0], output[0], times[1], [rtol; N], [atol; N], options,
     ) else {
-        return false;
+        return (false, [0; 4]);
     };
     let end = times[times.len() - 1];
+    let mut success = true;
     for (i, &target) in times.iter().enumerate().skip(1) {
         let Ok((_, y)) = session.advance(system, target, Task::AtBefore(end)) else {
-            return false;
+            success = false;
+            break;
         };
         output[i] = y;
     }
-    true
+    let (rhs, jac) = session.evaluations();
+    let method = if session.last_method() == Method::Adams {
+        1
+    } else {
+        2
+    };
+    (success, [rhs, jac, method, session.steps()])
 }
