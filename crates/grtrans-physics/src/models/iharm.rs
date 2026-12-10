@@ -3,9 +3,7 @@ use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
 use crate::fluid::{Fluid, FluidArgs};
 use grtrans_core::constants::PI;
 use grtrans_core::four_vector::FourVector;
-use grtrans_core::kerr::{
-    bl2ks_phi, blmetric_cov_f32, lnrf_frame_f32, lnrf_frame_inv_f32, uks2ubl,
-};
+use grtrans_core::kerr::{bl2ks_phi, lnrf_frame_f32, uks2ubl};
 use grtrans_core::math::zbrent;
 use std::fs::File;
 use std::io::{BufReader, Read};
@@ -243,7 +241,6 @@ impl Series {
     pub fn fluid_vars(&self, x: &[FourVector], a: f32, f: &mut Fluid) {
         let start = self.window.reference_time(x, a);
         let h = &self.header;
-        let [nx, ny, nz] = h.size;
         f.gamma = h.gamma;
         if h.electrons {
             f.kela.resize(x.len(), 0.0);
@@ -268,51 +265,16 @@ impl Series {
             } as f32;
             let phi = (bl2ks_phi(f64::from(r), f64::from(p.data[3] as f32), f64::from(a)) as f32)
                 .rem_euclid(std::f32::consts::TAU);
-            // iharm_vals fixes rd, td and pd to one; this selects the upper
-            // corner in each dimension. The azimuthal dimension wraps.
-            let lower = |q: f32, axis: &[f32]| {
-                ((q - axis[0]) / (axis[axis.len() - 1] - axis[0]) * (axis.len() - 1) as f32).floor()
-                    as isize
-            };
-            let ir = lower(x1, &s.axes[0]);
-            let it = lower(x2, &s.axes[1]);
-            let ip = lower(phi, &s.axes[2]);
-            let upper =
-                |idx: isize, n: usize| idx.saturating_add(1).clamp(0, n as isize - 1) as usize;
-            let cell = s.cells[(upper(ir, nx) * ny + upper(it, ny)) * nz
-                + (ip + 1).rem_euclid(nz as isize) as usize];
-            let inside = x1 > s.axes[0][0];
-            let taper = if s.axes[0][ir.clamp(0, nx as isize - 1) as usize].exp()
-                <= 1.0 + (1.0 - a * a).sqrt()
-            {
-                0.001
-            } else {
-                1.0
-            };
-            f.rho[i] = if inside { cell[0] * taper } else { 0.0 };
-            f.p[i] = if inside { cell[1] * taper } else { taper };
+            let corner = super::harm_grid::upper_corner(&s.axes, [x1, x2, phi], a);
+            let cell = &s.cells[corner.index];
+            super::harm_grid::assign(f, i, cell, &corner, r, theta, a);
             if h.electrons {
-                f.kela[i] = if inside { cell[10] * taper } else { taper };
+                f.kela[i] = if corner.inside {
+                    cell[10] * corner.taper
+                } else {
+                    corner.taper
+                };
             }
-            let v = if inside {
-                [cell[3], cell[4], cell[5]]
-            } else {
-                [0.; 3]
-            };
-            let u0 = if inside { f64::from(cell[2]) } else { 1.0 };
-            let (vr, vt, vp) = lnrf_frame_inv_f32(v[0], v[1], v[2], r, a, theta);
-            let metric = blmetric_cov_f32(r, theta, a);
-            f.u[i].data = [
-                u0,
-                u0 * f64::from(vr),
-                u0 * f64::from(vt),
-                u0 * f64::from(vp),
-            ];
-            f.u[i].assign_metric(metric);
-            f.b[i].data =
-                std::array::from_fn(|q| if inside { f64::from(cell[q + 6]) } else { 1.0 });
-            f.b[i].assign_metric(metric);
-            f.bmag[i] = (f.b[i].dot(&f.b[i]) as f32).max(0.0).sqrt();
         }
     }
 }

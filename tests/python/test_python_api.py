@@ -18,6 +18,7 @@ import numpy as np
 import grtrans_python as gt
 from test_harm3d import check_harm3d
 from test_iharm import check_iharm
+from test_harmpi import check_harmpi
 from test_mb09 import check_mb09
 from test_koral import check_koral
 from test_pgrtrans_api import check_pgrtrans
@@ -112,6 +113,7 @@ def main() -> int:
     check_harm3d(root)
     check_koral(root)
     check_iharm(root)
+    check_harmpi(root)
     check_mb09(root)
     check_pgrtrans(root)
     _, single, _ = gt.run_image(**camera, nn=[1, 1, 1])

@@ -1,0 +1,42 @@
+--- a/fluid_model_harmpi.f90
++++ b/fluid_model_harmpi.f90
+@@ -553,0 +554 @@
++             r=calcrmks(x1)
+@@ -670,0 +672 @@
++        lx1=max(1,min(nx1-1,lx1))
+@@ -798,3 +799,0 @@
+-        ri=reshape(r_arr(indx),(/npts,2**(ndim+1)/))
+-        thi=reshape(th_arr(indx),(/npts,2**(ndim+1)/))
+-        phii=reshape(ph_arr(indx),(/npts,2**(ndim+1)/))
+@@ -1259 +1258 @@
+-          p=merge(p,pmin,p.gt.pmin)
++          p=max(p,0d0)
+@@ -1467,9 +1466,10 @@
+-           rho_arr(nshift:n*nt)=rho_arr(1:n*nt-nshift)
+-           p_arr(nshift:n*nt)=p_arr(1:n*nt-nshift)
+-           br_arr(nshift:n*nt)=br_arr(1:n*nt-nshift)
+-           bth_arr(nshift:n*nt)=bth_arr(1:n*nt-nshift)
+-           bph_arr(nshift:n*nt)=bph_arr(1:n*nt-nshift)
+-           b0_arr(nshift:n*nt)=b0_arr(1:n*nt-nshift)
+-           vrl_arr(nshift:n*nt)=vrl_arr(1:n*nt-nshift)
+-           vtl_arr(nshift:n*nt)=vtl_arr(1:n*nt-nshift)
+-           vpl_arr(nshift:n*nt)=vpl_arr(1:n*nt-nshift)
++           rho_arr(nshift:n*nt)=rho_arr(1:n*nt-nshift+1)
++           p_arr(nshift:n*nt)=p_arr(1:n*nt-nshift+1)
++           br_arr(nshift:n*nt)=br_arr(1:n*nt-nshift+1)
++           bth_arr(nshift:n*nt)=bth_arr(1:n*nt-nshift+1)
++           bph_arr(nshift:n*nt)=bph_arr(1:n*nt-nshift+1)
++           b0_arr(nshift:n*nt)=b0_arr(1:n*nt-nshift+1)
++           u0_arr(nshift:n*nt)=u0_arr(1:n*nt-nshift+1)
++           vrl_arr(nshift:n*nt)=vrl_arr(1:n*nt-nshift+1)
++           vtl_arr(nshift:n*nt)=vtl_arr(1:n*nt-nshift+1)
++           vpl_arr(nshift:n*nt)=vpl_arr(1:n*nt-nshift+1)
+@@ -1477,4 +1477,4 @@
+-              kela_arr(nshift:n*nt)=kela_arr(1:n*nt-nshift)
+-              kelb_arr(nshift:n*nt)=kelb_arr(1:n*nt-nshift)
+-              kelc_arr(nshift:n*nt)=kelc_arr(1:n*nt-nshift)
+-              keld_arr(nshift:n*nt)=keld_arr(1:n*nt-nshift)
++              kela_arr(nshift:n*nt)=kela_arr(1:n*nt-nshift+1)
++              kelb_arr(nshift:n*nt)=kelb_arr(1:n*nt-nshift+1)
++              kelc_arr(nshift:n*nt)=kelc_arr(1:n*nt-nshift+1)
++              keld_arr(nshift:n*nt)=keld_arr(1:n*nt-nshift+1)

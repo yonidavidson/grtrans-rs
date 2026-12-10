@@ -3,6 +3,7 @@
 pub mod ffjet;
 pub mod harm;
 pub mod harm3d;
+pub mod harmpi;
 pub mod hotspot;
 pub mod iharm;
 pub mod koral;
@@ -16,5 +17,6 @@ pub mod sphacc;
 pub mod thindisk;
 pub mod toy;
 
+mod harm_grid;
 mod records;
 mod snapshot_window;
