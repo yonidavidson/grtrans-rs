@@ -187,6 +187,12 @@ The [DLSODES driver](../reference/upstream/dlsodes.f90) produces 128 returns for
 
 The sparse matrix routines also have a [standalone comparison](../reference/upstream/sparse_matrix.f90). Across 36 sparsity patterns, minimum-degree permutations, grouped columns, and symbolic fill counts matched ODRV, JGROUP and CDRV. Solutions for each matrix and its transpose matched the original at the recorded precision. The portable absolute tolerance is 2×10⁻¹⁴. Both drivers link with upstream `odepack_aux.o` and `-fopenmp`. Rust owns the factor storage. The separate ODRV symmetric-storage reordering modes and the full integer-work-array interface of the historical Yale package remain outside this comparison.
 
+### Yale sparse matrix ordering
+
+The standalone `grtrans_transfer::odepack::odrv` accepts sparse rows and zero-based indices. Path 1 computes a minimum-degree permutation of the symmetrized structure. Paths 2 and 4 also rearrange a symmetrically stored matrix. Paths 3 and 5 use the caller’s inverse permutation. Paths 4 and 5 put each stored diagonal first. The input matrix can have empty rows and absent diagonals. The error carries the original flag when the path or integer workspace size is rejected.
+
+On three six-row matrices, 1,596 path and workspace combinations matched the pinned routine's status exactly. With sufficient space the comparison checks both permutations, row offsets, column indices and every stored coefficient in all five paths. Regenerate by linking the reference with the Yale routines in `opkda1.f` and running it in a writable directory. It writes `sparse_order.txt`. [Native driver](../reference/upstream/sparse_order.f90) · [Rust regression](../crates/grtrans-transfer/tests/sparse_order.rs)
+
 ### Sparse implicit systems with DLSODIS
 
 Use `grtrans_transfer::odepack::dlsodis` with the DLSODI residual, mass and optional Jacobian callbacks. `ImplicitSparseSource` selects the structure of the mass matrix and residual Jacobian. The two patterns can both be supplied, both discovered, or the mass pattern can be supplied while the solver discovers the Jacobian. Analytical columns or perturbations of the residual give the four discovery modes. The solver factors the union of the two patterns and reports its sparse statistics.

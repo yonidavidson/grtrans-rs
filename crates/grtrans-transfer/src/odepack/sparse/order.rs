@@ -11,7 +11,7 @@ struct Graph {
 }
 
 impl Graph {
-    fn from_columns(columns: &[Vec<usize>]) -> Self {
+    fn from_columns(columns: &[Vec<usize>], max: usize) -> Result<Self, usize> {
         let n = columns.len();
         let mut g = Self {
             vertex: vec![0; n + 1],
@@ -37,6 +37,9 @@ impl Graph {
                         continue;
                     }
                 }
+                if g.vertex.len() >= max {
+                    return Err(9 * n + i);
+                }
                 g.insert_edge(i, j);
                 g.insert_edge(j, i);
             }
@@ -46,7 +49,7 @@ impl Graph {
             g.insert_degree(i, degree);
             g.mark[i] = 0;
         }
-        g
+        Ok(g)
     }
     fn insert_edge(&mut self, i: usize, j: usize) {
         self.vertex.push(j);
@@ -212,8 +215,12 @@ impl Graph {
 }
 
 pub(super) fn minimum_degree(columns: &[Vec<usize>]) -> Vec<usize> {
+    minimum_degree_with_limit(columns, usize::MAX).expect("unlimited ordering workspace")
+}
+
+fn minimum_degree_with_limit(columns: &[Vec<usize>], max: usize) -> Result<Vec<usize>, usize> {
     let n = columns.len();
-    let mut g = Graph::from_columns(columns);
+    let mut g = Graph::from_columns(columns, max)?;
     let mut minimum = 1;
     let mut number = 0;
     let mut tag = 0;
@@ -240,5 +247,93 @@ pub(super) fn minimum_degree(columns: &[Vec<usize>]) -> Vec<usize> {
     for v in 1..=n {
         order[(-g.next[v]) as usize - 1] = v - 1;
     }
-    order
+    Ok(order)
+}
+
+/// A Yale sparse ordering failure. Native flags use the original one-based row numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OrderingError {
+    InvalidStructure,
+    InvalidPermutation,
+    NativeFlag(usize),
+}
+
+/// Yale ODRV on row-oriented sparse storage. Column indices and permutations are zero-based.
+///
+/// Path 1 computes an ordering. Paths 2 and 4 also rearrange entries of a
+/// symmetrically stored matrix. Paths 3 and 5 reuse the supplied inverse
+/// permutation. Paths 4 and 5 place the diagonal first. Workspace is measured
+/// in Fortran integer words. A successful computed ordering sets both permutations.
+pub fn odrv(
+    rows: &mut [Vec<(usize, f64)>],
+    permutation: &mut [usize],
+    inverse: &mut [usize],
+    workspace: usize,
+    path: i32,
+) -> Result<(), OrderingError> {
+    let n = rows.len();
+    if !(1..=5).contains(&path) {
+        return Err(OrderingError::NativeFlag(11 * n + 1));
+    }
+    if n == 0 || permutation.len() != n || inverse.len() != n {
+        return Err(OrderingError::InvalidStructure);
+    }
+    let mut seen = vec![usize::MAX; n];
+    for (i, row) in rows.iter().enumerate() {
+        for &(j, _) in row {
+            if j >= n || seen[j] == i {
+                return Err(OrderingError::InvalidStructure);
+            }
+            seen[j] = i;
+        }
+    }
+    if matches!(path, 1 | 2 | 4) {
+        let max = workspace.saturating_sub(n) / 2;
+        if max < n {
+            return Err(OrderingError::NativeFlag(10 * n + 1));
+        }
+        let columns: Vec<_> = rows
+            .iter()
+            .map(|r| r.iter().map(|&(j, _)| j).collect())
+            .collect();
+        let order = minimum_degree_with_limit(&columns, max).map_err(OrderingError::NativeFlag)?;
+        permutation.copy_from_slice(&order);
+        for (position, &row) in order.iter().enumerate() {
+            inverse[row] = position;
+        }
+    } else {
+        seen.fill(usize::MAX);
+        for &j in inverse.iter() {
+            if j >= n || seen[j] != usize::MAX {
+                return Err(OrderingError::InvalidPermutation);
+            }
+            seen[j] = j;
+        }
+    }
+    if path != 1 {
+        let entries: usize = rows.iter().map(Vec::len).sum();
+        if workspace < n + entries {
+            return Err(OrderingError::NativeFlag(10 * n + 1));
+        }
+        let mut output = vec![Vec::new(); n];
+        for (row, values) in rows.iter().enumerate() {
+            for &(col, value) in values {
+                let (i, j) = if inverse[col] < inverse[row] {
+                    (col, row)
+                } else {
+                    (row, col)
+                };
+                output[i].push((j, value));
+            }
+        }
+        for (i, mut row) in output.into_iter().enumerate() {
+            if path >= 4 {
+                if let Some(diagonal) = row.iter().position(|&(col, _)| col == i) {
+                    row[..=diagonal].rotate_right(1);
+                }
+            }
+            rows[i] = row;
+        }
+    }
+    Ok(())
 }

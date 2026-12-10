@@ -155,7 +155,10 @@ DIRECT_CHECKS = {
         ("geomu", "crates/grtrans-geodesics/tests/geomu_fixture.rs"),
         ("geokerr", "crates/grtrans-geodesics/tests/geokerr_fixture.rs"),
     ],
-    "opkda1.f": [("jgroup odrv cdrv", "crates/grtrans-transfer/tests/sparse_matrix.rs")],
+    "opkda1.f": [
+        ("jgroup cdrv", "crates/grtrans-transfer/tests/sparse_matrix.rs"),
+        ("odrv sro", "crates/grtrans-transfer/tests/sparse_order.rs"),
+    ],
     "class_geokerr.f90": [("call_geokerr init_pix_data del_pix_data init_geokerr_data del_geokerr_data pixel",
                             "tests/python/test_geokerr_api.py")],
     "class_four_vector.f90": [(

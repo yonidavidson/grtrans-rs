@@ -229,6 +229,9 @@
     "sparse_matrix.txt": {
       "sha256": "23b518893dc9e06f41ea1ff4805bdc6b8e4075319ebede7a1206c467e9ac5c4a"
     },
+    "sparse_order.txt": {
+      "sha256": "811e75a3fa54ecd23bb3c0927a905cbe390c7d0c787bbe1a93a7cbb199b08518"
+    },
     "test_angular_integrals.txt": {
       "sha256": "4837955ff618055c1e3e99cadeb985c7448c58c0feb64dd7373de01c55edb367"
     },
