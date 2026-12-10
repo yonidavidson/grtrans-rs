@@ -92,6 +92,7 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 | Emission-model selection and coefficient updates | All 22 named configurations exercised | Checks three frequency and coefficient-mask combinations per model, including reused buffers and per-call Maxwellian decompositions. Across the dispatcher and two standalone helpers, the largest relative difference on 1,680 defined coefficients was 1.90×10⁻¹⁵ on Linux. [Model coverage and exceptions](docs/PORTING_MATRIX.md#emission-model-dispatch) |
 | Polarization frame, redshift and optical depth | Scalar and polarized histories compared | Rotation mixes Q and U emission, absorption and Faraday coefficients. Redshift scaling and optical depth were checked across all seven transfer columns, including repeated path coordinates. [Reference values and limits](docs/PORTING_MATRIX.md#emission-frame-and-optical-depth) |
 | Historical emissivity and standalone helpers | Tested against both source variants | All 12 historical model names have three-point comparisons. Tests cover the GRay and HEROIC free-free prescriptions, the historical synchrotron wrapper, and tabulated emission with and without absorption. All 59 electron-bin centers and widths matched the original on Linux. [Defined outputs and reproduction](docs/PORTING_MATRIX.md#historical-emissivity-and-standalone-helpers) |
+| ODEPACK Krylov linear algebra | Whole matrices and incremental updates tested | The standalone routines factor and solve Hessenberg systems and orthogonalize a new basis vector. All 2,930 numerical entries in the factor and solve comparisons matched the original on Linux, including the residual left after a least-squares solve. [Matrices, tolerances and singular cases](docs/PORTING_MATRIX.md#hessenberg-factors-and-krylov-orthogonalization) |
 | ODEPACK error weights and norms | All four tolerance modes and both Jacobian layouts checked | Dense and packed-band Jacobians use the same weighted norm as Fortran. Across 1,135 comparisons, all 1,131 finite results matched on Linux and four RMS values overflowed in both implementations. [Inputs, padding and overflow cases](docs/PORTING_MATRIX.md#odepack-error-weights-and-weighted-norms) |
 | ODEPACK coefficients and interpolation | All Adams and BDF orders checked | Rust can read a saved history with padded columns, evaluate a solution or its derivatives in either time direction, and distinguish an invalid derivative order from a time outside the last step. All 2,160 derivative components and 576 coefficient-table entries matched Fortran on Linux. [Reference cases and storage layout](docs/PORTING_MATRIX.md#odepack-method-coefficients-and-dense-output) |
 | ODEPACK dense and banded linear systems | Factorization, solve and transposed solve tested | Across 168 matrices, Rust matched every native pivot and singularity report, all 5,499 factor-buffer entries and all 1,536 entries returned by ordinary and transposed solves. [Matrix layouts and tests](docs/PORTING_MATRIX.md#odepack-dense-and-banded-linpack) |
@@ -167,14 +168,14 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 582 have individual reference checks linked in the inventory. 145 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 587 have individual reference checks linked in the inventory. 140 still need individual checks.
 
 | Source area | Definitions | Individually checked | Still to check |
 | --- | ---: | ---: | ---: |
 | Core infrastructure | 142 | 142 | 0 |
 | Geodesics | 52 | 52 | 0 |
 | Emissivity | 83 | 66 | 17 |
-| Radiative transfer | 133 | 79 | 54 |
+| Radiative transfer | 133 | 84 | 49 |
 | Fluid models | 266 | 192 | 74 |
 | Driver, IO, program | 47 | 47 | 0 |
 | Fortran tests | 4 | 4 | 0 |

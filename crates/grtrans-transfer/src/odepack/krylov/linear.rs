@@ -13,13 +13,8 @@ pub(super) struct Linear<'a, const N: usize> {
     pub calls: &'a mut usize,
     pub stats: &'a mut KrylovStats,
 }
-pub(super) fn dot<const N: usize>(a: &[f64; N], b: &[f64; N]) -> f64 {
-    super::super::blas::ddot(N, a, 1, b, 1).expect("unit-stride arrays have N entries")
-}
+use super::super::blas::{dot, euclidean};
 pub(super) use super::super::norms::dvnorm as norm;
-pub(super) fn euclidean<const N: usize>(x: &[f64; N]) -> f64 {
-    super::super::blas::norm_values(x.iter().copied())
-}
 impl<const N: usize> Linear<'_, N> {
     pub(super) fn pre(
         &mut self,

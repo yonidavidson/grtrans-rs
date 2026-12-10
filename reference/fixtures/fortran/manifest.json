@@ -271,6 +271,9 @@
     "harmpi_window.txt": {
       "sha256": "d62ee0a156b8ba15d7ed47b760f0232343d89544acaa20ae1100cc7c13bd6149"
     },
+    "hessenberg.txt": {
+      "sha256": "813475d1ed9a4ca8776a38f943ff6d65b6a981fcd7f3f9a7621a0cae972ea278"
+    },
     "hotspot_fluid.txt": {
       "sha256": "59285e835cdedb215186bceb293e5e0947fd50b5ff4ffef983d154a3658cd688"
     },
@@ -411,6 +414,9 @@
     },
     "krylov_functional_change.txt": {
       "sha256": "48597808aeac76769240ac548c51e8d8728ee7016f5e774657c421d71120e4ca"
+    },
+    "krylov_orthogonalize.txt": {
+      "sha256": "737976e7306af9a2ece79871734ba91b9c97992eefbfed73a49619824ca2025d"
     },
     "krylov_reductions.txt": {
       "sha256": "982f0416a73c4d57c8ddc01fcec5ce3ff8ab9dcc3dfb431acea9c78f71a39341"

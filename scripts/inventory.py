@@ -250,6 +250,7 @@ DIRECT_CHECKS = {
         ("geokerr", "crates/grtrans-geodesics/tests/geokerr_fixture.rs"),
     ],
     "opkda1.f": [
+        ("dhefa dhesl dheqr dhels dorthog", "crates/grtrans-transfer/tests/hessenberg.rs"),
         ("dewset dvnorm dmnorm dfnorm dbnorm", "crates/grtrans-transfer/tests/odepack_norms.rs"),
         ("dcfode dintdy", "crates/grtrans-transfer/tests/odepack_history.rs"),
         ("dainvg daigbt", "crates/grtrans-transfer/tests/fixed_initial_derivative.rs"),

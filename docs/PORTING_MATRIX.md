@@ -1254,3 +1254,22 @@ done
 (cd "$work" && ./per_ray_driver && ./fluid_emission_conversion && ./rad_trans_state >rad_trans_state.txt)
 cargo test --release -p grtrans --test per_ray_driver --test fluid_emission_conversion --test rad_trans_state
 ```
+
+## Hessenberg factors and Krylov orthogonalization
+
+The Rust `odepack::hessenberg` module exposes the adjacent-pivot LU factorization and solve (DHEFA and DHESL), rectangular QR factorization and least-squares solve (DHEQR and DHELS), and modified Gram–Schmidt with a finite basis window (DORTHOG). The SPIOM and GMRES integrators use the same column updates and orthogonalization. The standalone matrix interfaces use column-major buffers and one-based LU pivots. A QR solve retains the final transformed right-hand-side component. Rust reports singular solves before modifying the right-hand side.
+
+The native fixture exercises orders one through six in five matrix families, with row interchanges, equal-magnitude pivot choices, triangular matrices and singular diagonals. It compares full and incrementally enlarged factors. Across 120 factorizations, 92 nonsingular solves and the retained right-hand sides for singular cases, all 2,930 numerical entries matched exactly on Linux. The test also checks pivots, native status values and unchanged padding. The tolerance is 2×10⁻¹³ times max(1, |reference|). For incremental factorization the native status refers to the new step. An earlier zero diagonal can still make a solve singular.
+
+A second fixture covers 40 orthogonalizations, including windows zero through four, exact zero vectors, tiny and large magnitudes, and two cases where a second projection changes the vector. It checks the residual vector, its norm and the updated coefficient column. It allows relative error of 3×10⁻¹³ plus eight units of the smallest positive subnormal.
+
+To regenerate from the built Fortran archive's `odepack_aux.o`, set `upstream` to its absolute source directory and run from the Rust checkout.
+
+```bash
+work=$(mktemp -d)
+for routine in hessenberg krylov_orthogonalize; do
+  gfortran -fopenmp -fcheck=all "reference/upstream/$routine.f90" "$upstream/odepack_aux.o" -o "$work/$routine"
+  "$work/$routine" > "$work/$routine.txt"
+done
+cargo test --release -p grtrans-transfer --test hessenberg
+```
