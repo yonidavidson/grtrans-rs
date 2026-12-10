@@ -13,6 +13,9 @@
     "dlsode.txt": {
       "sha256": "213f576a80a1e0d0856133194c760cf7ecb8a6984700680273c7e9168e022fa4"
     },
+    "dlsodes.txt": {
+      "sha256": "9a68a309048c90aa4bf0b957b3edc3b7acf276888cbacaf3b5b372d2d027ac5c"
+    },
     "dlsodi.txt": {
       "sha256": "a0722d3af2d487aacdec331c563f77e53e20a5d52779a90dafdd292632b0f100"
     },
@@ -174,6 +177,9 @@
     },
     "sariaf_scalar_solvers.txt": {
       "sha256": "89f0e778af87a2cc21d15fd1a8dafd086fc0bf58435601638fd79aaa36abdef5"
+    },
+    "sparse_matrix.txt": {
+      "sha256": "23b518893dc9e06f41ea1ff4805bdc6b8e4075319ebede7a1206c467e9ac5c4a"
     },
     "test_angular_integrals.txt": {
       "sha256": "4837955ff618055c1e3e99cadeb985c7448c58c0feb64dd7373de01c55edb367"
