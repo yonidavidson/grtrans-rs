@@ -1,6 +1,6 @@
 //! DIPREPI / DPREPI form the union of the mass and residual Jacobian patterns.
 use super::*;
-use crate::odepack::sparse::{PreprocessPhase, SparseAllocation};
+use crate::odepack::sparse::{MatrixCapacity, PreprocessPhase, SparseAllocation};
 use crate::odepack::StepLimits;
 
 pub enum ImplicitSparseSource<'a, const N: usize> {
@@ -38,6 +38,34 @@ fn collect<const N: usize>(f: impl FnOnce(&mut ImplicitMatrix<N>)) -> Vec<Vec<us
         .collect()
 }
 
+fn union_rows(
+    j: usize,
+    mut rows: Vec<usize>,
+    additional: impl IntoIterator<Item = usize>,
+    seen: &mut [usize],
+    sort: bool,
+) -> Result<Vec<usize>, SolverError> {
+    for &i in &rows {
+        if i >= seen.len() || seen[i] == j {
+            return Err(SolverError::InvalidInput);
+        }
+        seen[i] = j;
+    }
+    for i in additional {
+        if i >= seen.len() {
+            return Err(SolverError::InvalidInput);
+        }
+        if seen[i] != j {
+            rows.push(i);
+            seen[i] = j;
+        }
+    }
+    if sort {
+        rows.sort_unstable();
+    }
+    Ok(rows)
+}
+
 fn union<const N: usize>(
     mass: Vec<Vec<usize>>,
     jac: Vec<Vec<usize>>,
@@ -46,29 +74,13 @@ fn union<const N: usize>(
     if mass.len() != N || jac.len() != N {
         return Err(SolverError::InvalidInput);
     }
-    let mut columns = Vec::with_capacity(N);
     let mut seen = vec![usize::MAX; N];
-    for (j, (mut rows, additional)) in mass.into_iter().zip(jac).enumerate() {
-        for &i in &rows {
-            if i >= N || seen[i] == j {
-                return Err(SolverError::InvalidInput);
-            }
-            seen[i] = j;
-        }
-        for i in additional {
-            if i >= N {
-                return Err(SolverError::InvalidInput);
-            }
-            if seen[i] != j {
-                rows.push(i);
-                seen[i] = j;
-            }
-        }
-        if sort {
-            rows.sort_unstable();
-        }
-        columns.push(rows);
-    }
+    let columns = mass
+        .into_iter()
+        .zip(jac)
+        .enumerate()
+        .map(|(j, (rows, additional))| union_rows(j, rows, additional, &mut seen, sort))
+        .collect::<Result<_, _>>()?;
     SparsePattern::from_columns(columns, false)
 }
 
@@ -100,7 +112,7 @@ impl<const N: usize> ImplicitSparseSource<'_, N> {
         w: [f64; N],
         integration_jacobian: Option<&ResidualJacobian<'_, N>>,
         mesh_derivative: Option<[f64; N]>,
-        work_lengths: Option<(usize, usize)>,
+        capacity: Option<&MatrixCapacity>,
     ) -> Result<SparsePattern, SolverError> {
         let (mass, jac) = match self {
             Self::Supplied { mass, jacobian } => return union::<N>(mass, jacobian, false),
@@ -122,6 +134,10 @@ impl<const N: usize> ImplicitSparseSource<'_, N> {
         } else {
             ResidualPurpose::Difference
         };
+        if let Some(capacity) = capacity {
+            capacity.check_implicit_entries(N, 0)?;
+        }
+        let work_lengths = capacity.and_then(MatrixCapacity::discovery_work_lengths);
         let residual = |trial: &[f64; N], column| {
             system.residual(time, trial, &derivative, purpose).map_err(
                 |reason| match work_lengths {
@@ -140,20 +156,30 @@ impl<const N: usize> ImplicitSparseSource<'_, N> {
         let base = residual(&trial, None)?;
         let sort = mass.is_none();
         let mass = mass.unwrap_or_else(|| collect(|m| system.add_mass(time, &trial, m)));
-        let jacobian = if let Some(callback) = jac {
-            collect(|m| callback(time, &trial, &derivative, m))
-        } else {
-            let mut columns = Vec::with_capacity(N);
-            for j in 0..N {
-                let saved = trial[j];
-                trial[j] += (1. / w[j]).copysign(saved);
-                let shifted = residual(&trial, Some(j))?;
-                trial[j] = saved;
-                columns.push((0..N).filter(|&i| shifted[i] != base[i]).collect());
+        if let Some(callback) = jac {
+            let jacobian = collect(|m| callback(time, &trial, &derivative, m));
+            return union::<N>(mass, jacobian, sort);
+        }
+        if mass.len() != N {
+            return Err(SolverError::InvalidInput);
+        }
+        let mut columns = Vec::with_capacity(N);
+        let mut seen = vec![usize::MAX; N];
+        let mut entries = 0;
+        for (j, rows) in mass.into_iter().enumerate() {
+            let saved = trial[j];
+            trial[j] += (1. / w[j]).copysign(saved);
+            let shifted = residual(&trial, Some(j))?;
+            trial[j] = saved;
+            let additional = (0..N).filter(|&i| shifted[i] != base[i]);
+            let rows = union_rows(j, rows, additional, &mut seen, sort)?;
+            entries += rows.len();
+            if let Some(capacity) = capacity {
+                capacity.check_implicit_entries(N, entries)?;
             }
-            columns
-        };
-        union::<N>(mass, jacobian, sort)
+            columns.push(rows);
+        }
+        SparsePattern::from_columns(columns, false)
     }
 }
 
@@ -194,15 +220,7 @@ pub fn dlsodis<'a, 's, const N: usize>(
     )?;
     let w = crate::odepack::session::weights(&y, &rtol, &atol)?;
     let integer_words = source.integer_words();
-    let pattern = source.pattern(
-        system,
-        start,
-        y,
-        w,
-        jacobian,
-        None,
-        capacity.as_ref().and_then(|c| c.discovery_work_lengths()),
-    )?;
+    let pattern = source.pattern(system, start, y, w, jacobian, None, capacity.as_ref())?;
     if let Some(capacity) = capacity {
         capacity.check_pattern(&pattern)?;
     }
@@ -283,7 +301,7 @@ impl<const N: usize> SparseAllocation<ImplicitSparseSource<'_, N>> {
             weights,
             jacobian,
             Some(solver.state.history[1]),
-            capacity.as_ref().and_then(|c| c.discovery_work_lengths()),
+            capacity.as_ref(),
         )?;
         if let Some(capacity) = capacity {
             capacity.check_pattern(&pattern)?;

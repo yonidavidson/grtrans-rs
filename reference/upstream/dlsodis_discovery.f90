@@ -3,6 +3,7 @@
 module discovery_callbacks
   implicit none
   integer :: calls, fail_at, reason, purpose
+  logical :: dense=.false.
 contains
   subroutine res(n,t,y,s,r,ires)
     integer :: n,ires
@@ -10,6 +11,7 @@ contains
     calls=calls+1
     purpose=ires
     r=-y-s
+    if(dense)r=r-0.01d0*sum(y)
     if(calls==fail_at)ires=reason
   end subroutine
   subroutine add(n,t,y,j,ia,ja,col)
@@ -21,6 +23,44 @@ contains
     integer :: n,j,ia(*),ja(*)
     double precision :: t,y(n),s(n),col(n)
     col(j)=-1
+  end subroutine
+  subroutine storage_order(original)
+    logical, intent(in) :: original
+    integer,parameter :: n=24, caps(*)=[391,392,405,418,431,444,457,480,550],hits(*)=[1,12,18,21,24,25]
+    integer :: iw(128),phase,moss,meth,mf,lr,hit,c,h,state,i
+    double precision :: rw(3000),y(n),s(n),t
+    dense=.true.
+    do phase=0,2
+      do moss=2,4,2
+        do meth=1,2
+          mf=100*moss+10*meth+2
+          do c=1,size(caps)
+            lr=caps(c)
+            do h=1,size(hits)
+              hit=hits(h)
+              state=merge(0,1,phase==0);t=0;iw=0;rw=0;iw(5)=2
+              do i=1,n
+                y(i)=i*0.1d0
+                iw(30+i)=i
+                iw(31+n+i)=i
+              enddo
+              iw(31+n)=n+1;s=-y-0.01d0*sum(y)
+              calls=0;fail_at=0;reason=2+mod(hit,2)
+              if(phase==2)then
+                call dlsodis(res,add,jac,n,y,s,t,.15d0,1,1d-6,1d-8,1,state,1,rw,size(rw),iw,size(iw),mf)
+                if(state/=2)error stop 'dense baseline'
+                state=3
+              endif
+              calls=0;purpose=0
+              if(.not.original.or.hit==1)fail_at=hit
+              call dlsodis(res,add,jac,n,y,s,t,.3d0,1,1d-6,1d-8,1,state,1,rw,lr,iw,size(iw),mf)
+              if(state/=-3)error stop 'expected rejection'
+              write(*,'(10(i0,1x))')phase,mf,lr,hit,reason,iw(17),iw(18),calls,purpose,merge(1,0,calls==fail_at.and.fail_at>0)
+            enddo
+          enddo
+        enddo
+      enddo
+    enddo
   end subroutine
   ! Call only the preprocessing routine so its untouched output can be
   ! inspected without passing an incomplete matrix to the original solver.
@@ -54,6 +94,10 @@ program dlsodis_discovery
   double precision :: y(4),s(4),t,rw(500)
   character(12) :: mode
   call get_command_argument(1,mode)
+  if(mode=='storage'.or.mode=='storage-orig')then
+    call storage_order(mode=='storage-orig')
+    stop
+  endif
   if(mode=='inspect')then
     call inspect_original_columns()
     stop
