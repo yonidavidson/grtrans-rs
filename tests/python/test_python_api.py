@@ -23,7 +23,7 @@ from test_geokerr_api import check_geokerr_api
 from test_iharm import check_iharm
 from test_thickdisk import check_thickdisk
 from test_harmpi import check_harmpi
-from test_mb09 import check_mb09
+from test_mb09 import check_mb09, split_sequential_records
 from test_koral import check_koral
 from test_transfer_operators import check_transfer_operators
 from test_transfer_session import check_transfer_session
@@ -91,6 +91,10 @@ def check_numdisk(camera):
                 [29.64066124, -0.74979937, -0.32668644, 0],
                 [30.28453827, -0.84131736, -0.29265580, 0],
             ], rtol=1e-5)
+            split_path = Path(wd) / "split_table"
+            split_sequential_records(path, split_path, endian)
+            _, chained, _ = gt.run_image(**dict(params, fdfile=str(split_path)))
+            np.testing.assert_array_equal(chained, image)
         path.write_bytes(path.read_bytes()[:-4])
         try:
             gt.run_image(**params)

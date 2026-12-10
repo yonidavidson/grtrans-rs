@@ -424,9 +424,13 @@ Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 [`read_numdisk_inputs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L169)
 
+Compared by [numdisk_table.rs](../crates/grtrans-physics/tests/numdisk_table.rs)
+
+[`initialize_numdisk_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L177), [`numdisk_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L45)
+
 Individual evidence under review
 
-[`numdisk_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L45), [`initialize_numdisk_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L177), [`init_numdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L214), [`del_numdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L228)
+[`init_numdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L214), [`del_numdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L228)
 
 </details>
 
@@ -834,5 +838,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 303 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 305 of 727 definitions. The README lists scientific feature coverage.
 
