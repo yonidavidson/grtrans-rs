@@ -9,6 +9,18 @@ pub(super) fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
 impl<'a> Records<'a> {
+    /// A padded or split first record has no fixed marker. Try the shorter
+    /// interpretation first, then verify the complete input in that order.
+    pub fn detect<T>(bytes: &'a [u8], read: impl Fn(Self) -> io::Result<T>) -> io::Result<T> {
+        let marker = *bytes
+            .first_chunk::<4>()
+            .ok_or_else(|| invalid("missing record marker"))?;
+        let little =
+            i32::from_le_bytes(marker).unsigned_abs() <= i32::from_be_bytes(marker).unsigned_abs();
+        read(Self::with_endian(bytes, little))
+            .or_else(|first| read(Self::with_endian(bytes, !little)).map_err(|_| first))
+    }
+
     pub fn with_endian(bytes: &'a [u8], little: bool) -> Self {
         Self { bytes, little }
     }
@@ -66,7 +78,7 @@ impl<'a> Records<'a> {
                 return part
                     .get(..size)
                     .map(Cow::Borrowed)
-                    .ok_or_else(|| invalid("short coordinate record"));
+                    .ok_or_else(|| invalid("short logical record"));
             }
             let take = part.len().min(size - data.len());
             data.extend_from_slice(&part[..take]);
@@ -74,7 +86,7 @@ impl<'a> Records<'a> {
                 return if data.len() == size {
                     Ok(Cow::Owned(data))
                 } else {
-                    Err(invalid("short coordinate record"))
+                    Err(invalid("short logical record"))
                 };
             }
             previous = true;

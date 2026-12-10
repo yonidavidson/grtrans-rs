@@ -49,11 +49,10 @@ pub(super) struct CoordinateRecords<'a> {
 
 impl<'a> CoordinateRecords<'a> {
     pub(super) fn read(bytes: &'a [u8]) -> io::Result<Self> {
-        Self::with_order(bytes, true).or_else(|_| Self::with_order(bytes, false))
+        Records::detect(bytes, Self::decode)
     }
 
-    fn with_order(bytes: &'a [u8], little: bool) -> io::Result<Self> {
-        let mut records = Records::with_endian(bytes, little);
+    fn decode(mut records: Records<'a>) -> io::Result<Self> {
         let header = records.logical_prefix(12)?;
         let words = header.as_chunks::<4>().0;
         let dimensions = std::array::from_fn(|i| records.u32(words[i]) as usize);

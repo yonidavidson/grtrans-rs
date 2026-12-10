@@ -1,12 +1,14 @@
 //! McKinney–Blandford 2009 sequential grid and snapshot exports.
 pub use super::mckinney_grid::CoordinateGrid;
 use super::mckinney_grid::{Grid, Map};
-use super::records::{invalid, Records};
+mod snapshot;
 use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
 use super::{harm::scale_sim_units, powerlaw::monika_e};
 use crate::fluid::{Fluid, FluidArgs, SourceParams};
 use grtrans_core::four_vector::FourVector;
 use grtrans_core::kerr::{blmetric_cov, lnrf_frame_f32};
+use snapshot::SnapshotRecords;
+pub use snapshot::{read_snapshot, SnapshotCell};
 
 use std::{
     f64::consts::{PI, TAU},
@@ -46,48 +48,33 @@ impl Snapshot {
         let path = format!("{prefix}{index:04}.bin");
         let read = || -> io::Result<Self> {
             let bytes = fs::read(&path)?;
-            let mut records = Records::new(&bytes, 4)?;
-            let count = records.record(4)?.try_into().unwrap();
-            let count = records.u32(count) as usize;
-            if grid.cells.checked_mul(9) != Some(count) {
-                return Err(invalid("MB09 snapshot count differs from grid"));
-            }
-            let words = records
-                .record(
-                    count
-                        .checked_mul(4)
-                        .ok_or_else(|| invalid("snapshot size overflow"))?,
-                )?
-                .as_chunks::<4>()
-                .0;
+            let records = SnapshotRecords::read(&bytes, grid.cells)?;
             let nx = grid.radii.len();
             let ny = grid.axes[1].len();
             let mut cells = Vec::with_capacity(grid.cells);
             for i in 0..grid.cells {
-                let field = |k: usize| f32::from_bits(records.u32(words[k * grid.cells + i]));
                 let r = grid.radii[i % nx];
                 let th = theta(grid.axes[1][i / nx % ny], r);
-                let m = blmetric_cov(r, th, a).0.map(|v| v as f32);
-                let (vr, vt, vp) = (field(2), field(3), field(4));
-                let norm =
-                    m[0] + 2. * m[3] * vp + vr * vr * m[4] + m[7] * (vt * vt) + m[9] * (vp * vp);
+                let cell = records.cell(i, r, th, a);
+                let [vr, vt, vp] = cell.coordinate_velocity;
                 let (lr, lt, lp) = match frame {
                     VelocityFrame::Local => {
                         lnrf_frame_f32(vr, vt, vp, r as f32, a as f32, th as f32)
                     }
                     VelocityFrame::Raw => (vr, vt, vp),
                 };
+                let [bt, br, bth, bph] = cell.magnetic;
                 cells.push([
-                    field(0),
-                    field(1),
+                    cell.density,
+                    cell.pressure,
                     lr,
                     lt,
                     lp,
-                    field(5),
-                    field(6),
-                    field(7),
-                    field(8),
-                    1. / (-norm).sqrt(),
+                    bt,
+                    br,
+                    bth,
+                    bph,
+                    cell.u_time,
                 ]);
             }
             Ok(Self { index, cells })
