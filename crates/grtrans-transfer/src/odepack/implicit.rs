@@ -477,6 +477,73 @@ impl<'a, const N: usize> Lsodi<'a, N> {
         self.change_layout(layout, method, jacobian, options, limits)
     }
 
+    /// Continue DLSODI with the first M components of the accepted history.
+    /// Callbacks in the returned session receive only the active equations.
+    pub fn reduce_dlsodi<'b, const M: usize>(
+        &self,
+        system: &'b dyn ImplicitSystem<M>,
+        method: Method,
+        jacobian: Option<&'b ResidualJacobian<'b, M>>,
+        options: Options,
+        limits: super::StepLimits,
+    ) -> Result<Lsodi<'b, M>, SolverError> {
+        if !matches!(self.equations.layout, Layout::Dense | Layout::Band(..)) {
+            return Err(SolverError::InvalidInput);
+        }
+        let layout = options
+            .bandwidth
+            .map_or(Layout::Dense, |(l, u)| Layout::Band(l, u));
+        self.reduce_layout(layout, system, method, jacobian, options, limits)
+    }
+
+    /// Reduce the active DLSOIBT equations while choosing a block partition for the reduced system.
+    pub fn reduce_dlsoibt<'b, const M: usize>(
+        &self,
+        block_size: usize,
+        system: &'b dyn ImplicitSystem<M>,
+        method: Method,
+        jacobian: Option<&'b ResidualJacobian<'b, M>>,
+        options: Options,
+        limits: super::StepLimits,
+    ) -> Result<Lsodi<'b, M>, SolverError> {
+        if !matches!(self.equations.layout, Layout::Block(_)) {
+            return Err(SolverError::InvalidInput);
+        }
+        self.reduce_layout(
+            block_layout::<M>(block_size, options)?,
+            system,
+            method,
+            jacobian,
+            options,
+            limits,
+        )
+    }
+
+    fn reduce_layout<'b, const M: usize>(
+        &self,
+        layout: Layout,
+        system: &'b dyn ImplicitSystem<M>,
+        method: Method,
+        jacobian: Option<&'b ResidualJacobian<'b, M>>,
+        options: Options,
+        limits: super::StepLimits,
+    ) -> Result<Lsodi<'b, M>, SolverError> {
+        if M == 0 || M >= N {
+            return Err(SolverError::InvalidInput);
+        }
+        let mut solver = self.solver.reduced_history::<M>(options);
+        solver.queue_method_change(Strategy::Implicit(method), options, limits)?;
+        Ok(Lsodi {
+            solver,
+            equations: Equations {
+                system,
+                layout,
+                jacobian,
+            },
+            final_residual: None,
+        })
+    }
+
     fn change_layout(
         &mut self,
         layout: Layout,

@@ -125,7 +125,10 @@ impl<const N: usize> OdeSession<N> {
         Ok(reduced)
     }
 
-    fn reduced_history<const M: usize>(&self, options: Options) -> OdeSession<M> {
+    pub(in crate::odepack) fn reduced_history<const M: usize>(
+        &self,
+        options: Options,
+    ) -> OdeSession<M> {
         let history = std::array::from_fn(|k| {
             if k > self.state.order {
                 [0.; M]

@@ -1,16 +1,25 @@
 ! Change implicit method, matrix layout and order limits on the accepted history.
 program implicit_changes
   implicit none
-  integer,parameter :: n=8
+  integer,parameter :: capacity=8
+  integer :: n
+  character(len=12) :: command
+  logical :: reduce
   integer :: out,driver,dir,phase,k,mf,state,iw(128),mb,nb,cap,task
   integer, parameter :: methods(6)=[11,25,22,14,12,21], caps(6)=[5,2,4,3,2,5]
-  real(8) :: t,y(n),yd(n),rw(1024),target
+  real(8) :: t,y(capacity),yd(capacity),rw(1024),target
   common /implicit_case/ dir,mf
   external res,mass,jac,bmass,bjac
-  open(newunit=out,file='implicit_changes.txt',status='replace')
+  call get_command_argument(1,command)
+  reduce=command=='--reduce'
+  if(reduce)then
+    open(newunit=out,file='implicit_reductions.txt',status='replace')
+  else
+    open(newunit=out,file='implicit_changes.txt',status='replace')
+  endif
   do driver=1,2
     do dir=-1,1,2
-      state=1;t=0;rw=0;iw=0
+      n=capacity;state=1;t=0;rw=0;iw=0
       do k=1,n
         y(k)=1d0/k
         yd(k)=-dir*k*y(k)
@@ -18,7 +27,8 @@ program implicit_changes
       rw(5)=dir*0.001d0
       do phase=1,size(methods)
         mf=methods(phase);cap=caps(phase)
-        mb=1+mod(phase,2);nb=n/mb
+        if(reduce.and.phase==2)n=4
+        mb=min(1+mod(phase,2),n/4);nb=n/mb
         if(driver==1)then
           iw(1:2)=mod(phase,2)
         else
