@@ -64,7 +64,6 @@ pub fn hotspot_vals(
     let dcrit = 8.0;
     // The density exponent squares default REAL rspot; the cutoff uses a double exponent.
     let density_width_sq = f64::from((state.rspot as f32).powi(2));
-    let bmin = 1e-6;
     let omega = 1.0 / (state.r0spot.powf(1.5) + a);
     // spot position and metric
     let xspot = FourVector::flat([0.0, state.r0spot, 0.0f64.acos(), 0.0]);
@@ -121,7 +120,6 @@ pub fn hotspot_vals(
         } else {
             (ut, omt * ut)
         };
-        let _ = bmin;
         // Gaussian density (cut off beyond dcrit)
         let arg = dnorm / (2.0 * state.rspot * state.rspot);
         n[i] = if arg < dcrit {
@@ -163,6 +161,7 @@ pub fn hotspot_vals(
         };
         bv.assign_metric(metric);
         b[i] = bv;
+        x.assign_metric(metric);
         xout.push(x);
     }
     (n, b, u, xout)
@@ -181,17 +180,17 @@ pub fn get_hotspot_fluidvars(
         .iter()
         .map(|xi| {
             let mut x = *xi;
-            x.data[3] = -0.0f64.acos() - x.data[3];
+            x.data[3] = -f64::from(std::f32::consts::FRAC_PI_2) - x.data[3];
             x.data[0] = -x.data[0];
             x
         })
         .collect();
-    let (n, b, u, _xout) = hotspot_vals(state, &xs, k0, a);
+    let (n, b, u, _xout) = hotspot_vals(state, &xs, k0, f64::from(a as f32));
     f.rho = n.iter().map(|v| *v as f32).collect();
     for i in 0..f.u.len() {
         f.u[i] = u[i];
         f.b[i] = b[i];
-        f.bmag[i] = b[i].dot(&b[i]).abs().sqrt() as f32;
+        f.bmag[i] = b[i].dot(&b[i]).sqrt() as f32;
     }
 }
 

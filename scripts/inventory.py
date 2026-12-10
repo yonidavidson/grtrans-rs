@@ -156,6 +156,10 @@ DIRECT_CHECKS = {
     "chandra_tab24.f90": [("load_chandra_tab24 interp_chandra_tab24 del_chandra_tab24", "tests/python/test_chandra_table.py")],
     "test_kerr.f90": [("test_kerr", "crates/grtrans/examples/kerr_diagnostic.rs")],
     "test_hotspot.f90": [("testhotspot", "crates/grtrans/examples/fluid_plane.rs")],
+    "fluid_model_hotspot_schnittman.f90": [
+        ("init_schnittman_hotspot advance_schnittman_hotspot_timestep schnittman_hotspot_vals",
+         "crates/grtrans-physics/tests/hotspot_fluid.rs"),
+    ],
     "fluid_model_hotspot.f90": [("init_hotspot advance_hotspot_timestep hotspot_vals", "crates/grtrans-physics/tests/hotspot_signed.rs")],
     "test_ffjet.f90": [("testffjet", "crates/grtrans/examples/fluid_plane.rs")],
     "test_harm.f90": [("testharm", "crates/grtrans/examples/fluid_plane.rs")],
@@ -305,6 +309,7 @@ for model in ("thindisk", "numdisk", "phatdisk", "hotspot", "schnittman_hotspot"
 for model in ("iharm", "mb09", "thickdisk"):
     DIRECT_CHECKS[f"fluid_model_{model}.f90"].append((f"advance_{model}_timestep", "tests/python/test_snapshot_cadence.py"))
 
+DIRECT_CHECKS["fluid.f90"].append(("get_hotspot_fluidvars get_schnittman_hotspot_fluidvars", "crates/grtrans-physics/tests/hotspot_fluid.rs"))
 DIRECT_CHECKS["fluid.f90"].append((
     "convert_fluidvars_ffjet convert_fluidvars_thindisk convert_fluidvars_numdisk convert_fluidvars_sphacc "
     "convert_fluidvars_sariaf convert_fluidvars_hotspot convert_fluidvars_schnittman_hotspot "

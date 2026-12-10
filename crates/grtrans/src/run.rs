@@ -377,7 +377,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                         std::sync::Arc::make_mut(window).advance(inp.dt)?
                     }
                     ModelState::Hotspot(spot) => spot.advance(dt),
-                    ModelState::Schnittman(spot) => spot.tspot = f64::from(spot.tspot as f32 + dt),
+                    ModelState::Schnittman(spot) => spot.advance(dt),
                     _ => {}
                 }
             }

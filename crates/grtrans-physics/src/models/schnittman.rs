@@ -31,30 +31,39 @@ impl Default for SchnittmanState {
 
 /// Upstream `init_schnittman_hotspot`.
 pub fn init_schnittman_hotspot(state: &mut SchnittmanState, rs: f64, r0: f64, n0: f64) {
-    state.rspot = rs;
-    state.r0spot = r0;
-    state.n0spot = n0;
+    state.rspot = f64::from(rs as f32);
+    state.r0spot = f64::from(r0 as f32);
+    state.n0spot = f64::from(n0 as f32);
     state.tspot = 0.0;
+}
+
+impl SchnittmanState {
+    /// Advance the original single-precision orbital clock.
+    pub fn advance(&mut self, dt: f32) {
+        self.tspot = f64::from(self.tspot as f32 + dt);
+    }
 }
 
 /// Upstream `schnittman_hotspot_vals`: Cartesian Gaussian spot density.
 pub fn schnittman_hotspot_vals(state: &SchnittmanState, x0: &[FourVector], a: f64) -> Vec<f64> {
-    let omega = 1.0 / (state.r0spot.powf(1.5) + a);
-    let dcrit = 16.0 * state.rspot * state.rspot;
+    let radius = state.r0spot as f32;
+    let width = state.rspot as f32;
+    let omega = (1.0 / (f64::from(radius).powf(1.5) + f64::from(a as f32))) as f32;
+    let dcrit = 16. * width.powi(2);
     x0.iter()
         .map(|x| {
-            let (r, phi, t, th) = (x.data[1], x.data[3], x.data[0], x.data[2]);
+            let [t, r, th, phi] = x.data.map(|v| v as f32);
             let (sx, sy, sz) = (
                 r * th.sin() * phi.cos(),
                 r * th.sin() * phi.sin(),
                 r * th.cos(),
             );
-            let phispot = omega * (t + state.tspot);
-            let (xspot, yspot) = (state.r0spot * phispot.cos(), state.r0spot * phispot.sin());
+            let phispot = omega * (t + state.tspot as f32);
+            let (xspot, yspot) = (radius * phispot.cos(), radius * phispot.sin());
             let d2 = (sx - xspot).powi(2) + (sy - yspot).powi(2) + sz * sz;
             if d2 < dcrit {
                 // upstream returns a unit Gaussian (n0spot is not used)
-                (-d2 / (2.0 * state.rspot * state.rspot)).exp()
+                f64::from((-d2 / 2.0 / width / width).exp())
             } else {
                 0.0
             }
@@ -71,44 +80,57 @@ pub fn get_schnittman_hotspot_fluidvars(
     f: &mut Fluid,
 ) {
     let n = schnittman_hotspot_vals(state, x0, a);
-    let rms = calc_rms(a as f32 as f64) as f32 as f64;
+    let spin = a as f32;
+    let a = f64::from(spin);
+    let rms = calc_rms(a) as f32;
+    let a2 = spin * spin;
+    let lc = (f64::from(rms * rms - 2. * spin * rms.sqrt() + a2)
+        / (f64::from(rms).powf(1.5) - 2. * f64::from(rms.sqrt()) + a)) as f32;
     for (i, x) in x0.iter().enumerate() {
         let (r, th) = (x.data[1], x.data[2]);
         f.rho[i] = n[i] as f32;
-        let omega = 1.0 / (r.powf(1.5) + a);
-        let metric = blmetric_cov_f32(r as f32, th as f32, a as f32);
-        let m = &metric.0;
-        let safe = m[0] + 2.0 * m[3] * omega + m[9] * omega * omega;
-        let d = r * r - 2.0 * r + a * a;
-        let lc =
-            (rms * rms - 2.0 * a * rms.sqrt() + a * a) / (rms.powf(1.5) - 2.0 * rms.sqrt() + a);
-        let hc = (2.0 * r - a * lc) / d;
-        let ar = (r * r + a * a).powi(2) - a * a * d * th.sin().powi(2);
-        let om = 2.0 * a * r / ar;
-        let omt = if r > rms {
-            (1.0 / (r.powf(1.5) + a)).max(om)
+        let orbital = 1. / (r.powf(1.5) + a);
+        let omega = orbital as f32;
+        let metric = blmetric_cov_f32(r as f32, th as f32, spin);
+        let gtt = metric.0[0] as f32;
+        let gtp = metric.0[3] as f32;
+        let gpp = metric.0[9] as f32;
+        let circular = f64::from(gtt)
+            + 2. * f64::from(gtp) * f64::from(omega)
+            + f64::from(gpp * omega * omega);
+        let (u0, u3) = if (circular as f32) < 0. {
+            let ut = (-1. / circular).sqrt();
+            (ut, f64::from(omega) * ut)
         } else {
-            ((lc + a * hc) / (r * r + 2.0 * r * (1.0 + hc))).max(om)
+            let d = (r * r - 2. * r + f64::from(a2)) as f32;
+            let hc = ((2. * r - f64::from(spin * lc)) / f64::from(d)) as f32;
+            let ar =
+                ((r * r + f64::from(a2)).powi(2) - f64::from(a2 * d) * th.sin().powi(2)) as f32;
+            let om = (2. * a * r / f64::from(ar)) as f32;
+            let fallback = if r > f64::from(rms) {
+                orbital
+            } else {
+                f64::from(lc + spin * hc) / (r * r + 2. * r * (1. + f64::from(hc)))
+            };
+            let omt = fallback.max(f64::from(om)) as f32;
+            let ut = f64::from((-1. / (gtt + 2. * gtp * omt + gpp * omt * omt)).sqrt());
+            (ut, f64::from(omt) * ut)
         };
-        let ut = (-1.0 / (m[0] + 2.0 * m[3] * omt + m[9] * omt * omt)).sqrt();
-        // upstream merge: safe<0 keeps the local-omega velocity, safe>=0
-        // switches to the omt velocity
-        let (u0, u3) = if safe < 0.0 {
-            let u0 = (-1.0 / safe).sqrt();
-            (u0, omega * u0)
-        } else {
-            (ut, omt * ut)
-        };
-        let gfac = 1.0
-            / ((m[9] * m[0] - m[3] * m[3]) * (m[9] * u3 * u3 + u0 * (2.0 * m[3] * u3 + m[0] * u0)))
-                .sqrt();
-        let b0 = gfac * (m[9] * u3 + m[3] * u0).abs();
-        let b3 = -(m[9] * u3 + m[3] * u0).signum() * (u0 * m[0] + m[3] * u3) * gfac;
+        let determinant = f64::from(gpp * gtt - gtp * gtp);
+        let gtp = f64::from(gtp);
+        let gfac = f64::from(
+            (1. / (determinant
+                * (f64::from(gpp) * u3 * u3 + u0 * (2. * gtp * u3 + f64::from(gtt) * u0)))
+                .sqrt()) as f32,
+        );
+        let azimuthal = f64::from(gpp) * u3 + gtp * u0;
+        let b0 = gfac * azimuthal.abs();
+        let b3 = -azimuthal.signum() * (u0 * f64::from(gtt) + gtp * u3) * gfac;
         f.u[i] = FourVector::flat([u0, 0.0, 0.0, u3]);
         f.u[i].assign_metric(metric);
         f.b[i] = FourVector::flat([b0, 0.0, 0.0, b3]);
         f.b[i].assign_metric(metric);
-        f.bmag[i] = f.b[i].dot(&f.b[i]).abs().sqrt() as f32;
+        f.bmag[i] = f.b[i].dot(&f.b[i]).sqrt() as f32;
     }
 }
 
