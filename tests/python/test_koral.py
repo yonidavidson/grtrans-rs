@@ -63,6 +63,20 @@ def write_snapshot(directory, index, binned, volume=False, *, long_format=False)
         np.savetxt(f, data.reshape(-1,data.shape[-1]),fmt="%.14e")
 
 
+def repack_cells(path, header_lines):
+    """Write the same polar columns with packed and continued list-directed records."""
+    lines = path.read_text().splitlines()
+    packed = lines[:header_lines]
+    cells = lines[header_lines:]
+    # Four divides the 20 polar cells, so native READ ends on the same record.
+    for start in range(0, len(cells), 4):
+        a, b, c, d = cells[start:start + 4]
+        packed.append(a + ", " + b)
+        fields = c.replace("e", "D").split()
+        packed.extend([", ".join(fields[:7]), " ".join(fields[7:]), d])
+    path.write_text("\n".join(packed) + "\n")
+
+
 def check_koral(root):
     from pathlib import Path
     from tempfile import TemporaryDirectory
@@ -79,6 +93,7 @@ def check_koral(root):
         for binned in (False, True):
             for index in range(39, 43):
                 write_snapshot(directory, index, binned)
+            repack_cells(directory / "dump041", 2 if binned else 1)
             model = "KORALNTH" if binned else "KORAL"
             cases = [("BINS",1), ("HYBRIDTHBINS",1)] if binned else [("RHO",1), ("POLSYNCHTH",4)]
             for nt,fnt in [(1,1), (3,2)]:
@@ -96,6 +111,7 @@ def check_koral(root):
 
         for index in range(39, 43):
             write_snapshot(directory, index, False, volume=True)
+        repack_cells(directory / "dump0041", 1)
         volume_cases = [
             ("KORAL3D", "RHO", -1, 1), ("KORAL3D", "POLSYNCHTH", -1, 3),
             ("KORAL3D", "POLSYNCHTH", 4, 1),
@@ -116,6 +132,7 @@ def check_koral(root):
             assert np.all(error < 1e-5), (model,mode,gmin,error)
         for index in range(39, 43):
             write_snapshot(directory, index, False, volume=True, long_format=True)
+        repack_cells(directory / "dump0041", 1)
         # A native list-directed READ can continue the header on another line.
         for path in (directory / "header", directory / "dump0041"):
             first, rest = path.read_text().split("\n", 1)

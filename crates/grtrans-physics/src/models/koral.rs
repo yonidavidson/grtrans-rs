@@ -8,7 +8,7 @@ use grtrans_core::formatted::read_real_record;
 use grtrans_core::four_vector::FourVector;
 use grtrans_core::kerr::{blmetric_cov_f32, lnrf_frame_f32, lnrf_frame_inv_f32};
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Seek, SeekFrom};
 
 /// Coordinate mapping and electron spectrum shared by all snapshots in a series.
 #[derive(Clone, Debug, PartialEq)]
@@ -160,13 +160,12 @@ impl Snapshot {
             grid: dump_grid,
             time,
         } = Header::read(&mut reader, geometry, grid.bins > 0)?;
-        let mut lines = reader.lines();
         if &dump_grid != grid {
             return Err(format!("incompatible KORAL header in {path}"));
         }
-        let mut s = Self {
+        let empty = || Self {
             time,
-            grid: dump_grid,
+            grid: dump_grid.clone(),
             x1: vec![],
             x2: vec![],
             x3: vec![],
@@ -175,82 +174,23 @@ impl Snapshot {
             electrons: vec![],
         };
         let scale_b = args.scalefac.sqrt();
-        let first = numbers(&next_line(&mut lines)?)?;
-        // The two volume layouts share a header. Use the first cell to
-        // choose the layout, then enforce that width throughout the dump.
-        let layout = if volume {
-            match first.len() {
-                23 => DumpLayout::VolumeShort,
-                38 => DumpLayout::VolumeLong,
-                n => {
-                    return Err(format!(
-                        "{path}: expected 23 or 38 columns in a KORAL3D cell, got {n}"
-                    ))
-                }
-            }
-        } else {
-            DumpLayout::Axisymmetric
-        };
-        let columns = layout.width(grid.bins)?;
-        let mut rows = std::iter::once(Ok(first))
-            .chain(lines.map(|line| numbers(&line.map_err(|e| e.to_string())?)));
-        for plane in 0..grid.nphi {
-            for i in 0..grid.nr {
-                for j in 0..grid.nth {
-                    let v = rows.next().ok_or("unexpected end of KORAL file")??;
-                    if v.len() != columns {
-                        return Err(format!(
-                            "{path} cell ({i},{j}): expected {columns} columns, got {}",
-                            v.len()
-                        ));
-                    }
-                    let cell = layout.cell(&v);
-                    let (x1, x2) = (cell.x1, cell.x2);
-                    if j == 0 && plane == 0 {
-                        s.x1.push(x1);
-                    }
-                    if i == 0 && plane == 0 {
-                        s.x2.push(x2);
-                    }
-                    if x1 != s.x1[i] || x2 != s.x2[j] {
-                        return Err(format!("non-rectangular KORAL grid in {path}"));
-                    }
-                    if let Some([x3, _]) = cell.azimuth {
-                        if i == 0 && j == 0 {
-                            s.x3.push(x3);
-                        }
-                        if s.x3[plane] != x3 {
-                            return Err(format!("non-rectangular KORAL azimuths in {path}"));
-                        }
-                        s.be.push(cell.be.unwrap() as f32);
-                    }
-                    let [ut, ur, uth, uphi] = cell.velocity;
-                    let (vr, vt, vp) = lnrf_frame_f32(
-                        (ur / ut) as f32,
-                        (uth / ut) as f32,
-                        (uphi / ut) as f32,
-                        cell.radius,
-                        grid.spin,
-                        cell.theta,
-                    );
-                    s.cells.push([
-                        (cell.density * args.scalefac) as f32,
-                        cell.electron_temperature as f32,
-                        ut as f32,
-                        vr,
-                        vt,
-                        vp,
-                        (cell.magnetic_field[0] * scale_b) as f32,
-                        (cell.magnetic_field[1] * scale_b) as f32,
-                        (cell.magnetic_field[2] * scale_b) as f32,
-                        (cell.magnetic_field[3] * scale_b) as f32,
-                    ]);
-                    if grid.bins > 0 {
-                        s.electrons
-                            .extend(v[42..].iter().map(|n| (n * args.scalefac) as f32));
-                    }
-                }
-            }
+        let start = reader.stream_position().map_err(|e| e.to_string())?;
+        let mut s = empty();
+        let regular = read_cell_lines(&mut reader, grid, &path, |layout, plane, i, j, row| {
+            s.store_cell(layout, [plane, i, j], row, args.scalefac, scale_b, &path)
+        });
+        if let Err(line_error) = regular {
+            // Wrapped or packed records do not advertise their 3D layout. Only
+            // the fallback scans the dump to distinguish its two native widths.
+            let rewind =
+                |r: &mut BufReader<File>| r.seek(SeekFrom::Start(start)).map_err(|e| e.to_string());
+            rewind(&mut reader)?;
+            let layout = record_layout(&mut reader, grid).ok_or(line_error)?;
+            rewind(&mut reader)?;
+            s = empty();
+            dump::visit_columns(&mut reader, grid, layout, |plane, i, j, row| {
+                s.store_cell(layout, [plane, i, j], row, args.scalefac, scale_b, &path)
+            })?;
         }
         if ![&s.x1, &s.x2, &s.x3].iter().all(|axis| {
             axis.windows(2)
@@ -271,6 +211,137 @@ impl Snapshot {
         }
         Ok(s)
     }
+    fn store_cell(
+        &mut self,
+        layout: DumpLayout,
+        [plane, i, j]: [usize; 3],
+        v: &[f64],
+        scale: f64,
+        scale_b: f64,
+        path: &str,
+    ) -> Result<(), String> {
+        let cell = layout.cell(v);
+        let (x1, x2) = (cell.x1, cell.x2);
+        if j == 0 && plane == 0 {
+            self.x1.push(x1);
+        }
+        if i == 0 && plane == 0 {
+            self.x2.push(x2);
+        }
+        if x1 != self.x1[i] || x2 != self.x2[j] {
+            return Err(format!("non-rectangular KORAL grid in {path}"));
+        }
+        if let Some([x3, _]) = cell.azimuth {
+            if i == 0 && j == 0 {
+                self.x3.push(x3);
+            }
+            if self.x3[plane] != x3 {
+                return Err(format!("non-rectangular KORAL azimuths in {path}"));
+            }
+            self.be.push(cell.be.unwrap() as f32);
+        }
+        let [ut, ur, uth, uphi] = cell.velocity;
+        let (vr, vt, vp) = lnrf_frame_f32(
+            (ur / ut) as f32,
+            (uth / ut) as f32,
+            (uphi / ut) as f32,
+            cell.radius,
+            self.grid.spin,
+            cell.theta,
+        );
+        self.cells.push([
+            (cell.density * scale) as f32,
+            cell.electron_temperature as f32,
+            ut as f32,
+            vr,
+            vt,
+            vp,
+            (cell.magnetic_field[0] * scale_b) as f32,
+            (cell.magnetic_field[1] * scale_b) as f32,
+            (cell.magnetic_field[2] * scale_b) as f32,
+            (cell.magnetic_field[3] * scale_b) as f32,
+        ]);
+        if self.grid.bins > 0 {
+            self.electrons
+                .extend(v[42..].iter().map(|n| (n * scale) as f32));
+        }
+        Ok(())
+    }
+}
+
+fn read_cell_lines(
+    reader: &mut impl BufRead,
+    grid: &Grid,
+    path: &str,
+    mut visit: impl FnMut(DumpLayout, usize, usize, usize, &[f64]) -> Result<(), String>,
+) -> Result<(), String> {
+    let volume = grid.nphi > 1;
+    let mut lines = reader.lines();
+    let first = numbers(&next_line(&mut lines)?)?;
+    // The two volume layouts share a header. Use the first cell to
+    // choose the layout, then enforce that width throughout the dump.
+    let layout = if volume {
+        match first.len() {
+            23 => DumpLayout::VolumeShort,
+            38 => DumpLayout::VolumeLong,
+            n => {
+                return Err(format!(
+                    "{path}: expected 23 or 38 columns in a KORAL3D cell, got {n}"
+                ))
+            }
+        }
+    } else {
+        DumpLayout::Axisymmetric
+    };
+    let columns = layout.width(grid.bins)?;
+    let mut rows = std::iter::once(Ok(first))
+        .chain(lines.map(|line| numbers(&line.map_err(|e| e.to_string())?)));
+    for plane in 0..grid.nphi {
+        for i in 0..grid.nr {
+            for j in 0..grid.nth {
+                let v = rows.next().ok_or("unexpected end of KORAL file")??;
+                if v.len() != columns {
+                    return Err(format!(
+                        "{path} cell ({i},{j}): expected {columns} columns, got {}",
+                        v.len()
+                    ));
+                }
+                visit(layout, plane, i, j, &v)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn record_layout(reader: &mut impl BufRead, grid: &Grid) -> Option<DumpLayout> {
+    let cells = grid.nr.checked_mul(grid.nth)?.checked_mul(grid.nphi)?;
+    let mut count = 0usize;
+    for line in reader.lines() {
+        let line = line.ok()?;
+        let fields = line.split(['!', '/']).next()?;
+        for word in fields
+            .split(|c: char| c == ',' || c.is_whitespace())
+            .filter(|w| !w.is_empty())
+        {
+            let repeat = match word.split_once('*') {
+                Some((n, _)) => n.parse().ok()?,
+                None => 1,
+            };
+            count = count.checked_add(repeat)?;
+        }
+    }
+    let candidates = if grid.nphi > 1 {
+        &[DumpLayout::VolumeShort, DumpLayout::VolumeLong][..]
+    } else {
+        &[DumpLayout::Axisymmetric][..]
+    };
+    candidates.iter().copied().find(|layout| {
+        layout
+            .width(grid.bins)
+            .ok()
+            .and_then(|w| w.checked_mul(cells))
+            == Some(count)
+    })
 }
 
 impl TimedSnapshot for Snapshot {
