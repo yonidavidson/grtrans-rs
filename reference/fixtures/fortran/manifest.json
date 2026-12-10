@@ -166,6 +166,9 @@
     "harm_moving.txt": {
       "sha256": "b5440cad4158b854a85277441f92f036ba1bcfb5e46d78e4bd31c5f54d898237"
     },
+    "harm_plasma.txt": {
+      "sha256": "43a20176f616f00d910140334ec79fd40bf7b58383a5d6526e872106e9859f18"
+    },
     "harm_snapshot.txt": {
       "sha256": "751981b3d0e81a96cad05da8a5a1ff2cb728c6bf098673830e1dc0f18a3bdf26"
     },

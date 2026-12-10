@@ -382,10 +382,14 @@ pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, V
             magnetization,
             b[i],
         );
-        if b[i].powi(2) / (n[i] * MP * 8.988e20 * 4.0 * PI) >= sp.sigcut {
-            n[i] = 0.0;
-            t[i] = 1e9;
-        }
+        let mut mass_density = n[i] * MP;
+        crate::electron_heating::andrew_sigcut(
+            b[i],
+            &mut mass_density,
+            &mut t[i],
+            &mut n[i],
+            sp.sigcut,
+        );
     }
     (n, nth, b, t)
 }

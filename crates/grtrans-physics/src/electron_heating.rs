@@ -53,3 +53,21 @@ pub fn nonthermale_b2(alpha: f64, gmin: f64, p1: f64, b2_rho: f64, field_cgs: f6
         0.
     }
 }
+
+/// Apply the upstream magnetization cutoff to a cell in CGS units.
+/// Returns its pre-cut magnetization for the KORAL disk and jet selections.
+pub fn andrew_sigcut(
+    field: f64,
+    mass_density: &mut f64,
+    temperature: &mut f64,
+    number_density: &mut f64,
+    cutoff: f64,
+) -> f64 {
+    let sigma = field * field / (*mass_density * 8.988e20 * 4.0 * PI);
+    if sigma >= cutoff {
+        *mass_density = 0.0;
+        *number_density = 0.0;
+        *temperature = 1e9;
+    }
+    sigma
+}

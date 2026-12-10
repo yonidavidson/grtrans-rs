@@ -777,8 +777,9 @@ pub fn convert_fluid_vars(
         model::HARM => {
             // convert_fluidvars_harm: scale_sim_units + monika_e with
             // rlow=muval, rhigh=muval/gminval; T_e = T_p * trat
+            // The original assigns a default REAL literal to double-precision mdot.
             let (ncgs, bcgs, tempcgs) =
-                harm::scale_sim_units(sp.mbh, sp.mdot, 0.003, &f.rho, &f.p, &f.bmag);
+                harm::scale_sim_units(sp.mbh, sp.mdot, f64::from(0.003_f32), &f.rho, &f.p, &f.bmag);
             let trat = powerlaw::monika_e(&f.rho, &f.p, &f.bmag, sp.muval, sp.muval / sp.gminval);
             let tcgs: Vec<f64> = (0..n).map(|i| tempcgs[i] * trat[i]).collect();
             (ncgs.clone(), ncgs, bcgs, tcgs)
