@@ -190,6 +190,7 @@ DIRECT_CHECKS = {
     ],
     "odepack.f90": [("lsoda_basic lsoda_err", "crates/grtrans-transfer/tests/lsoda_time_grid.rs")],
     "opkda2.f": [
+        ("xerrwd xsetf xsetun ixsav iumach", "crates/grtrans-transfer/tests/odepack_controls.rs"),
         ("dgefa dgesl dgbfa dgbsl", "crates/grtrans-transfer/tests/odepack_linpack.rs"),
         ("daxpy dcopy ddot dnrm2 dscal idamax", "crates/grtrans-transfer/tests/odepack_blas.rs"),
     ],
@@ -257,6 +258,7 @@ DIRECT_CHECKS = {
         ("geokerr", "crates/grtrans-geodesics/tests/geokerr_fixture.rs"),
     ],
     "opkda1.f": [
+        ("dumach dumsum", "crates/grtrans-transfer/tests/odepack_controls.rs"),
         ("dhefa dhesl dheqr dhels dorthog", "crates/grtrans-transfer/tests/hessenberg.rs"),
         ("dewset dvnorm dmnorm dfnorm dbnorm", "crates/grtrans-transfer/tests/odepack_norms.rs"),
         ("dcfode dintdy", "crates/grtrans-transfer/tests/odepack_history.rs"),

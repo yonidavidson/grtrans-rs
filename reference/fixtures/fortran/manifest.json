@@ -520,6 +520,9 @@
     "odepack_blas.txt": {
       "sha256": "66b6cd43c93e47ba268d61412b708c0c2bd224149dbf5aba62de3903120e2b39"
     },
+    "odepack_controls.txt": {
+      "sha256": "649da43c190b025fd4746c7f81b6f534a44a44971f7d1154ad45248980fcbfcf"
+    },
     "odepack_history.txt": {
       "sha256": "f423bde77cf9a11c52a2831865e9588351420ab8e848d60145dfc418ad7c6cf2"
     },

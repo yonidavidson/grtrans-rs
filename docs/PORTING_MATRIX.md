@@ -1353,3 +1353,18 @@ gfortran -fcheck=all -fopenmp -I"$upstream" "$repo/reference/upstream/lsoda_time
 ./grid
 cmp lsoda_time_grid.txt "$repo/reference/fixtures/fortran/lsoda_time_grid.txt"
 ```
+
+## ODEPACK message controls and roundoff
+
+GRTRANS disables the writes inside ODEPACK’s XERRWD. In ten subprocess runs spanning five severity levels and both print settings, the native diagnostic output file stayed empty. Only level 2 executed a Fortran STOP. The Rust interface returns `ControlFlow::Break(())` for that severity, allowing the calling program to decide whether to terminate. Controls belong to the caller. The IXSAV interface returns the old stored value before applying a replacement. Tests cover 36 reads and writes through the raw and validated setters, including reset of the logical unit to its default of 6. [Native driver and subprocess probes](../reference/upstream/odepack_controls.f90) · [Rust controls](../crates/grtrans-transfer/src/odepack/controls.rs)
+
+The native DUMACH result was 2⁻⁵² for binary64 under round-to-nearest. All 18 DUMSUM additions agreed bit for bit, including rounded ties, cancellation, negative zero, subnormals and overflow to infinity. The Rust stepper uses the compile-time result of the native halving algorithm. [Reference values](../reference/fixtures/fortran/odepack_controls.txt) · [Rust regression](../crates/grtrans-transfer/tests/odepack_controls.rs)
+
+To reproduce in an empty directory with a built GRTRANS c76cb11 checkout, compile the program under the name `controls` so it can launch the fatal cases separately.
+
+```sh
+gfortran -fcheck=all "$repo/reference/upstream/odepack_controls.f90" \
+  "$upstream/libgrtrans.a" -fopenmp -o controls
+./controls
+cmp odepack_controls.txt "$repo/reference/fixtures/fortran/odepack_controls.txt"
+```

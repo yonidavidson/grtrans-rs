@@ -16,14 +16,14 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 ### Source coverage
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 609 have individual reference checks linked in the inventory. 1 has no defined upstream result. 117 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 616 have individual reference checks linked in the inventory. 1 has no defined upstream result. 110 still need individual checks.
 
 | Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
 | --- | ---: | ---: | ---: | ---: |
 | Core infrastructure | 142 | 142 | 0 | 0 |
 | Geodesics | 52 | 52 | 0 | 0 |
 | Emissivity | 83 | 66 | 0 | 17 |
-| Radiative transfer | 133 | 86 | 0 | 47 |
+| Radiative transfer | 133 | 93 | 0 | 40 |
 | Fluid models | 266 | 212 | 1 | 53 |
 | Driver, IO, program | 47 | 47 | 0 | 0 |
 | Fortran tests | 4 | 4 | 0 | 0 |
@@ -152,6 +152,8 @@ A camera test exercises several routines together. The count above tracks indivi
 | DLSODIS | Sparse implicit systems with all five structure modes | 300 returns, including a system with an algebraic constraint. A further 84 returns matched Fortran exactly on Linux as the mass and Jacobian structures changed and the active equations fell from eight to five to three. The linked comparison documents a difference in the derivative passed to structure-discovery callbacks after a reduction. [Results and callback limits](docs/PORTING_MATRIX.md#dlsodis-sparse-continuation) |
 | DLSODPK | Functional, incomplete orthogonalization, GMRES, ordinary and scaled CG, and user-supplied linear solves | 168 returns across Adams and BDF, integration directions and preconditioning sides |
 | DLSODKR | Automatic functional/Newton switching, root finding and Krylov solves | 292 returns across all six correctors, time and state events, and Jacobian reuse. A further 28 returns exercise event-count changes and single-step continuation. |
+
+The GRTRANS copy of ODEPACK suppresses diagnostic text. Ten native subprocess runs checked which severity stops execution. The Rust library returns a stop signal for level 2 so applications can handle it. The standalone controls also reproduced the saved output unit and print flag across 36 updates. [Message handling and machine precision](docs/PORTING_MATRIX.md#odepack-message-controls-and-roundoff)
 
 The [porting matrix](docs/PORTING_MATRIX.md#standalone-dlsoda) gives the public APIs, numerical tolerances, reference programs and remaining control options.
 
