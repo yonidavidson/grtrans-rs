@@ -81,6 +81,10 @@ def check_transfer_session(root):
                 # The method and Jacobian count agree; the internal mesh can differ.
                 np.testing.assert_array_equal(value[1:3], expected[1:3])
                 np.testing.assert_allclose(value[[0, 3]], expected[[0, 3]], rtol=.05)
+            elif name == "4_3_lindx":
+                # The internal final RHS evaluation lands on either side of a grid knot.
+                # The subsequent radtrans_aux check uses a prescribed lambda and exact index.
+                assert int(value) in (int(expected) - 1, int(expected))
             elif name.startswith("4_3_") and name[4:] in ("intensity", "stokesq", "stokesu", "stokesv", "rerun"):
                 np.testing.assert_allclose(value, expected, atol=1e-8, rtol=3e-6, err_msg=name)
             else:
