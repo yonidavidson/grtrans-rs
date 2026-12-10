@@ -76,6 +76,12 @@ enum Strategy {
     Krylov(Method),
 }
 impl Strategy {
+    fn initial_method(self) -> Method {
+        match self {
+            Self::Auto => Method::Adams,
+            Self::Fixed(m, _) | Self::Implicit(m) | Self::Krylov(m) => m,
+        }
+    }
     fn norm<const N: usize>(self, y: &[f64; N], weights: &[f64; N]) -> f64 {
         match self {
             Self::Auto => norm(y, weights),
@@ -369,10 +375,7 @@ impl<const N: usize> Stepper<N> {
         bandwidth: Option<(usize, usize)>,
         strategy: Strategy,
     ) -> Self {
-        let method = match strategy {
-            Strategy::Auto => Method::Adams,
-            Strategy::Fixed(m, _) | Strategy::Implicit(m) | Strategy::Krylov(m) => m,
-        };
+        let method = strategy.initial_method();
         let mut history = [[0.0; N]; 13];
         history[0] = initial;
         history[1] = rhs.map(|v| v * h);

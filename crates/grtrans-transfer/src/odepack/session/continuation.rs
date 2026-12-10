@@ -3,8 +3,7 @@ use super::{Iteration, Method, OdeSession, Options, SolverError, StepLimits, Ste
 
 #[derive(Clone, Copy)]
 pub(super) struct MethodChange {
-    method: Method,
-    iteration: Iteration,
+    strategy: Strategy,
     options: Options,
     limits: StepLimits,
 }
@@ -21,24 +20,37 @@ impl<const N: usize> OdeSession<N> {
         options: Options,
         limits: StepLimits,
     ) -> Result<(), SolverError> {
-        if self.steps() == 0
-            || !matches!(self.state.strategy, Strategy::Fixed(..))
+        if !matches!(self.state.strategy, Strategy::Fixed(..))
             || self.state.sparse.is_some()
-            || !options.valid_controls::<N>()
             || options.bandwidth.is_some() && iteration != Iteration::Chord
+        {
+            return Err(SolverError::InvalidInput);
+        }
+        self.queue_method_change(Strategy::Fixed(method, iteration), options, limits)
+    }
+
+    pub(in crate::odepack) fn queue_method_change(
+        &mut self,
+        strategy: Strategy,
+        options: Options,
+        limits: StepLimits,
+    ) -> Result<(), SolverError> {
+        if self.steps() == 0
+            || !options.valid_controls::<N>()
             || !limits.min_step.is_finite()
             || limits.min_step < 0.
         {
             return Err(SolverError::InvalidInput);
         }
-        if let Some(capacity) = self.workspace_limit {
+        if let (Some(capacity), Strategy::Fixed(method, iteration)) =
+            (self.workspace_limit, strategy)
+        {
             let needed = self.fixed_work_lengths(method, iteration, limits, options.bandwidth);
             Self::require_fixed_capacity(capacity, needed)?;
         }
         self.max_steps = options.max_steps;
         self.method_change = Some(MethodChange {
-            method,
-            iteration,
+            strategy,
             options,
             limits,
         });
@@ -165,20 +177,28 @@ impl<const N: usize> OdeSession<N> {
         }
     }
 
+    pub(in crate::odepack) fn fixed_history_words(&self) -> usize {
+        let (method, limits) = self
+            .method_change
+            .map_or((self.method(), self.state.limits), |c| {
+                (c.strategy.initial_method(), c.limits)
+            });
+        (limits.order(method) + 1) * self.history_rows
+    }
+
     /// DLSODE's required (real, integer) workspace lengths (IWORK(17:18)).
     /// These use the original NYH even after reducing the number of equations.
     pub fn dlsode_work_lengths(&self) -> Option<(usize, usize)> {
-        let Strategy::Fixed(m, it) = self.state.strategy else {
-            return None;
-        };
         if self.state.sparse.is_some() {
             return None;
         }
-        let (method, iteration, limits, band) = self
-            .method_change
-            .map_or((m, it, self.state.limits, self.state.bandwidth), |c| {
-                (c.method, c.iteration, c.limits, c.options.bandwidth)
-            });
+        let (strategy, limits, band) = self.method_change.map_or(
+            (self.state.strategy, self.state.limits, self.state.bandwidth),
+            |c| (c.strategy, c.limits, c.options.bandwidth),
+        );
+        let Strategy::Fixed(method, iteration) = strategy else {
+            return None;
+        };
         Some(self.fixed_work_lengths(method, iteration, limits, band))
     }
 
@@ -212,10 +232,11 @@ impl<const N: usize> OdeSession<N> {
         let s = &mut self.state;
         let previous = s.method;
         let old_order = s.order;
-        let order = old_order.min(change.limits.order(change.method));
+        let method = change.strategy.initial_method();
+        let order = old_order.min(change.limits.order(method));
         let old_el = previous.table().el[old_order][0];
-        s.method = change.method;
-        s.strategy = Strategy::Fixed(change.method, change.iteration);
+        s.method = method;
+        s.strategy = change.strategy;
         s.limits = change.limits;
         s.bandwidth = change.options.bandwidth;
         s.inverse_max_step = if change.options.max_step == 0. {

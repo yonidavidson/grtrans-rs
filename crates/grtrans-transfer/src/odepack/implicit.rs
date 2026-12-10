@@ -443,6 +443,70 @@ impl<'a, const N: usize> Lsodi<'a, N> {
             final_residual: None,
         })
     }
+    /// Continue DLSODI (ISTATE=3) with a new fixed method, Jacobian callback,
+    /// dense or banded layout, order cap and step limits.
+    pub fn reconfigure_dlsodi(
+        &mut self,
+        method: Method,
+        jacobian: Option<&'a ResidualJacobian<'a, N>>,
+        options: Options,
+        limits: super::StepLimits,
+    ) -> Result<(), SolverError> {
+        if !matches!(self.equations.layout, Layout::Dense | Layout::Band(..)) {
+            return Err(SolverError::InvalidInput);
+        }
+        let layout = options
+            .bandwidth
+            .map_or(Layout::Dense, |(l, u)| Layout::Band(l, u));
+        self.change_layout(layout, method, jacobian, options, limits)
+    }
+
+    /// Continue DLSOIBT with a new valid block partition of the same equations.
+    pub fn reconfigure_dlsoibt(
+        &mut self,
+        block_size: usize,
+        method: Method,
+        jacobian: Option<&'a ResidualJacobian<'a, N>>,
+        options: Options,
+        limits: super::StepLimits,
+    ) -> Result<(), SolverError> {
+        if !matches!(self.equations.layout, Layout::Block(_)) {
+            return Err(SolverError::InvalidInput);
+        }
+        let layout = block_layout::<N>(block_size, options)?;
+        self.change_layout(layout, method, jacobian, options, limits)
+    }
+
+    fn change_layout(
+        &mut self,
+        layout: Layout,
+        method: Method,
+        jacobian: Option<&'a ResidualJacobian<'a, N>>,
+        options: Options,
+        limits: super::StepLimits,
+    ) -> Result<(), SolverError> {
+        self.solver
+            .queue_method_change(Strategy::Implicit(method), options, limits)?;
+        self.equations.layout = layout;
+        self.equations.jacobian = jacobian;
+        Ok(())
+    }
+
+    /// Native IWORK(17:18) for the current or pending DLSODI/DLSOIBT layout.
+    /// Sparse DLSODIS has separate structure-dependent storage requirements.
+    pub fn work_lengths(&self) -> Option<(usize, usize)> {
+        let matrix = match self.equations.layout {
+            Layout::Dense => N * N,
+            Layout::Band(l, u) => (2 * l + u + 1) * N,
+            Layout::Block(m) => 3 * m * N,
+            Layout::Sparse(_) => return None,
+        };
+        Some((
+            22 + self.solver.fixed_history_words() + matrix + 3 * N,
+            20 + N,
+        ))
+    }
+
     /// Set HMIN and order limits before starting integration.
     pub fn set_step_limits(
         &mut self,
@@ -503,16 +567,8 @@ pub fn dlsoibt<'a, const N: usize>(
     options: Options,
     method: Method,
 ) -> Result<Lsodi<'a, N>, SolverError> {
-    if block_size == 0
-        || !N.is_multiple_of(block_size)
-        || N / block_size < 4
-        || block_size.checked_mul(N).is_none()
-        || options.bandwidth.is_some()
-    {
-        return Err(SolverError::InvalidInput);
-    }
     Lsodi::initialize(
-        Layout::Block(block_size),
+        block_layout::<N>(block_size, options)?,
         system,
         jacobian,
         start,
@@ -524,4 +580,19 @@ pub fn dlsoibt<'a, const N: usize>(
         options,
         method,
     )
+}
+
+fn block_layout<const N: usize>(
+    block_size: usize,
+    options: Options,
+) -> Result<Layout, SolverError> {
+    if block_size == 0
+        || !N.is_multiple_of(block_size)
+        || N / block_size < 4
+        || block_size.checked_mul(N).is_none()
+        || options.bandwidth.is_some()
+    {
+        return Err(SolverError::InvalidInput);
+    }
+    Ok(Layout::Block(block_size))
 }
