@@ -13,6 +13,10 @@ pub use implicit::{
     dlsoibt, ImplicitMatrix, ImplicitSystem, Lsodi, ResidualError, ResidualJacobian,
     ResidualPurpose,
 };
+mod sparse;
+pub use sparse::{
+    dlsodes, SparseAnalysis, SparseCorrector, SparseLu, SparsePattern, SparseSource, SparseStats,
+};
 mod session;
 pub use session::{dlsode, Lsoda, Lsodar, OdeSession, Options, RootOutput, SolverError, Task};
 
@@ -22,6 +26,12 @@ pub trait System<const N: usize> {
     /// Return the analytic Jacobian (JT=1), or use finite differences (JT=2).
     fn jacobian(&self, _t: f64, _y: &[f64; N]) -> Option<[[f64; N]; N]> {
         None
+    }
+    /// Return one Jacobian column for DLSODES. Implement directly to avoid
+    /// allocating a full matrix when using a sparse analytic Jacobian.
+    fn sparse_jacobian_column(&self, t: f64, y: &[f64; N], j: usize) -> Option<[f64; N]> {
+        self.jacobian(t, y)
+            .map(|matrix| std::array::from_fn(|i| matrix[i][j]))
     }
     /// Fill an analytic band Jacobian (JT=4). The default selects grouped finite differences (JT=5).
     fn banded_jacobian(&self, _t: f64, _y: &[f64; N], _jac: &mut BandMatrix) -> bool {
@@ -219,6 +229,7 @@ impl Chord {
 enum Factorization<const N: usize> {
     Dense(Chord),
     Block(block::BlockLu),
+    Sparse(SparseLu),
     Band(band::BandLu),
     Diagonal { inverse: [f64; N], previous_hl: f64 },
 }
@@ -228,6 +239,7 @@ impl<const N: usize> Factorization<N> {
             Self::Dense(lu) => lu.solve(b),
             Self::Band(lu) => lu.solve(b),
             Self::Block(lu) => lu.solve(b),
+            Self::Sparse(lu) => return lu.solve(b).is_ok(),
             Self::Diagonal {
                 inverse,
                 previous_hl,
@@ -278,6 +290,7 @@ struct Stepper<const N: usize> {
     switch_count: i32,
     growth_limit: f64,
     chord: Option<Factorization<N>>,
+    sparse: Option<Box<sparse::SparseState>>,
     bandwidth: Option<(usize, usize)>,
     refresh: bool,
     last_jac: usize,
@@ -352,6 +365,7 @@ impl<const N: usize> Stepper<N> {
             switch_count: 20,
             growth_limit: 10000.0,
             chord: None,
+            sparse: None,
             bandwidth,
             refresh: matches!(
                 strategy,
@@ -417,45 +431,67 @@ impl<const N: usize> Stepper<N> {
         rhs: &[f64; N],
     ) -> bool {
         let hl = self.h * el0;
-        self.jac_calls += 1;
-        if matches!(self.strategy, Strategy::Fixed(_, Iteration::Diagonal)) {
-            // DPREPJ, MITER=3, forms an inverse diagonal approximation.
-            let residual: [f64; N] = std::array::from_fn(|i| self.h * rhs[i] - self.history[1][i]);
-            let perturbed = std::array::from_fn(|i| self.history[0][i] + (el0 * 0.1) * residual[i]);
-            self.rhs_calls += 1;
-            let shifted = system.rhs(self.time, &perturbed);
-            let mut inverse = [1.; N];
-            for i in 0..N {
-                if residual[i].abs() >= f64::EPSILON / weights[i] {
-                    let numerator = 0.1 * residual[i];
-                    let divisor = numerator - self.h * (shifted[i] - rhs[i]);
-                    if divisor == 0. {
-                        return false;
-                    }
-                    inverse[i] = numerator / divisor;
-                }
-            }
-            self.chord = Some(Factorization::Diagonal {
-                inverse,
-                previous_hl: hl,
-            });
-        } else if let Some(widths) = self.bandwidth {
-            let (lu, pdnorm, calls) = BandMatrix::prepare(
-                system,
-                self.time,
-                &self.history[0],
-                rhs,
-                weights,
-                self.h,
-                hl,
-                widths,
-                self.strategy,
-            );
-            self.pdnorm = pdnorm;
-            self.rhs_calls += calls;
-            self.chord = lu.map(Factorization::Band);
+        if let Some(sparse) = self.sparse.as_mut() {
+            let norm = self.strategy.norm(rhs, weights);
+            self.chord = sparse
+                .factor(
+                    system,
+                    self.time,
+                    &self.history[0],
+                    rhs,
+                    weights,
+                    self.h,
+                    hl,
+                    norm,
+                    self.steps,
+                    self.coefficient_ratio,
+                    &mut self.rhs_calls,
+                    &mut self.jac_calls,
+                )
+                .map(Factorization::Sparse);
         } else {
-            self.prepare_dense(system, weights, hl, rhs);
+            self.jac_calls += 1;
+            if matches!(self.strategy, Strategy::Fixed(_, Iteration::Diagonal)) {
+                // DPREPJ, MITER=3, forms an inverse diagonal approximation.
+                let residual: [f64; N] =
+                    std::array::from_fn(|i| self.h * rhs[i] - self.history[1][i]);
+                let perturbed =
+                    std::array::from_fn(|i| self.history[0][i] + (el0 * 0.1) * residual[i]);
+                self.rhs_calls += 1;
+                let shifted = system.rhs(self.time, &perturbed);
+                let mut inverse = [1.; N];
+                for i in 0..N {
+                    if residual[i].abs() >= f64::EPSILON / weights[i] {
+                        let numerator = 0.1 * residual[i];
+                        let divisor = numerator - self.h * (shifted[i] - rhs[i]);
+                        if divisor == 0. {
+                            return false;
+                        }
+                        inverse[i] = numerator / divisor;
+                    }
+                }
+                self.chord = Some(Factorization::Diagonal {
+                    inverse,
+                    previous_hl: hl,
+                });
+            } else if let Some(widths) = self.bandwidth {
+                let (lu, pdnorm, calls) = BandMatrix::prepare(
+                    system,
+                    self.time,
+                    &self.history[0],
+                    rhs,
+                    weights,
+                    self.h,
+                    hl,
+                    widths,
+                    self.strategy,
+                );
+                self.pdnorm = pdnorm;
+                self.rhs_calls += calls;
+                self.chord = lu.map(Factorization::Band);
+            } else {
+                self.prepare_dense(system, weights, hl, rhs);
+            }
         }
         self.refresh = false;
         self.last_jac = self.steps;
@@ -606,8 +642,11 @@ impl<const N: usize> Stepper<N> {
                     y[i] = self.history[0][i] + el0 * correction[i];
                 }
             }
-            if functional || fresh {
+            if functional || (fresh && self.sparse.as_ref().is_none_or(|s| s.current)) {
                 return None;
+            }
+            if let Some(s) = self.sparse.as_mut() {
+                s.failure = 1;
             }
             self.refresh = true;
         }
@@ -751,6 +790,9 @@ impl<const N: usize> Stepper<N> {
         let start = self.time;
         let mut failures = 0;
         let mut convergence_failures = 0;
+        if let Some(s) = self.sparse.as_mut() {
+            s.failure = 0;
+        }
         loop {
             if (self.coefficient_ratio - 1.0).abs() > 0.3 || self.steps >= self.last_jac + 20 {
                 self.refresh = true;
@@ -771,6 +813,9 @@ impl<const N: usize> Stepper<N> {
                 }
                 self.growth_limit = 2.0;
                 convergence_failures += 1;
+                if let Some(s) = self.sparse.as_mut() {
+                    s.failure = 2;
+                }
                 if convergence_failures == 10 {
                     return Err(result.err().unwrap_or(SolverError::StepFailed));
                 }

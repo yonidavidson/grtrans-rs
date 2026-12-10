@@ -48,6 +48,7 @@ pub enum SolverError {
     InitialRoot,
     EventFunction,
     SingularMass,
+    SingularMatrix,
     ResidualStop,
     ResidualRetry,
 }
@@ -55,6 +56,7 @@ impl fmt::Display for SolverError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
             Self::InitialRoot => "DLSODAR event remains zero near the initial time",
+            Self::SingularMatrix => "zero pivot in the sparse matrix",
             Self::SingularMass => {
                 "singular initial mass matrix; supply a consistent initial derivative"
             }
@@ -83,7 +85,7 @@ pub struct OdeSession<const N: usize> {
     max_steps: usize,
 }
 
-fn weights<const N: usize>(
+pub(super) fn weights<const N: usize>(
     y: &[f64; N],
     rtol: &[f64; N],
     atol: &[f64; N],
@@ -231,6 +233,9 @@ impl<const N: usize> OdeSession<N> {
     /// Current internal time. An interpolated output can precede this point.
     pub fn time(&self) -> f64 {
         self.state.time
+    }
+    pub fn sparse_stats(&self) -> Option<super::SparseStats> {
+        self.state.sparse.as_ref().map(|s| s.stats)
     }
     pub fn steps(&self) -> usize {
         self.state.steps
