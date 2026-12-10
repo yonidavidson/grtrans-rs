@@ -81,12 +81,8 @@ impl<const N: usize> Lsodpk<'_, N> {
         &self,
         preconditioner: (usize, usize),
     ) -> Result<(usize, usize), SolverError> {
-        self.eq.work_lengths(
-            self.solver.method(),
-            self.solver.state.limits,
-            0,
-            preconditioner,
-        )
+        let (method, limits) = self.solver.pending_method_limits();
+        self.eq.work_lengths(method, limits, 0, preconditioner)
     }
 
     /// Apply native LRW/LIW bounds. An insufficient workspace gives ISTATE=-3.
@@ -96,13 +92,9 @@ impl<const N: usize> Lsodpk<'_, N> {
         integer: usize,
         preconditioner: (usize, usize),
     ) -> Result<(), SolverError> {
-        self.eq.set_budget(
-            self.solver.method(),
-            self.solver.state.limits,
-            0,
-            (real, integer),
-            preconditioner,
-        )?;
+        let (method, limits) = self.solver.pending_method_limits();
+        self.eq
+            .set_budget(method, limits, 0, (real, integer), preconditioner)?;
         if self.solver.steps() > 0 {
             self.solver.restart_after_parameter_change();
         }

@@ -253,6 +253,15 @@
     "koral_volume_electrons.txt": {
       "sha256": "f4cf35fd84673ec8e58387f14b83d9ff538684c3111fe6bbd8e826a21fcb8a5e"
     },
+    "krylov_changes.txt": {
+      "sha256": "12cb9a1678b78b6bc67cf7afda5f1dcf984b3e361cc1330e659b9a296f8915e5"
+    },
+    "krylov_functional_change.txt": {
+      "sha256": "48597808aeac76769240ac548c51e8d8728ee7016f5e774657c421d71120e4ca"
+    },
+    "krylov_stiff_changes.txt": {
+      "sha256": "ccd731c8ede55eb0fb54b341ff0190e512d4d26a18f7f7e9a9826bc55a9695e5"
+    },
     "krylov_workspace.txt": {
       "sha256": "210e097eeadab2dcc0c99970d5fab5b3acc5671536ecd39bb0226ec3b40dd4bc"
     },
