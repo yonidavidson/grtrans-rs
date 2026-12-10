@@ -276,6 +276,11 @@ for module in ("fluid_model_mb09.f90", "fluid_model_thickdisk.f90"):
     DIRECT_CHECKS[module].append(("read_mb09_grid_file", "crates/grtrans-physics/tests/mckinney_grid.rs"))
 DIRECT_CHECKS["fluid_model_mb09.f90"].append(("read_mb09_data", "crates/grtrans-physics/tests/mb09_snapshot.rs"))
 DIRECT_CHECKS["fluid_model_mb09.f90"].append(("calc_mb09_jet_power", "tests/python/test_mb09.py"))
+DIRECT_CHECKS["fluid_model_thickdisk.f90"].append((
+    "calcrmks calcrmks_single calcthmks6 calcthmks6_single calcthmks6_8 calcthmks6_8single "
+    "findx1mks findx2mks6 findx2mks transformbl2mks umks2uks",
+    "crates/grtrans-physics/tests/thickdisk_coordinates.rs",
+))
 DIRECT_CHECKS["fluid_model_thickdisk.f90"].append(("read_thickdisk_data_header", "crates/grtrans-physics/tests/thickdisk_header.rs"))
 DIRECT_CHECKS["fluid_model_thickdisk.f90"].append((
     "calc_thickdisk_mdot calc_thickdisk_jet_power calc_thickdisk_shellavg_properties",

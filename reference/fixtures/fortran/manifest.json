@@ -511,6 +511,9 @@
     "test_zroots.txt": {
       "sha256": "2d3ef00ea01ba7a9fa7ead8bad4096409af9278384e27135c65cc6a61329af4e"
     },
+    "thickdisk_coordinates.txt": {
+      "sha256": "23f31fa961290fddc85c72d95644f3dff21f293941f56b10fcfc51ea0c35f3dd"
+    },
     "thickdisk_grid_density.txt": {
       "sha256": "3b87eee39ecf99eb5e35021605845e22c49eaea4aa9ad3e87237f2d9eefe905a"
     },
