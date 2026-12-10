@@ -808,9 +808,13 @@ Compared by [math_operations.rs](../crates/grtrans-core/tests/math_operations.rs
 
 <details><summary>odepack.f90 (5 definitions)</summary>
 
+Compared by [lsoda_time_grid.rs](../crates/grtrans-transfer/tests/lsoda_time_grid.rs)
+
+[`lsoda_basic`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/odepack.f90#L41), [`lsoda_err`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/odepack.f90#L173)
+
 Individual evidence under review
 
-[`lsoda_basic`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/odepack.f90#L41), [`lsoda_wrapper`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/odepack.f90#L110), [`lsoda_init`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/odepack.f90#L128), [`lsoda_err`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/odepack.f90#L173), [`lsoda_destroy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/odepack.f90#L221)
+[`lsoda_wrapper`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/odepack.f90#L110), [`lsoda_init`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/odepack.f90#L128), [`lsoda_destroy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/odepack.f90#L221)
 
 </details>
 
@@ -1040,5 +1044,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 607 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 609 of 727 definitions. The README lists scientific feature coverage.
 

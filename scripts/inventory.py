@@ -188,6 +188,7 @@ DIRECT_CHECKS = {
         ("get_weight dget_weight get_weight_indx get_weight_arr bilininterp dbilininterp "
          "trilininterp dtrilininterp quadlininterp dquadlininterp", "crates/grtrans-core/tests/interpolation_kernels.rs"),
     ],
+    "odepack.f90": [("lsoda_basic lsoda_err", "crates/grtrans-transfer/tests/lsoda_time_grid.rs")],
     "opkda2.f": [
         ("dgefa dgesl dgbfa dgbsl", "crates/grtrans-transfer/tests/odepack_linpack.rs"),
         ("daxpy dcopy ddot dnrm2 dscal idamax", "crates/grtrans-transfer/tests/odepack_blas.rs"),

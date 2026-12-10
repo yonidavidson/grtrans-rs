@@ -117,17 +117,23 @@ fn solve_ray<const N: usize>(
         let last = end - 1;
         if first < last {
             let times: Vec<_> = s[first..=last].iter().rev().copied().collect();
-            let (ok, counts) = odepack::solve(
+            let mut y = initial;
+            let report = odepack::lsoda_basic(
                 system,
+                &mut y,
                 &times,
                 &mut result[first..=last],
                 options.atol,
                 options.rtol,
-                options.hmax,
-                options.max_steps,
+                odepack::GridControls {
+                    stop_at_grid_max: true,
+                    max_steps: Some(options.max_steps),
+                    max_step: options.hmax,
+                    ..Default::default()
+                },
             );
-            stats = counts;
-            if !ok {
+            stats = report.stats;
+            if report.status < 0 {
                 result.fill([0.0; N]);
             }
         }

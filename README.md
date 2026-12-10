@@ -16,14 +16,14 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 ### Source coverage
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 607 have individual reference checks linked in the inventory. 1 has no defined upstream result. 119 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 609 have individual reference checks linked in the inventory. 1 has no defined upstream result. 117 still need individual checks.
 
 | Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
 | --- | ---: | ---: | ---: | ---: |
 | Core infrastructure | 142 | 142 | 0 | 0 |
 | Geodesics | 52 | 52 | 0 | 0 |
 | Emissivity | 83 | 66 | 0 | 17 |
-| Radiative transfer | 133 | 84 | 0 | 49 |
+| Radiative transfer | 133 | 86 | 0 | 47 |
 | Fluid models | 266 | 212 | 1 | 53 |
 | Driver, IO, program | 47 | 47 | 0 | 0 |
 | Fortran tests | 4 | 4 | 0 | 0 |
@@ -143,6 +143,7 @@ A camera test exercises several routines together. The count above tracks indivi
 | Fortran driver | Rust support verified against the original | Reference coverage |
 | --- | --- | --- |
 | DLSODA | Automatic Adams/BDF switching, dense and banded Jacobians | 104 returns across output tasks, directions and band layouts. A further 240 DLSODA/DLSODAR returns cover Jacobian changes and reducing the equation count during integration. [Continuation results and callback-count difference](docs/PORTING_MATRIX.md#dlsoda-and-dlsodar-continuation) DLSODA and DLSODAR also have 52 workspace comparisons, including an interrupted switch to BDF and retry. [Workspace limits](docs/PORTING_MATRIX.md#dlsoda-and-dlsodar-workspace-limits) |
+| GRTRANS LSODA time-grid wrapper | Forward, backward, repeated, stiff and failed integrations compared | The public Rust wrapper also drives the camera. Across 16 native grids, all 224 sampled and final state values, all 16 statuses and all 48 defined counters matched on Linux. [Step bounds, failure output and reproduction](docs/PORTING_MATRIX.md#grtrans-lsoda-time-grid-wrapper) |
 | DLSODE | Fixed Adams/BDF, all 12 method flags | 96 fixed-configuration returns and 108 continuation returns. Another 120 returns cover exact and undersized work arrays for every method flag. [Workspace limits](docs/PORTING_MATRIX.md#fixed-method-workspace-limits) Tests switch methods and Jacobian layouts, change order limits and reduce the number of equations on the same integration history. |
 | DLSODAR | Event detection and continuation, including simultaneous events | 204 returns with event flags and evaluation counts. DLSODAR and DLSODKR can also change the number of monitored events after a root or disable detection. [Event changes and limits](docs/PORTING_MATRIX.md#changing-event-functions-after-a-root) The workspace calculation includes storage for each event function. |
 | DLSODI | Dense and banded linearly implicit systems, including a singular mass matrix | 160 returns plus 72 continuation returns, including a reduction from eight active equations to four with simultaneous method and layout changes. [Continuation comparison](docs/PORTING_MATRIX.md#implicit-method-and-layout-changes) · [80 workspace returns](docs/PORTING_MATRIX.md#implicit-workspace-limits) |

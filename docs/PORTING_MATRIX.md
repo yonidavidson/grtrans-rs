@@ -1336,3 +1336,20 @@ gfortran -fcheck=all -fopenmp -I"$upstream" "$repo/reference/upstream/tabulated_
 ./samples
 (cd "$repo" && cargo test --release -p grtrans-physics --test tabulated_fluid_samples -- --nocapture)
 ```
+
+## GRTRANS LSODA time-grid wrapper
+
+The public Rust `odepack::lsoda_basic` integrates a system at a sequence of requested times using scalar tolerances. The camera uses the same function. It returns every sample, the final or last accepted state, the native status, and four counters in the original order (right-hand-side calls, Jacobian evaluations, last method and accepted steps). The companion `lsoda_message` supplies the nine defined GRTRANS status descriptions. The separate `Lsoda` session interface supports individual solver calls. [Rust implementation](../crates/grtrans-transfer/src/odepack/grid.rs) · [Native driver](../reference/upstream/lsoda_time_grid.f90) · [Regression](../crates/grtrans-transfer/tests/lsoda_time_grid.rs)
+
+Sixteen two-equation grids cover forward and backward integration, repeated times, a switch to BDF, step bounds, excessive work, a convergence failure and an invalid request after a successful step. All 224 sampled and returned state components, all sixteen statuses and all 48 defined counters matched on x86-64 Linux. On failure the wrapper clears the full sample history. The separately returned state can still contain an accepted solution. Where the original leaves counters undefined on entry failure or an all-equal grid, Rust returns zero.
+
+The presence of the native `mt` argument selects a stopping point at the *maximum* of the requested times. A descending grid with that option can be rejected at its first step. Without `mt`, a backward integration is supported. The native wrapper enables optional step inputs only when `mxs` is supplied. With that argument omitted, GRTRANS ignores the supplied minimum and maximum steps. [Reference values](../reference/fixtures/fortran/lsoda_time_grid.txt)
+
+To regenerate using the original executable code, set `repo` and `upstream` to absolute paths and run from an empty directory.
+
+```sh
+gfortran -fcheck=all -fopenmp -I"$upstream" "$repo/reference/upstream/lsoda_time_grid.f90" \
+  "$upstream/libgrtrans.a" -o grid
+./grid
+cmp lsoda_time_grid.txt "$repo/reference/fixtures/fortran/lsoda_time_grid.txt"
+```

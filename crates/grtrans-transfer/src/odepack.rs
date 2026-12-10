@@ -8,6 +8,8 @@ use std::sync::OnceLock;
 mod band;
 pub mod blas;
 mod block;
+mod grid;
+pub use grid::{lsoda_basic, lsoda_message, GridControls, GridReport};
 pub mod hessenberg;
 mod history;
 pub use history::{HistoryError, HistoryStep};
@@ -946,43 +948,4 @@ impl<const N: usize> Stepper<N> {
             }
         }
     }
-}
-
-/// ODEPACK ITASK=4 with scalar tolerances and a user-provided dense Jacobian.
-/// Output times increase from the far end of a ray towards the observer.
-pub(super) fn solve<const N: usize>(
-    system: &impl System<N>,
-    times: &[f64],
-    output: &mut [[f64; N]],
-    atol: f64,
-    rtol: f64,
-    hmax: f64,
-    max_steps: usize,
-) -> (bool, [usize; 4]) {
-    let options = Options {
-        max_step: hmax,
-        max_steps,
-        ..Options::default()
-    };
-    let Ok(mut session) = Lsoda::new(
-        system, times[0], output[0], times[1], [rtol; N], [atol; N], options,
-    ) else {
-        return (false, [0; 4]);
-    };
-    let end = times[times.len() - 1];
-    let mut success = true;
-    for (i, &target) in times.iter().enumerate().skip(1) {
-        let Ok((_, y)) = session.advance(system, target, Task::AtBefore(end)) else {
-            success = false;
-            break;
-        };
-        output[i] = y;
-    }
-    let (rhs, jac) = session.evaluations();
-    let method = if session.last_method() == Method::Adams {
-        1
-    } else {
-        2
-    };
-    (success, [rhs, jac, method, session.steps()])
 }
