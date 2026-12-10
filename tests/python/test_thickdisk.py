@@ -217,10 +217,10 @@ def check_thickdisk(root):
                 error,
             )
             if name == "mb09_thermal":
-                from test_mb09 import split_grid_records
+                from test_mb09 import split_sequential_records
 
                 split = work / "split_grid"
-                split_grid_records(work / grid, split, "<")
+                split_sequential_records(work / grid, split, "<")
                 _, chained, _ = gt.run_image(**dict(opts, fgfile=str(split)))
                 np.testing.assert_array_equal(chained, out)
         for magnetic in (0, 1):
