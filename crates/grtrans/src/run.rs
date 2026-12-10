@@ -66,7 +66,11 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     {
         return Err("KORAL3D requires gmin < 0 or gmin >= 1 and finite nonnegative ftscl".into());
     }
-    if (volume || matches!(inp.fname.as_str(), "HARM" | "HARM3D" | "KORAL" | "KORALNTH"))
+    if (volume
+        || matches!(
+            inp.fname.as_str(),
+            "HARM" | "HARM3D" | "IHARM" | "KORAL" | "KORALNTH"
+        ))
         && (i32::try_from(inp.findf).is_err() || i32::try_from(inp.fnt).is_err())
     {
         return Err(format!(
@@ -166,6 +170,11 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
         return Err(format!("unsupported fluid model fname={:?}", inp.fname));
     }
 
+    if let ModelState::Iharm(series) = &loaded.state {
+        if inp.gmin == -1.0 && !series.electrons() {
+            return Err("IHARM gmin=-1 requires the electron entropy column".into());
+        }
+    }
     let freq_grid = freqs(inp);
     let mdot_grid = mdots(inp);
     let mu_grid = mus(inp);
@@ -319,6 +328,9 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                 // Both Fortran hotspot routines take dt in single precision.
                 let dt = inp.dt as f32;
                 match &mut loaded.state {
+                    ModelState::Iharm(window) => {
+                        std::sync::Arc::make_mut(window).advance(inp.dt)?;
+                    }
                     ModelState::Koral(window) => {
                         std::sync::Arc::make_mut(window).advance(inp.dt)?
                     }
