@@ -87,6 +87,7 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 | Electron temperature and nonthermal density | Six prescriptions tested against Fortran | Covers CGS and simulation-unit temperature ratios, EHT and entropy-based electron temperatures, Werner heating and the magnetization cutoff for nonthermal electrons. The largest scaled difference was 4.4×10⁻¹⁶. [Inputs, units and limits](docs/PORTING_MATRIX.md#electron-heating-and-snapshot-unit-conversion) |
 | Power-law emission parameters | Compared with both Fortran emission modules | The minimum and maximum Lorentz factors and the electron slope retain Fortran’s single-precision parameter rounding. All 126 stored values matched across the scalar and polarized branches, including inputs halfway between adjacent floats. A 4×4 polarized image with a fractional slope agreed with the original executable to 2.91×10⁻⁶ or better in each Stokes component. [Parameter comparison](docs/PORTING_MATRIX.md#power-law-emission-parameters) |
 | Electron distribution (`stype`) | Tested with a convention | `const` uses the supplied cutoff. `tail` derives the cutoff and nonthermal density from the local temperature. Two 6×6 polarized SARIAF images at `p2=3` agreed with Fortran within 5.1×10⁻⁸ per Stokes component in normalized absolute error. At `p2=3.5` Rust sets an undefined upstream sine term to zero. |
+| Per-ray output and diagnostics | Tested for a polarized POWERLAW volume | Three selected pixels, two electron cutoffs and two frequencies matched the original for I, Q, U, V and all 19 diagnostic channels. Transfer storage was also checked with zero through four ray samples in all four solver modes. [Reference cases and limits](docs/PORTING_MATRIX.md#per-ray-transfer-and-source-conversion) |
 | Transfer solvers | Partial | DELO, formal and quadrature paths are implemented. With polarized emissivity, `nvals=1` solves the intensity equation and `nvals=4` solves the coupled Stokes equations. Native Rust LSODA switches between Adams and BDF and is checked against original scalar and polarized histories. The experimental `lsodasph` mode is available. On a 3×3 SARIAF camera the intensity error was below 0.001% for both modes, while relative errors in faint Q or U reached 8.7%. [Solver validation](docs/VALIDATION_PLAN.md#native-lsoda-validation) |
 | Emission-model selection and coefficient updates | All 22 named configurations exercised | Checks three frequency and coefficient-mask combinations per model, including reused buffers and per-call Maxwellian decompositions. Across the dispatcher and two standalone helpers, the largest relative difference on 1,680 defined coefficients was 1.90×10⁻¹⁵ on Linux. [Model coverage and exceptions](docs/PORTING_MATRIX.md#emission-model-dispatch) |
 | Polarization frame, redshift and optical depth | Scalar and polarized histories compared | Rotation mixes Q and U emission, absorption and Faraday coefficients. Redshift scaling and optical depth were checked across all seven transfer columns, including repeated path coordinates. [Reference values and limits](docs/PORTING_MATRIX.md#emission-frame-and-optical-depth) |
@@ -159,23 +160,23 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 | --- | --- |
 | Solver diagnostics and work arrays | Compare the remaining high-level solver diagnostics, including combinations of invalid initialization inputs and failures after an accepted step. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | Simulation inputs | Compare the remaining standalone reader routines. For readers tested on generated snapshots, independent comparisons on production exports are still open. Each model row identifies its data source. [Fluid models and snapshots](#fluid-models-and-snapshots) |
-| Analytic plasma and emission | The synchrotron fits and their branch boundaries have direct comparisons. The remaining work includes source-parameter assignment and several simulation-to-plasma conversions. [Analytic models](#fluid-models-and-snapshots) · [Emissivity matrix](docs/PORTING_MATRIX.md#emissivity) |
+| Analytic plasma and emission | The synchrotron fits and their branch boundaries have direct comparisons. Constant and thermal-tail source assignment are checked on analytic plasma samples. Several simulation-to-plasma conversions still need individual checks. [Analytic models](#fluid-models-and-snapshots) · [Emissivity matrix](docs/PORTING_MATRIX.md#emissivity) |
 | Camera and program interfaces | The CLI entry point and Python camera lifecycle have direct comparisons. The main per-ray driver and its fluid-to-emission conversion still need individual checks across model and integrator branches. The image validation table gives the tested resolutions, channels and errors. [Camera comparisons](#validation) |
 | Original source coverage | Review the remaining definitions file by file. Link a reproducible comparison for each newly verified behavior and record any input or numerical limit in its workflow row. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) |
 
 The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 572 have individual reference checks linked in the inventory. 155 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 582 have individual reference checks linked in the inventory. 145 still need individual checks.
 
 | Source area | Definitions | Individually checked | Still to check |
 | --- | ---: | ---: | ---: |
 | Core infrastructure | 142 | 142 | 0 |
 | Geodesics | 52 | 52 | 0 |
 | Emissivity | 83 | 66 | 17 |
-| Radiative transfer | 133 | 77 | 56 |
-| Fluid models | 266 | 186 | 80 |
-| Driver, IO, program | 47 | 45 | 2 |
+| Radiative transfer | 133 | 79 | 54 |
+| Fluid models | 266 | 192 | 74 |
+| Driver, IO, program | 47 | 47 | 0 |
 | Fortran tests | 4 | 4 | 0 |
 <!-- fortran-inventory:end -->
 

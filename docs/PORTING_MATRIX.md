@@ -1234,3 +1234,23 @@ work=$(mktemp -d)
 (cd "$work" && /tmp/grtrans-geodesic-camera)
 cmp "$work/geodesic_camera.txt" reference/fixtures/fortran/geodesic_camera.txt
 ```
+
+## Per-ray transfer and source conversion
+
+The original `grtrans_driver` was called directly on three nonadjacent pixels of a 4×4 POWERLAW camera with two source cutoffs and two frequencies. The native driver wrote into the second camera group, leaving sentinel values in all unselected pixels and camera groups. For the corresponding sparse Rust images, the two screen coordinates, all four Stokes values and all 19 volume diagnostics matched exactly after single-precision camera storage on Linux. The regression allows relative error below 10⁻⁴ for each nonzero channel and requires exact zeros. Separate surface and camera-storage comparisons cover single-point diagnostics and empty pixels.
+
+The transfer-state fixture exercises 80 allocation and release cycles, including all four solver modes, scalar and polarized intensities, with and without diagnostics, and zero through four samples. The Rust state retains the original sample count separately from the integrated count. Its diagnostic buffer has seven entries on surface rays and nineteen for a volume.
+
+Six source conversions compare both the converted fluid and the values assigned to its emissivity. They cover constant and thermal-tail sources on POWERLAW and SARIAF, FFJET scaling and PHATDISK spectra. The source cutoff, temperature ratio, jet fraction and model-specific inputs were checked at four samples. The largest relative difference in the assigned nonzero values was 1.95×10⁻¹⁶ on Linux. The spectral grid and point-major flux table matched exactly. Simulation-file conversions have separate coverage in the fluid inventory.
+
+To regenerate, build the upstream archive, set `upstream` to its absolute source directory and run from the Rust repository root.
+
+```bash
+work=$(mktemp -d)
+cp reference/upstream/powerlaw_heating.in "$work/inputs.in"
+for routine in per_ray_driver fluid_emission_conversion rad_trans_state; do
+  gfortran -fcheck=all -fopenmp -I"$upstream" "reference/upstream/$routine.f90" "$upstream/libgrtrans.a" -lcfitsio -o "$work/$routine"
+done
+(cd "$work" && ./per_ray_driver && ./fluid_emission_conversion && ./rad_trans_state >rad_trans_state.txt)
+cargo test --release -p grtrans --test per_ray_driver --test fluid_emission_conversion --test rad_trans_state
+```

@@ -5,9 +5,7 @@
 use crate::driver::{trace_ray_with_diagnostics, TraceOptions};
 use crate::inputs::{emissivity_arguments, freqs, mdots, mus, Inputs};
 use grtrans_geodesics::rays::{initialize_geodesic, initialize_pixels, GeokerrArgs};
-use grtrans_physics::fluid::{
-    try_load_fluid_model, FluidArgs, ModelState, SourceParams, CONSTANT_SOURCE, TAIL_SOURCE,
-};
+use grtrans_physics::fluid::{try_load_fluid_model, FluidArgs, ModelState, SourceParams};
 use rayon::prelude::*;
 use std::io::Write;
 use std::path::Path;
@@ -114,11 +112,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
             "camera standard must be 1 or 2; use the CLI for interactive standard=99".into(),
         );
     }
-    let source_type = match inp.stype.trim() {
-        "const" => CONSTANT_SOURCE,
-        "tail" => TAIL_SOURCE,
-        name => return Err(format!("unsupported source type stype={name:?}")),
-    };
+    let source_type = SourceParams::source_type(inp.stype.trim())?;
     if inp.coefindx.iter().any(|&flag| flag != 0 && flag != 1) {
         return Err("coefindx entries must be 0 or 1".into());
     }
@@ -293,9 +287,9 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                     jetalphaval: inp.jetalpha,
                     muval: inp.muval,
                     sigcut: inp.sigcut,
-                    gmin: vec![inp.gmin; nup],
-                    mu: vec![inp.muval; nup],
-                    jetalpha: vec![inp.jetalpha; nup],
+                    gmin: Vec::new(),
+                    mu: Vec::new(),
+                    jetalpha: Vec::new(),
                     type_: source_type,
                 };
                 // parallel over pixels (each ray is independent; results are

@@ -138,13 +138,20 @@ def read_sources(up: Path, commit: str) -> dict[str, str]:
 DIRECT_CHECKS = {
     "grtrans_program.f90": [("call_grtrans", "crates/grtrans/tests/surface_transfer.rs")],
     "grtrans.f90": [("grtrans_run", "crates/grtrans/tests/surface_transfer.rs")],
-    "grtrans_driver.f90": [("transpol grtrans_compute_intensity", "crates/grtrans/tests/surface_transfer.rs")],
+    "grtrans_driver.f90": [
+        ("grtrans_driver", "crates/grtrans/tests/per_ray_driver.rs"),
+        ("convert_model", "crates/grtrans/tests/fluid_emission_conversion.rs"),
+        ("transpol grtrans_compute_intensity", "crates/grtrans/tests/surface_transfer.rs"),
+    ],
+    "rad_trans.f90": [("initialize_rad_trans del_rad_trans", "crates/grtrans/tests/rad_trans_state.rs")],
     "pgrtrans.f90": [("grtrans_main del_pgrtrans_data", "tests/python/test_pgrtrans_api.py")],
     "camera.f90": [("initialize_raytrace_camera save_raytrace_camera_pixel del_raytrace_camera write_raytrace_camera kwrite_raytrace_camera", "crates/grtrans/tests/camera_storage.rs")],
     "fluid_model_powerlaw.f90": [("init_powerlaw powerlaw_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid_model_sphacc.f90": [("init_sphacc sphacc_vals sphacc_vals%temper sphacc_vals%vel", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid_model_toy.f90": [("init_toy toy_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid.f90": [
+        ("convert_fluid_vars_arr convert_fluidvars_phatdisk assign_source_params_type initialize_source_params "
+         "assign_source_params del_source_params", "crates/grtrans/tests/fluid_emission_conversion.rs"),
         ("convert_fluidvars_koral", "crates/grtrans-physics/tests/koral_plasma.rs"),
         ("scale_sim_units andrew_sigcut convert_fluidvars_harm convert_fluidvars_harm3d convert_fluidvars_harmpi convert_fluidvars_iharm",
          "crates/grtrans-physics/tests/harm_plasma.rs"),

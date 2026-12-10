@@ -115,6 +115,9 @@
     "fits_readback.txt": {
       "sha256": "8776469783a41b42ee29ed4e3d1193f250c2d0aca9ea25404df2d3b30a54aa1e"
     },
+    "fluid_emission_conversion.txt": {
+      "sha256": "88940b54d5fc5b04847de32367818aaf3ab6805c07e17e18cb9d39dbd62017c8"
+    },
     "fluid_planes.txt": {
       "sha256": "5723624fc5b729cdc37789ae8bb94352cd1f23874a87a3bba93113b29025bf84"
     },
@@ -511,6 +514,9 @@
     "odepack_session.txt": {
       "sha256": "66025526a5c6a15e92a33965576e7c3a02e3d347c3116dd8ba62934a2ed2dd91"
     },
+    "per_ray_driver.txt": {
+      "sha256": "8b7ad1a6619813d251fc9b6b085a9441fdc295e3045142548027178773712e12"
+    },
     "phatdisk_profiles.txt": {
       "sha256": "c32a2bd0dcd798d405c3085e672ff680d652f1e9921fc88b7a75e7a944391fdd"
     },
@@ -543,6 +549,9 @@
     },
     "python_transfer_session.txt": {
       "sha256": "b7bfe16d2e9e65fa546df92037ce87159e8beafd20d0741d97ec7427c288876f"
+    },
+    "rad_trans_state.txt": {
+      "sha256": "4da3b2ee5068d0f1a67e1ea85c2519607acd33caafd3882ce517f9cb789f99a1"
     },
     "sariaf_scalar_solvers.txt": {
       "sha256": "89f0e778af87a2cc21d15fd1a8dafd086fc0bf58435601638fd79aaa36abdef5"
