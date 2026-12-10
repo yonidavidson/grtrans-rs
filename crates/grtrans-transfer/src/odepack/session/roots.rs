@@ -138,14 +138,21 @@ impl<const N: usize, const G: usize> Lsodar<N, G> {
         options: Options,
         min_step: f64,
     ) -> Result<Lsodar<M, G>, SolverError> {
-        Ok(Lsodar {
-            solver: self.solver.reduce_lsoda(options, min_step)?,
+        Ok(self.retain_events(self.solver.reduce_lsoda(options, min_step)?))
+    }
+
+    pub(in crate::odepack) fn retain_events<const M: usize>(
+        &self,
+        solver: OdeSession<M>,
+    ) -> Lsodar<M, G> {
+        Lsodar {
+            solver,
             left: self.left,
             values: self.values,
             found: self.found,
             last_return: self.last_return,
             evaluations: self.evaluations,
-        })
+        }
     }
 
     /// Continue from the most recent root with H event functions. The next

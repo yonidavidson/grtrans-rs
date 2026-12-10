@@ -167,6 +167,8 @@ impl<const N: usize> OdeSession<N> {
         state.pdlast = old.pdlast;
         state.pdnorm = old.pdnorm;
         state.stability_limited = old.stability_limited;
+        state.krylov_stats = old.krylov_stats;
+        state.corrector_switch = old.corrector_switch;
         OdeSession {
             state,
             rtol: std::array::from_fn(|i| self.rtol[i]),
@@ -180,15 +182,12 @@ impl<const N: usize> OdeSession<N> {
         }
     }
 
-    pub(in crate::odepack) fn pending_method_limits(&self) -> (Method, StepLimits) {
-        self.method_change
+    pub(in crate::odepack) fn fixed_history_words(&self) -> usize {
+        let (method, limits) = self
+            .method_change
             .map_or((self.method(), self.state.limits), |c| {
                 (c.strategy.initial_method(), c.limits)
-            })
-    }
-
-    pub(in crate::odepack) fn fixed_history_words(&self) -> usize {
-        let (method, limits) = self.pending_method_limits();
+            });
         self.history_words_for(method, limits)
     }
 
