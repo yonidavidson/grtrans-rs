@@ -528,6 +528,12 @@ The [CLI regression](../crates/grtrans/tests/geodebug.rs) checks all 64 records 
 
 To reproduce the SARIAF fixture, apply the debug reference patch to `c76cb11`, rebuild, run one OpenMP thread, and use `reference/fixtures/sariaf/inputs.in` with `nn=3,3,35`, `i1=i2=3`, `nvals=4`, `iname='delo'` and `debug=1`. The checked-in fixture stores 12 significant digits.
 
+### KORAL polar coordinate transforms
+
+A parsed KORAL or KORAL3D header gives access to the same coordinate methods used by the camera. Call `header.grid.polar_angle(x2, radius)` for the Boyer–Lindquist angle in radians and `header.grid.polar_coordinate(theta, radius)` for its inverse. Supply the physical radius and the header's polar map parameters. When both polar coefficients are 0.5 the map collapses to one angle and its inverse is singular.
+
+The native driver evaluates both original modules at twelve points for six sets of header parameters, including both poles, the equator, positive, zero and negative radial exponents and the collapsed map. Across 432 results, 384 were finite and 48 singular inverses matched the original infinity signs. All forward angles were exact on x86-64 Linux. The largest absolute differences were 1.05×10⁻⁷ for the inverse and 5.97×10⁻⁸ for the inverse of the computed angle. The regression allows `1e-6` for finite values. Link the native driver against both KORAL objects, the four-vector, Kerr, interpolation, constants and math objects with OpenMP to regenerate the fixture. [Original driver](../reference/upstream/koral_coordinates.f90) · [Fixture](../reference/fixtures/fortran/koral_coordinates.txt) · [Rust regression](../crates/grtrans-physics/tests/koral_coordinates.rs)
+
 ### KORAL snapshot headers
 
 `grtrans_physics::models::koral::Header::read` reads the snapshot time and grid metadata from either the 10-field axisymmetric or the 11-field volume header. Select the geometry and whether to read the second record, which holds the number of electron bins and their lower and upper Lorentz factors. Reading a header leaves the stream at the first cell. Both the camera’s separate header file and each dump use this reader. The upstream 3D camera uses the thermal configuration.

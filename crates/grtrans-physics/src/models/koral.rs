@@ -115,19 +115,22 @@ impl Header {
 }
 
 impl Grid {
-    fn theta(&self, x: f32, r: f32) -> f32 {
+    /// Convert computational x2 to Boyer–Lindquist polar angle in radians
+    /// at a positive physical radius (transformmksh32bl in both native modules).
+    pub fn polar_angle(&self, x: f32, r: f32) -> f32 {
         let shape = self.a + 2.0_f32.powf(self.p) * (self.b - self.a) / r.powf(self.p);
         let phase = f64::from(self.h) * PI * f64::from(-0.5 + x + (1.0 - 2.0 * x) * shape);
         (0.5 * PI * (1.0 + phase.tan() / (0.5 * f64::from(self.h) * PI).tan())) as f32
     }
-    fn polar(&self, theta: f32, r: f32) -> f32 {
+    /// Invert the header's polar map at a positive physical radius. A singular
+    /// map can return a nonfinite value, as in the native transformbl2mksh3.
+    pub fn polar_coordinate(&self, theta: f32, r: f32) -> f32 {
         let rp = r.powf(self.p);
         let phase =
             ((0.5 * f64::from(self.h) * PI).tan() * (1.0 - 2.0 * f64::from(theta) / PI)).atan();
-        (0.5 * (1.0
-            + f64::from(rp) / (f64::from(self.h) * PI) * phase
-                / f64::from((self.b - self.a) * 2.0_f32.powf(self.p) + (self.a - 0.5) * rp)))
-            as f32
+        let radial_scale = f64::from(rp) / (f64::from(self.h) * PI);
+        let denominator = (self.b - self.a) * 2.0_f32.powf(self.p) + (self.a - 0.5) * rp;
+        (0.5 * (1.0 + radial_scale * (phase / f64::from(denominator)))) as f32
     }
 }
 
@@ -422,7 +425,7 @@ impl Series {
             let s = start.map_or(newest, |t| self.window.for_point(point, a, t, 1e-8));
             let (r, th) = (point.data[1] as f32, point.data[2] as f32);
             let x1 = (f64::from(r) - f64::from(g.offset)).ln() as f32;
-            let x2 = g.polar(th, r);
+            let x2 = g.polar_coordinate(th, r);
             let (l, u) = bracket(&s.x1, x1);
             let (j, k) = bracket(&s.x2, x2);
             let rl = g.offset + s.x1[l].exp();
@@ -434,11 +437,11 @@ impl Series {
             } else {
                 (r - rl) / (ru - rl)
             };
-            let thl = g.theta(s.x2[j], rl);
+            let thl = g.polar_angle(s.x2[j], rl);
             let width = if j == k {
-                g.theta(s.x2[0], rl)
+                g.polar_angle(s.x2[0], rl)
             } else {
-                g.theta(s.x2[k], rl) - thl
+                g.polar_angle(s.x2[k], rl) - thl
             };
             let td = ((th - thl) / width).abs();
             let indices = [l * g.nth + j, l * g.nth + k, u * g.nth + j, u * g.nth + k];
