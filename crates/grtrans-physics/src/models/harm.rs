@@ -5,7 +5,7 @@
 //! routines from `fluid.f90`. A snapshot window follows the upstream
 //! look-back convention for time-dependent rays.
 //!
-//! The data file is a formatted HARM dump (34 columns per line, `nx2` lines
+//! The data file is a formatted HARM dump (34 fields per cell, `nx2` cells
 //! per radial block). Columns (1-based): 1-4 = x1, x2, r, theta; 5 = rho;
 //! 6 = pressure; 14-17 = u^t, u^r, u^theta, u^phi (MKS); 22-25 = b^t, b^r,
 //! b^theta, b^phi (MKS); 34 = sqrt(-g).
@@ -13,11 +13,13 @@
 use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
 use grtrans_core::constants::G as GC;
 use grtrans_core::constants::{C2, K, MP, MSUN, PI};
+use grtrans_core::formatted::{read_real_record, read_real_vec};
 use grtrans_core::four_vector::FourVector;
 use grtrans_core::kerr::{
     blmetric_cov, blmetric_cov_f32, lnrf_frame_f32, lnrf_frame_inv_f32, uks2ubl,
 };
 use grtrans_core::math::zbrent;
+use std::io::{BufRead, BufReader};
 use std::path::Path;
 
 /// Upstream module state for HARM.
@@ -52,7 +54,7 @@ pub struct HarmData {
 /// Upstream `umksh2uks`: convert a MKS four-vector component set to KS
 /// spherical components.
 fn umksh2uks(fut: &FourVector, r: f32, x2: f32, hval: f32) -> FourVector {
-    let dthdx2 = PI as f32 * (1.0 + (1.0 - hval) * (2.0 * PI as f32 * x2).cos());
+    let dthdx2 = (PI * (1.0 + f64::from(1.0 - hval) * (2.0 * PI * f64::from(x2)).cos())) as f32;
     let mut out = *fut;
     out.data[1] = r as f64 * fut.data[1];
     out.data[2] = fut.data[2] * dthdx2 as f64;
@@ -76,46 +78,84 @@ fn transformbl2mksh(r: f32, theta: f32, h: f32) -> (f32, f32) {
 
 /// Read the HARM dump (single snapshot).
 pub fn initialize_harm_model(path: &Path) -> HarmData {
-    read_harm_snapshot(path).unwrap_or_else(|err| panic!("HARM dump {}: {err}", path.display()))
+    read_harm_snapshot(path, None)
+        .unwrap_or_else(|err| panic!("HARM dump {}: {err}", path.display()))
 }
 
-pub(crate) fn read_harm_snapshot(path: &Path) -> Result<HarmData, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut lines = text.lines();
-    let parse = |t: &str| {
-        t.replace(['d', 'D'], "e")
-            .parse::<f64>()
-            .map_err(|_| format!("invalid number {t:?} in {}", path.display()))
+/// Grid and equation-of-state values read by read_harm_data_header.
+#[derive(Debug, Clone, Copy)]
+pub struct Header {
+    pub time: f64,
+    pub nx1: usize,
+    pub nx2: usize,
+    pub start: [f32; 2],
+    pub spacing: [f32; 2],
+    pub asim: f32,
+    pub gam: f32,
+    pub h: f32,
+}
+impl Header {
+    pub fn read(reader: &mut impl BufRead) -> Result<Self, String> {
+        let mut values = [0.; 26];
+        read_real_record(reader, &mut values, false).map_err(|e| format!("HARM header: {e}"))?;
+        Self::from_fields(&values)
+    }
+    fn from_fields(v: &[f64; 26]) -> Result<Self, String> {
+        let dimension = |x: f64| {
+            if x.fract() != 0. || !(2.0..=f64::from(i32::MAX)).contains(&x) {
+                return Err("invalid HARM grid dimensions".to_owned());
+            }
+            Ok(x as usize)
+        };
+        Ok(Self {
+            time: v[0],
+            nx1: dimension(v[1])?,
+            nx2: dimension(v[2])?,
+            start: [v[3] as f32, v[4] as f32],
+            spacing: [v[5] as f32, v[6] as f32],
+            asim: v[9] as f32,
+            gam: v[10] as f32,
+            h: v[24] as f32,
+        })
+    }
+    pub(crate) fn from_path(path: &str) -> Result<Option<Self>, String> {
+        if path.is_empty() {
+            return Ok(None);
+        }
+        let file = std::fs::File::open(path).map_err(|e| format!("HARM header {path}: {e}"))?;
+        Self::read(&mut BufReader::new(file))
+            .map(Some)
+            .map_err(|e| format!("{path}: {e}"))
+    }
+}
+
+pub(crate) fn read_harm_snapshot(path: &Path, grid: Option<Header>) -> Result<HarmData, String> {
+    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut reader = BufReader::new(file);
+    let mut fields = [0.; 26];
+    read_real_record(&mut reader, &mut fields, false)
+        .map_err(|e| format!("HARM dump {} header: {e}", path.display()))?;
+    let time = fields[0];
+    if !time.is_finite() {
+        return Err(format!("invalid HARM time in {}", path.display()));
+    }
+    let Header {
+        nx1,
+        nx2,
+        asim,
+        gam,
+        h,
+        ..
+    } = match grid {
+        Some(metadata) => metadata,
+        None => Header::from_fields(&fields).map_err(|e| format!("{}: {e}", path.display()))?,
     };
-    let header: Vec<f64> = lines
-        .next()
-        .unwrap_or_default()
-        .split_whitespace()
-        .take(26)
-        .map(parse)
-        .collect::<Result<_, _>>()?;
-    if header.len() != 26 || !header[0].is_finite() {
-        return Err(format!("invalid HARM header in {}", path.display()));
-    }
-    let nx1 = header[1] as usize;
-    let nx2 = header[2] as usize;
-    let asim = header[9] as f32;
-    let h = header[24] as f32;
-    let gam = header[10] as f32;
-    let n = nx1.checked_mul(nx2).ok_or("invalid HARM grid size")?;
-    if nx1 < 2
-        || nx2 < 2
-        || n > text.len() / 34
-        || nx1 as f64 != header[1]
-        || nx2 as f64 != header[2]
-    {
-        return Err(format!(
-            "invalid HARM grid dimensions in {}",
-            path.display()
-        ));
-    }
+    nx1.checked_mul(nx2).ok_or("HARM grid size overflow")?;
+    let width = 34_usize
+        .checked_mul(nx2)
+        .ok_or("HARM polar column size overflow")?;
     let mut data = HarmData {
-        time: header[0],
+        time,
         nx1,
         nx2,
         h,
@@ -123,78 +163,45 @@ pub(crate) fn read_harm_snapshot(path: &Path) -> Result<HarmData, String> {
         gam,
         ..Default::default()
     };
-    let mut raw_u: Vec<[f32; 4]> = vec![[0.0; 4]; n];
-    let mut raw_b: Vec<[f32; 4]> = vec![[0.0; 4]; n];
-    let mut idx = 0usize;
-    for line in lines {
-        if idx >= n {
-            break;
+    let mut column = Vec::new();
+    for radial in 0..nx1 {
+        read_real_vec(&mut reader, width, &mut column)
+            .map_err(|e| format!("HARM dump {} radial column {radial}: {e}", path.display()))?;
+        for v in column.as_chunks::<34>().0 {
+            data.x1_arr.push(v[0] as f32);
+            data.x2_arr.push(v[1] as f32);
+            data.r_arr.push(v[2] as f32);
+            data.th_arr.push(v[3] as f32);
+            data.rho_arr.push(v[4] as f32);
+            data.p_arr.push((v[5] * f64::from(gam - 1.)) as f32);
+            // Transform the original double-precision vectors before storing the
+            // single-precision Boyer–Lindquist fields and LNRF velocity.
+            let r = v[2] as f32;
+            let th = v[3] as f32;
+            let to_bl = |components: &[f64]| {
+                let vector = FourVector::flat(components.try_into().unwrap());
+                let ks = umksh2uks(&vector, r, v[1] as f32, h);
+                uks2ubl(&ks, f64::from(r), f64::from(asim)).data
+            };
+            let u = to_bl(&v[13..17]);
+            let b = to_bl(&v[21..25]);
+            let (vr, vt, vp) = lnrf_frame_f32(
+                (u[1] / u[0]) as f32,
+                (u[2] / u[0]) as f32,
+                (u[3] / u[0]) as f32,
+                r,
+                asim,
+                th,
+            );
+            data.u0_arr.push(u[0] as f32);
+            data.vrl_arr.push(vr);
+            data.vtl_arr.push(vt);
+            data.vpl_arr.push(vp);
+            data.b0_arr.push(b[0] as f32);
+            data.br_arr.push(b[1] as f32);
+            data.bth_arr.push(b[2] as f32);
+            data.bph_arr.push(b[3] as f32);
         }
-        let toks: Vec<&str> = line.split_whitespace().collect();
-        if toks.len() < 34 {
-            continue;
-        }
-        let mut v = [0.0f32; 34];
-        for (out, token) in v.iter_mut().zip(&toks) {
-            *out = token
-                .replace(['d', 'D'], "e")
-                .parse::<f32>()
-                .map_err(|_| format!("invalid number {token:?} in {}", path.display()))?;
-        }
-        let p_raw = parse(toks[5])?;
-        data.x1_arr.push(v[0]);
-        data.x2_arr.push(v[1]);
-        data.r_arr.push(v[2]);
-        data.th_arr.push(v[3]);
-        data.rho_arr.push(v[4]);
-        // the dump column is internal energy; upstream stores p*(gam-1)
-        data.p_arr.push((p_raw * (gam as f64 - 1.0)) as f32);
-        raw_u[idx] = [v[13], v[14], v[15], v[16]];
-        raw_b[idx] = [v[21], v[22], v[23], v[24]];
-        idx += 1;
-    }
-    if idx != n {
-        return Err(format!(
-            "HARM dump {} has {idx} of {n} rows",
-            path.display()
-        ));
-    }
-
-    // transforms: MKS -> KS -> BL, then LNRF velocities
-    data.u0_arr = vec![0.0; n];
-    data.vrl_arr = vec![0.0; n];
-    data.vtl_arr = vec![0.0; n];
-    data.vpl_arr = vec![0.0; n];
-    data.b0_arr = vec![0.0; n];
-    data.br_arr = vec![0.0; n];
-    data.bth_arr = vec![0.0; n];
-    data.bph_arr = vec![0.0; n];
-    for i in 0..n {
-        let r = data.r_arr[i];
-        let x2 = data.x2_arr[i];
-        let th = data.th_arr[i];
-        let fu = FourVector::flat(raw_u[i].map(f64::from));
-        let uks = umksh2uks(&fu, r, x2, h);
-        let ubl = uks2ubl(&uks, r as f64, asim as f64);
-        let fb = FourVector::flat(raw_b[i].map(f64::from));
-        let bks = umksh2uks(&fb, r, x2, h);
-        let bbl = uks2ubl(&bks, r as f64, asim as f64);
-        data.u0_arr[i] = ubl.data[0] as f32;
-        let (vrl, vtl, vpl) = lnrf_frame_f32(
-            (ubl.data[1] / ubl.data[0]) as f32,
-            (ubl.data[2] / ubl.data[0]) as f32,
-            (ubl.data[3] / ubl.data[0]) as f32,
-            r,
-            asim,
-            th,
-        );
-        data.vrl_arr[i] = vrl;
-        data.vtl_arr[i] = vtl;
-        data.vpl_arr[i] = vpl;
-        data.b0_arr[i] = bbl.data[0] as f32;
-        data.br_arr[i] = bbl.data[1] as f32;
-        data.bth_arr[i] = bbl.data[2] as f32;
-        data.bph_arr[i] = bbl.data[3] as f32;
     }
     Ok(data)
 }
@@ -376,23 +383,34 @@ impl TimedSnapshot for HarmData {
 pub struct HarmSeries {
     window: SnapshotWindow<HarmData>,
     prefix: String,
+    header: Option<Header>,
 }
 
 impl HarmSeries {
     pub fn load(prefix: &str, index: i32, count: i32) -> Result<Self, String> {
-        let window = SnapshotWindow::load(index, count, |i| Self::read(prefix, i))?;
+        Self::with_header(prefix, index, count, None)
+    }
+    pub(crate) fn with_header(
+        prefix: &str,
+        index: i32,
+        count: i32,
+        header: Option<Header>,
+    ) -> Result<Self, String> {
+        let window = SnapshotWindow::load(index, count, |i| Self::read(prefix, i, header))?;
         Ok(Self {
             window,
             prefix: prefix.into(),
+            header,
         })
     }
 
-    fn read(prefix: &str, index: i32) -> Result<HarmData, String> {
-        read_harm_snapshot(Path::new(&format!("{prefix}{index:03}")))
+    fn read(prefix: &str, index: i32, header: Option<Header>) -> Result<HarmData, String> {
+        read_harm_snapshot(Path::new(&format!("{prefix}{index:03}")), header)
     }
 
     pub fn advance(&mut self, dt: f64) -> Result<(), String> {
-        self.window.advance(dt, |i| Self::read(&self.prefix, i))
+        self.window
+            .advance(dt, |i| Self::read(&self.prefix, i, self.header))
     }
 
     pub fn fluid_vars(&self, x: &[FourVector], a: f32, f: &mut crate::fluid::Fluid) {

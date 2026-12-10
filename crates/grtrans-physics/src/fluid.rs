@@ -506,7 +506,10 @@ pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<Loa
         "HARM" => {
             // upstream reads dfile + a 3-digit snapshot index (indf)
             let path = format!("{}{:03}", args.dfile, args.indf);
-            let data = harm::read_harm_snapshot(std::path::Path::new(&path))?;
+            let data = harm::read_harm_snapshot(
+                std::path::Path::new(&path),
+                harm::Header::from_path(&args.hfile)?,
+            )?;
             LoadedFluid {
                 name: fname.to_string(),
                 state: ModelState::Harm(Arc::new(data)),
@@ -631,10 +634,11 @@ pub fn load_harm3d_series(args: &FluidArgs, spin: f64) -> Result<LoadedFluid, St
 pub fn load_harm_series(args: &FluidArgs) -> Result<LoadedFluid, String> {
     Ok(LoadedFluid {
         name: "HARM".into(),
-        state: ModelState::HarmSeries(Arc::new(harm::HarmSeries::load(
+        state: ModelState::HarmSeries(Arc::new(harm::HarmSeries::with_header(
             &args.dfile,
             args.indf,
             args.nt,
+            harm::Header::from_path(&args.hfile)?,
         )?)),
     })
 }

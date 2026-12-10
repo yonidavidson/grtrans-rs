@@ -62,6 +62,25 @@ def write_sequence(root, work):
             np.savetxt(out, cells, fmt="%.17e")
 
 
+def pack_sequence(work):
+    """Write a separate grid header and pack each radial column across records."""
+    with (work / "dump040").open() as grid:
+        header = next(grid).split()
+    ny = int(header[2])
+    (work / "grid.head").write_text(",".join(header[:7]) + "\n" + ",".join(header[7:]) + "\n")
+    for dump in sorted(work.glob("dump[0-9][0-9][0-9]")):
+        lines = dump.read_text().splitlines()
+        time = lines[0].split()[0]
+        with dump.open("w") as output:
+            # GRTRANS reads grid metadata from fhfile. Only the clock is taken
+            # from this 26-field record at the start of each snapshot.
+            output.write(f"{time},12*0\n13*0\n")
+            for first in range(1, len(lines), ny):
+                fields = " ".join(lines[first:first + ny]).replace("e", "D").split()
+                for start in range(0, len(fields), 61):
+                    print(",".join(fields[start:start + 61]), file=output)
+
+
 def options():
     return dict(
         fname="HARM",
@@ -111,3 +130,24 @@ def check_moving_harm(root):
             axis=1
         )
         assert np.all(err < [2e-6, 7e-5, 5e-6, 2e-5]), err
+        regular = {**opts, "fdfile": str(work / "dump"), "fhfile": str(work / "dump040")}
+        _, regular_single, _ = gt.run_image(**{**regular, "nt": 1, "fnt": 1, "nload": 1})
+        pack_sequence(work)
+        packed = {**opts, "fdfile": str(work / "dump"), "fhfile": str(work / "grid.head")}
+        _, packed_image, _ = gt.run_image(**packed)
+        np.testing.assert_array_equal(packed_image, image)
+        _, single, _ = gt.run_image(**{**packed, "nt": 1, "fnt": 1, "nload": 1})
+        np.testing.assert_array_equal(single, regular_single)
+        for broken, expected in [
+            ({**packed, "fhfile": str(work / "missing.head")}, "missing.head"),
+            (packed, "radial column"),
+        ]:
+            if expected == "radial column":
+                dump = work / "dump040"
+                dump.write_text(dump.read_text().rsplit("\n", 2)[0] + "\n")
+            try:
+                gt.run_image(**broken)
+            except ValueError as error:
+                assert expected in str(error), str(error)
+            else:
+                raise AssertionError(f"accepted invalid HARM input: {expected}")

@@ -21,8 +21,8 @@ fn main() {
         env!("CARGO_MANIFEST_DIR")
     );
     let fargs = FluidArgs {
+        hfile: format!("{dump}040"),
         dfile: dump,
-        hfile: "dump040".to_string(),
         indf: 40,
         nt: 1,
         mbh: 4e6,

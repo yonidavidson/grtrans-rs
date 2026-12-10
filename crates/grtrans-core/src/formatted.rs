@@ -11,24 +11,54 @@ pub fn read_real_record(
     values: &mut [f64],
     retain_omitted: bool,
 ) -> io::Result<()> {
-    read_values(reader, values, retain_omitted, false).map(|_| ())
+    read_values(
+        reader,
+        values.len(),
+        retain_omitted,
+        false,
+        |range, value| {
+            values[range].fill(value);
+            Ok(())
+        },
+    )
+    .map(|_| ())
 }
 
 /// Read up to the supplied capacity, returning the number of fields assigned
 /// or skipped. EOF may end a shorter header, as in a READ with IOSTAT.
 pub fn read_real_prefix(reader: &mut impl BufRead, values: &mut [f64]) -> io::Result<usize> {
-    read_values(reader, values, true, true)
+    read_values(reader, values.len(), true, true, |range, value| {
+        values[range].fill(value);
+        Ok(())
+    })
+}
+
+/// Read a required list of known length, growing the buffer as fields arrive.
+/// An incomplete record is an error even when it ends at EOF.
+pub fn read_real_vec(
+    reader: &mut impl BufRead,
+    count: usize,
+    values: &mut Vec<f64>,
+) -> io::Result<()> {
+    values.clear();
+    read_values(reader, count, false, false, |range, value| {
+        values.try_reserve(range.len()).map_err(io::Error::other)?;
+        values.resize(range.end, value);
+        Ok(())
+    })
+    .map(|_| ())
 }
 
 fn read_values(
     reader: &mut impl BufRead,
-    values: &mut [f64],
+    length: usize,
     retain_omitted: bool,
     allow_eof: bool,
+    mut assign: impl FnMut(std::ops::Range<usize>, f64) -> io::Result<()>,
 ) -> io::Result<usize> {
     let mut filled = 0;
     let mut line = String::new();
-    while filled < values.len() {
+    while filled < length {
         line.clear();
         if reader.read_line(&mut line)? == 0 {
             if allow_eof {
@@ -58,7 +88,7 @@ fn read_values(
                 } else {
                     (1, field)
                 };
-                let end = filled + count.min(values.len() - filled);
+                let end = filled + count.min(length - filled);
                 if number.is_empty() {
                     if !retain_omitted {
                         return Err(invalid("undefined initial real field"));
@@ -80,10 +110,10 @@ fn read_values(
                             text.parse::<f64>()
                         })
                         .map_err(|_| invalid("invalid number in real record"))?;
-                    values[filled..end].fill(value);
+                    assign(filled..end, value)?;
                 }
                 filled = end;
-                if filled == values.len() {
+                if filled == length {
                     return Ok(filled);
                 }
             }
