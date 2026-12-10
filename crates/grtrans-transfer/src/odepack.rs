@@ -10,8 +10,8 @@ mod block;
 mod implicit;
 pub use band::BandMatrix;
 pub use implicit::{
-    dlsoibt, ImplicitMatrix, ImplicitSystem, Lsodi, ResidualError, ResidualJacobian,
-    ResidualPurpose,
+    dlsodis, dlsoibt, ImplicitMatrix, ImplicitSparseSource, ImplicitSystem, Lsodi, ResidualError,
+    ResidualJacobian, ResidualPurpose,
 };
 mod sparse;
 pub use sparse::{
@@ -291,6 +291,7 @@ struct Stepper<const N: usize> {
     growth_limit: f64,
     chord: Option<Factorization<N>>,
     sparse: Option<Box<sparse::SparseState>>,
+    implicit_stats: Option<SparseStats>,
     bandwidth: Option<(usize, usize)>,
     refresh: bool,
     last_jac: usize,
@@ -366,6 +367,7 @@ impl<const N: usize> Stepper<N> {
             growth_limit: 10000.0,
             chord: None,
             sparse: None,
+            implicit_stats: None,
             bandwidth,
             refresh: matches!(
                 strategy,

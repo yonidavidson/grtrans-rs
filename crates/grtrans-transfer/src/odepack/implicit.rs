@@ -1,9 +1,14 @@
 //! DLSODI for linearly implicit systems A(t,y) y' = g(t,y).
 use super::block::Blocks;
+use super::{SparseAnalysis, SparsePattern, SparseStats};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+mod sparse;
 use super::{
     BandMatrix, Chord, Factorization, Method, OdeSession, Options, SolverError, StepProblem,
     Stepper, Strategy, Task,
 };
+pub use sparse::{dlsodis, ImplicitSparseSource};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResidualPurpose {
@@ -32,22 +37,40 @@ impl From<ResidualError> for SolverError {
 /// Matrix passed to the ADDA and JAC callbacks. Coordinates use zero-based
 /// mathematical row and column indices in both dense and compact band storage.
 pub struct ImplicitMatrix<const N: usize>(Storage<N>);
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Layout {
     Dense,
     Band(usize, usize),
     Block(usize),
+    Sparse(Arc<SparseLayout>),
 }
 impl Layout {
-    fn group_width(self, n: usize) -> usize {
-        match self {
+    fn each_group(
+        &self,
+        n: usize,
+        mut visit: impl FnMut(&[usize]) -> Result<(), SolverError>,
+    ) -> Result<(), SolverError> {
+        let width = match *self {
             Self::Dense => n,
             Self::Band(l, u) => (l + u + 1).min(n),
             Self::Block(m) => 3 * m,
+            Self::Sparse(ref s) => {
+                for group in s.pattern.groups() {
+                    visit(group)?;
+                }
+                return Ok(());
+            }
+        };
+        let mut group = Vec::new();
+        for start in 0..width {
+            group.clear();
+            group.extend((start..n).step_by(width));
+            visit(&group)?;
         }
+        Ok(())
     }
-    fn rows(self, col: usize, n: usize) -> std::ops::Range<usize> {
-        match self {
+    fn each_row(&self, col: usize, n: usize, mut visit: impl FnMut(usize)) {
+        let range = match *self {
             Self::Dense => 0..n,
             Self::Band(l, u) => col.saturating_sub(u)..(col + l + 1).min(n),
             Self::Block(m) => {
@@ -57,20 +80,36 @@ impl Layout {
                 let hi = if k == nb - 3 { nb } else { (k + 2).min(nb) };
                 lo * m..hi * m
             }
-        }
+            Self::Sparse(ref s) => {
+                for &i in &s.pattern.columns()[col] {
+                    visit(i);
+                }
+                return;
+            }
+        };
+        range.for_each(visit);
     }
+}
+
+struct SparseLayout {
+    pattern: SparsePattern,
+    analysis: SparseAnalysis,
+    positions: Vec<BTreeMap<usize, usize>>,
 }
 
 enum Storage<const N: usize> {
     Dense(Box<[[f64; N]; N]>),
     Band(BandMatrix),
     Block(Blocks),
+    Sparse(Arc<SparseLayout>, Vec<f64>),
+    Discover(Vec<BTreeMap<usize, f64>>),
 }
 impl<const N: usize> ImplicitMatrix<N> {
-    fn zero(layout: Layout) -> Self {
-        Self(match layout {
+    fn zero(layout: &Layout) -> Self {
+        Self(match *layout {
             Layout::Band(lower, upper) => Storage::Band(BandMatrix::new(N, lower, upper)),
             Layout::Block(m) => Storage::Block(Blocks::new(N, m)),
+            Layout::Sparse(ref s) => Storage::Sparse(s.clone(), vec![0.; s.pattern.nonzeros()]),
             Layout::Dense => Storage::Dense(Box::new([[0.; N]; N])),
         })
     }
@@ -78,6 +117,15 @@ impl<const N: usize> ImplicitMatrix<N> {
     pub fn add(&mut self, row: usize, col: usize, value: f64) {
         match &mut self.0 {
             Storage::Dense(a) => a[row][col] += value,
+            Storage::Discover(columns) => {
+                assert!(row < N);
+                *columns[col].entry(row).or_default() += value;
+            }
+            Storage::Sparse(s, values) => {
+                if let Some(&i) = s.positions[col].get(&row) {
+                    values[i] += value;
+                }
+            }
             Storage::Band(a) => a.add(row, col, value),
             Storage::Block(a) => a.add(row, col, value),
         }
@@ -91,6 +139,8 @@ impl<const N: usize> ImplicitMatrix<N> {
                 }
             }
             Storage::Block(a) => a.scale(factor),
+            Storage::Sparse(_, v) => v.iter_mut().for_each(|x| *x *= factor),
+            Storage::Discover(_) => unreachable!("discovery collects entries only"),
             Storage::Band(a) => {
                 for v in &mut a.data {
                     *v *= factor;
@@ -104,6 +154,8 @@ impl<const N: usize> ImplicitMatrix<N> {
             Storage::Dense(a) => Chord::factor(*a).map(Factorization::Dense),
             Storage::Band(a) => a.factor().map(Factorization::Band),
             Storage::Block(a) => a.factor().map(Factorization::Block),
+            Storage::Sparse(s, v) => s.analysis.factor(&v).ok().map(Factorization::Sparse),
+            Storage::Discover(_) => unreachable!("discovery collects entries only"),
         }
     }
 }
@@ -124,7 +176,7 @@ pub trait ImplicitSystem<const N: usize> {
 pub type ResidualJacobian<'a, const N: usize> =
     dyn Fn(f64, &[f64; N], &[f64; N], &mut ImplicitMatrix<N>) + 'a;
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Equations<'a, const N: usize> {
     layout: Layout,
     system: &'a dyn ImplicitSystem<N>,
@@ -148,7 +200,7 @@ impl<const N: usize> Equations<'_, N> {
         let mut rhs = self
             .system
             .residual(t, y, &[0.; N], ResidualPurpose::Full)?;
-        let mut matrix = ImplicitMatrix::zero(self.layout);
+        let mut matrix = ImplicitMatrix::zero(&self.layout);
         self.system.add_mass(t, y, &mut matrix);
         matrix
             .factor()
@@ -168,7 +220,7 @@ impl<const N: usize> Equations<'_, N> {
         let y = state.history[0];
         let t = state.time;
         state.jac_calls += 1;
-        let mut p = ImplicitMatrix::zero(self.layout);
+        let mut p = ImplicitMatrix::zero(&self.layout);
         let rhs = if let Some(jac) = self.jacobian {
             let rhs = self.residual(
                 t,
@@ -191,10 +243,9 @@ impl<const N: usize> Equations<'_, N> {
             let delta = std::array::from_fn::<_, N, _>(|j| {
                 (f64::EPSILON.sqrt() * y[j].abs()).max(0.01 / weights[j])
             });
-            let width = self.layout.group_width(N);
-            for first in 0..width {
+            self.layout.each_group(N, |group| {
                 let mut next = y;
-                for j in (first..N).step_by(width) {
+                for &j in group {
                     next[j] += delta[j];
                 }
                 let shifted = self.residual(
@@ -204,12 +255,13 @@ impl<const N: usize> Equations<'_, N> {
                     ResidualPurpose::Difference,
                     &mut state.rhs_calls,
                 )?;
-                for j in (first..N).step_by(width) {
-                    for i in self.layout.rows(j, N) {
+                for &j in group {
+                    self.layout.each_row(j, N, |i| {
                         p.add(i, j, (shifted[i] - base[i]) * (-hl / delta[j]));
-                    }
+                    });
                 }
-            }
+                Ok(())
+            })?;
             self.residual(
                 t,
                 &y,
@@ -219,6 +271,9 @@ impl<const N: usize> Equations<'_, N> {
             )?
         };
         self.system.add_mass(t, &y, &mut p);
+        if let Some(s) = &mut state.implicit_stats {
+            s.factorizations += 1;
+        }
         state.chord = p.factor();
         state.refresh = false;
         state.last_jac = state.steps;
