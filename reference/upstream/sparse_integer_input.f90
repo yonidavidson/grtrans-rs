@@ -109,6 +109,88 @@ contains
     enddo
     close(out)
   end subroutine
+  subroutine combined_workspace(messages)
+    logical, intent(in) :: messages
+    integer,parameter :: methods(*)=[10,23,21,22,111,112,221,222,311,322,411,422]
+    integer :: driver,phase,k,mf,iw(80),state,out,first,previous(5),result(5),n,lr,li,idx,budgets(6),short
+    real(8) :: y(4),s(4),t,rw(500),old_y(4)
+    character(120) :: message
+    open(newunit=out,file='sparse_combined_workspace.txt',status='replace')
+    open(unit=77,status='scratch')
+    call xsetun(77)
+    call xsetf(1)
+    do driver=1,2
+      do phase=0,4
+        if(driver==1.and.phase==0)cycle
+        do k=1,size(methods)
+          mf=methods(k)
+          if(driver==1.and.mf>=300.or.driver==2.and.k<=2)cycle
+          budgets(1)=20
+          do idx=1,size(budgets)
+            lr=budgets(idx)
+            do li=20,55
+              y=[1d0,-2d0,3d0,-4d0];s=-y;t=0;rw=0;iw=0;state=1;n=4
+              if(driver==1)then
+                iw(31:40)=[1,2,4,4,6,2,4,1,1,3]
+              else
+                iw(31:41)=[1,3,4,5,7,2,1,2,3,1,4]
+                iw(42:50)=[1,1,3,3,5,4,1,1,3]
+              endif
+              if(phase==2.or.phase==3)then
+                call advance(driver,mf,80,1,state,y,s,t,.15d0,iw,rw)
+                if(state/=2)error stop 'baseline failed'
+                state=3
+              endif
+              if(phase==0)state=0
+              if(phase>=3)then
+                iw(5:7)=[2,0,0];rw(5:8)=0
+              endif
+              if(phase==3)then
+                n=2
+                if(driver==1)then
+                  iw(31:35)=[1,2,3,2,1]
+                else
+                  iw(31:40)=[1,2,3,1,2,1,2,3,2,1]
+                endif
+              endif
+              calls=0;short=0
+              rewind(77)
+              call advance(driver,mf,li,1,state,y,s,t,.3d0,iw,rw,lr,n,merge(1,0,phase>=3))
+              if(state==-3.and.messages)then
+                rewind(77)
+                read(77,'(a)')message
+                if(index(message,'RWORK')/=0)then
+                  short=1
+                else if(index(message,'IWORK')/=0)then
+                  short=2
+                else
+                  write(*,*)message
+                  error stop 'unexpected workspace diagnostic'
+                endif
+              else if(state==-3)then
+                short=-1
+              else if(state/=2)then
+                error stop 'unexpected solver return'
+              endif
+              if(idx==1.and.li==20)budgets(2:6)=[iw(17)-1,iw(17),iw(17)+8,iw(17)+25,200]
+              result=[state,short,iw(17),iw(18),merge(calls,0,state==-3)]
+              if(li==20)then
+                first=li
+              else if(any(previous/=result).or.(state==2.and.any(old_y(:n)/=y(:n))))then
+                write(out,'(10(i0,1x),i0,4(1x,es25.17e3))')driver,phase,mf,lr,first,li-1,previous, &
+                  old_y(:merge(n,0,previous(1)==2))
+                first=li
+              endif
+              previous=result;old_y=y
+            enddo
+            write(out,'(10(i0,1x),i0,4(1x,es25.17e3))')driver,phase,mf,lr,first,55,previous,old_y(:merge(n,0,previous(1)==2))
+          enddo
+        enddo
+      enddo
+    enddo
+    close(out)
+    close(77)
+  end subroutine
 end module
 program sparse_integer_input
   use sparse_integer_problem
@@ -119,6 +201,10 @@ program sparse_integer_input
   character(20) :: arg
   call xsetf(0)
   call get_command_argument(1,arg)
+  if(arg=='--combined'.or.arg=='--combined-quiet')then
+    call combined_workspace(arg=='--combined')
+    stop
+  endif
   if(arg=='--real')then
     call real_workspace()
     stop

@@ -1,7 +1,5 @@
 //! DLSODES structure discovery (DPREP) and matrix reuse (DPRJS).
-use super::{
-    MatrixCapacity, PreprocessPhase, SparseAllocation, SparseAnalysis, SparseLu, SparsePattern,
-};
+use super::{PreprocessPhase, SparseAllocation, SparseAnalysis, SparseLu, SparsePattern};
 use crate::odepack::{dlsode, Iteration, Method, OdeSession, Options, SolverError, System};
 
 pub enum SparseSource {
@@ -262,16 +260,13 @@ pub fn dlsodes<const N: usize>(
     if N == 0 || options.bandwidth.is_some() {
         return Err(SolverError::InvalidInput);
     }
-    let (source, real_words, limits) = source.into().initial();
-    let capacity = MatrixCapacity::check_initial_size(
-        real_words,
-        N,
+    let allocation = source.into();
+    let limits = allocation.initial_limits();
+    let (source, capacity) = allocation.prepare_explicit::<N>(
         N,
         limits.order(method),
         PreprocessPhase::Initial { history_order: 1 },
         corrector,
-        source.moss(),
-        false,
     )?;
     let iteration = corrector.iteration();
     let mut solver = dlsode(

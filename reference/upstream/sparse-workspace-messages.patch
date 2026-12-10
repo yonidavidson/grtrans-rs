@@ -1,0 +1,11 @@
+--- a/opkda2.f
++++ b/opkda2.f
+@@ -1248,7 +1248,7 @@
+ C
+ C  Write the message.
+ C
+-c      WRITE (LUNIT,10)  MSG
++      WRITE (LUNIT,'(1X,A)') MSG
+ c 10   FORMAT(1X,A)
+ c      IF (NI .EQ. 1) WRITE (LUNIT, 20) I1
+ c 20   FORMAT(6X,'In above message,  I1 =',I10)

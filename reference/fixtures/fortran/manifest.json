@@ -403,6 +403,9 @@
     "sparse_changes.txt": {
       "sha256": "9fe86f49d3578bcce53d83ecf7199ab04b679d0f0f867c5489fb010688665db2"
     },
+    "sparse_combined_workspace.txt": {
+      "sha256": "fad057341acb5ea5dd4d937dd8ba6b0f85d68f8a31fcea88515a4673a2579275"
+    },
     "sparse_diagonal_work.txt": {
       "sha256": "eb589fccf12ca078beaeef7ab336add86cc27eb921e35b2d83cd103a99789a41"
     },

@@ -22,7 +22,7 @@ mod sparse;
 pub use sparse::{
     dlsodes, nroc, nsfc, odrv, OrderingError, SparseAllocation, SparseAnalysis, SparseCorrector,
     SparseInputError, SparseLu, SparsePattern, SparsePreprocessStorage, SparseSource, SparseStats,
-    SparseStructure, SparseWorkspace, YaleDriver, YaleIndices,
+    SparseStructure, SparseWorkArray, SparseWorkspace, YaleDriver, YaleIndices,
 };
 mod session;
 pub use session::{
