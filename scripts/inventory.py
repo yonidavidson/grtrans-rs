@@ -462,6 +462,10 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
     undefined_count = 0
     categories = {file: label for label, files in CATEGORIES for file in files}
     coverage = {label: [0, 0, 0] for label, _ in CATEGORIES}
+    pending_files = {}
+
+    def pending_anchor(area):
+        return re.sub(r"[^a-z0-9]+", "-", area.lower()).strip("-") + "-awaiting-checks"
     for source, procedures in routines.items():
         index = dict(procedures)
         if len(index) != len(procedures):
@@ -504,7 +508,11 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
         totals[2] += len(undefined)
         remaining = [n for n in index if n not in checked and n not in undefined]
         if remaining:
-            lines.extend(["Individual evidence under review", "", ", ".join(map(link, remaining)), ""])
+            pending_files.setdefault(area, []).append(
+                f"| `{source}` | {len(remaining)} | {', '.join(map(link, remaining))} |"
+            )
+            label = "definition" if len(remaining) == 1 else "definitions"
+            lines.extend([f"[{len(remaining)} {label} awaiting individual checks](#{pending_anchor(area)})", ""])
         elif not index:
             includes = re.findall(r"""^\s*include\s+['"]([^'"]+)['"]""", sources[source], re.I | re.M)
             lines.extend(["Build unit including " + ", ".join(f"`{v}`" for v in includes) + ".", ""])
@@ -513,6 +521,17 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
         raise ValueError(f"sources missing from checkout: {sorted(missing)}")
     lines.extend([f"The inventory links individual reference checks for {reconciled} of {count} definitions. "
                   "The README lists scientific feature coverage.", ""])
+    lines.extend(["## Definitions awaiting individual checks", "",
+                  "A camera comparison can exercise several of these routines together. "
+                  "This list tracks which routines still need their own comparison with the original. "
+                  "Each name opens its definition in the pinned Fortran source.", ""])
+    if not pending_files:
+        lines.extend(["Every definition with a defined upstream result has an individual reference check.", ""])
+    for area in coverage:
+        if area in pending_files:
+            lines.extend([f"### {area} awaiting checks", "",
+                          "| Source file | Still to check | Original routines |", "| --- | ---: | --- |",
+                          *pending_files[area], ""])
     summary = (f"The source audit covers {count} definitions in {len(routines)} Fortran files. "
                f"{reconciled} have individual reference checks linked in the inventory. "
                f"{undefined_count} {'has' if undefined_count == 1 else 'have'} no defined upstream result. "
@@ -521,7 +540,9 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
              "| --- | ---: | ---: | ---: | ---: |"]
     for area, (total, covered, undefined) in coverage.items():
         if total:
-            table.append(f"| {area} | {total} | {covered} | {undefined} | {total-covered-undefined} |")
+            pending = total - covered - undefined
+            detail = f"[{pending}](docs/SOURCE_INVENTORY.md#{pending_anchor(area)})" if pending else "0"
+            table.append(f"| {area} | {total} | {covered} | {undefined} | {detail} |")
     return lines, summary + "\n\n" + "\n".join(table)
 
 

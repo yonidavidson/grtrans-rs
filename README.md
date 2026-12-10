@@ -22,16 +22,16 @@ The source audit covers 727 definitions in 59 Fortran files. 616 have individual
 | --- | ---: | ---: | ---: | ---: |
 | Core infrastructure | 142 | 142 | 0 | 0 |
 | Geodesics | 52 | 52 | 0 | 0 |
-| Emissivity | 83 | 66 | 0 | 17 |
-| Radiative transfer | 133 | 93 | 0 | 40 |
-| Fluid models | 266 | 212 | 1 | 53 |
+| Emissivity | 83 | 66 | 0 | [17](docs/SOURCE_INVENTORY.md#emissivity-awaiting-checks) |
+| Radiative transfer | 133 | 93 | 0 | [40](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
+| Fluid models | 266 | 212 | 1 | [53](docs/SOURCE_INVENTORY.md#fluid-models-awaiting-checks) |
 | Driver, IO, program | 47 | 47 | 0 | 0 |
 | Fortran tests | 4 | 4 | 0 | 0 |
 <!-- fortran-inventory:end -->
 
 The undefined result is the unused scalar overload of IHARM’s `findx2iharm`. The original function never assigns its return value. The array overload and both coordinate mappings used for IHARM images have reference tests. [IHARM coordinate comparisons](docs/PORTING_MATRIX.md#iharm-coordinate-transforms)
 
-A camera test exercises several routines together. The count above tracks individual comparisons. Use the feature tables for the models, file formats and observables tested on each workflow. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)
+A camera test exercises several routines together. The table counts individual comparisons. Each nonzero count in **Still to check** opens the list of outstanding routines for that area. Use the feature tables below for tested models, file formats and observables. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)
 
 ### Geometry, rays and cameras
 
