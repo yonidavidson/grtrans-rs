@@ -38,6 +38,12 @@ pub struct SparseStats {
 }
 
 impl SparseSource {
+    pub(in crate::odepack) fn integer_words(&self) -> usize {
+        match self {
+            Self::Supplied(p) => 31 + p.columns.len() + p.supplied_nonzeros,
+            _ => 30,
+        }
+    }
     pub(in crate::odepack) fn discover<const N: usize>(
         self,
         system: &impl System<N>,
@@ -88,6 +94,7 @@ pub(in crate::odepack) struct SparseState {
     pattern: SparsePattern,
     analysis: SparseAnalysis,
     analytic: bool,
+    integer_words: usize,
     matrix: Vec<f64>,
     scale: f64,
     min_scale: f64,
@@ -98,7 +105,11 @@ pub(in crate::odepack) struct SparseState {
     pub(in crate::odepack) stats: SparseStats,
 }
 impl SparseState {
-    pub(in crate::odepack) fn new(pattern: SparsePattern, analytic: bool) -> Self {
+    pub(in crate::odepack) fn new(
+        pattern: SparsePattern,
+        analytic: bool,
+        integer_words: usize,
+    ) -> Self {
         let analysis = pattern.analyze();
         let (lower_nonzeros, upper_nonzeros) = analysis.factor_nonzeros();
         let stats = SparseStats {
@@ -112,6 +123,7 @@ impl SparseState {
             pattern,
             analysis,
             analytic,
+            integer_words,
             matrix: vec![0.; stats.nonzeros],
             scale: 0.,
             min_scale: 0.,
@@ -123,6 +135,17 @@ impl SparseState {
         }
     }
 
+    pub(in crate::odepack) fn workspace(
+        &self,
+        history_words: usize,
+    ) -> Result<super::SparseWorkspace, SolverError> {
+        self.pattern.workspace(
+            &self.analysis,
+            self.analytic,
+            self.integer_words,
+            history_words,
+        )
+    }
     pub(in crate::odepack) fn factor<const N: usize>(
         &mut self,
         system: &impl System<N>,
@@ -237,10 +260,12 @@ pub fn dlsodes<const N: usize>(
     solver.saved_sparse = Some(SparseStats::default());
     if iteration == Iteration::Chord {
         let w = super::super::session::weights(&y, &rtol, &atol)?;
+        let integer_words = source.integer_words();
         let p = source.discover(system, start, &y, &w, true)?;
         solver.state.sparse = Some(Box::new(SparseState::new(
             p,
             corrector == SparseCorrector::Analytic,
+            integer_words,
         )));
     }
     Ok(solver)

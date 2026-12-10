@@ -34,15 +34,17 @@ program sparse_changes
   use sparse_problem
   implicit none
   integer, parameter :: capacity=8,methods(*)=[21,112,222,10,23,111,22],caps(*)=[4,3,2,3,4,2,5]
-  integer :: n,state,iw(600),i,j,k,phase,pos,mf,out,task
+  integer :: n,state,iw(600),i,j,k,phase,pos,mf,out,task,work_file,iwk(3960)
   real(8) :: t,y(capacity),rw(2000),target
   logical :: reduce
   character(len=12) :: arg
   call get_command_argument(1,arg)
   reduce=arg=='--reduce'
   if(reduce)then
+    open(newunit=work_file,file='sparse_reduced_work.txt',status='replace')
     open(newunit=out,file='sparse_reductions.txt',status='replace')
   else
+    open(newunit=work_file,file='sparse_work.txt',status='replace')
     open(newunit=out,file='sparse_changes.txt',status='replace')
   endif
   do direction=-1,1,2
@@ -75,10 +77,18 @@ program sparse_changes
           print *,direction,phase,k,state
           error stop 'sparse continuation failed'
         endif
+        if(mod(mf,10)==1.or.mod(mf,10)==2)then
+          iwk=transfer(rw(21:),iwk)
+          write(work_file,'(*(i0,1x))') direction,phase,k,n,iw(17:18),iw(22:24), &
+            iwk(iw(23):iw(23)+n),iwk(iw(24):iw(24)+iw(19)-1)
+        else
+          write(work_file,'(*(i0,1x))') direction,phase,k,n,iw(17:18),iw(22)
+        endif
         write(out,'(7(i0,1x),12(es25.17e3,1x),10(i0,1x))') direction,phase,k,mf,n,task,state, &
           t,y,rw(11:13),iw(11:15),iw(19:21),iw(25:26)
       enddo
     enddo
   enddo
   close(out)
+  close(work_file)
 end program

@@ -9,7 +9,9 @@ pub use driver::{dlsodes, SparseCorrector, SparseSource, SparseStats};
 pub use order::{nroc, odrv, OrderingError};
 use std::collections::BTreeSet;
 use std::sync::Arc;
+mod workspace;
 pub use symbolic::{nsfc, YaleIndices};
+pub use workspace::{SparseStructure, SparseWorkspace};
 
 /// Zero-based rows per Jacobian column. The constructor inserts any missing
 /// diagonal, as required by ODEPACK, and preserves supplied entry order.
@@ -17,6 +19,7 @@ pub use symbolic::{nsfc, YaleIndices};
 pub struct SparsePattern {
     columns: Vec<Vec<usize>>,
     groups: Vec<Vec<usize>>,
+    supplied_nonzeros: usize,
 }
 impl SparsePattern {
     pub fn new(columns: Vec<Vec<usize>>) -> Result<Self, super::SolverError> {
@@ -30,6 +33,7 @@ impl SparsePattern {
         if n == 0 {
             return Err(super::SolverError::InvalidInput);
         }
+        let supplied_nonzeros = columns.iter().map(Vec::len).sum();
         let mut seen = vec![usize::MAX; n];
         for (j, rows) in columns.iter_mut().enumerate() {
             for &i in rows.iter() {
@@ -62,7 +66,11 @@ impl SparsePattern {
             }
             groups.push(group);
         }
-        Ok(Self { columns, groups })
+        Ok(Self {
+            columns,
+            groups,
+            supplied_nonzeros,
+        })
     }
     pub fn columns(&self) -> &[Vec<usize>] {
         &self.columns

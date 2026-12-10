@@ -8,12 +8,21 @@ use std::sync::Arc;
 struct Symbolic {
     input: Vec<Vec<usize>>,
     analysis: SparseAnalysis,
-    // First numeric factor word (one-based), plus all lower values and the diagonal.
-    upper_start: i64,
+    factor_words: i64,
     upper_values: i64,
 }
 
 impl YaleIndices {
+    /// Real words used by CDRV after symbolic preprocessing, including the
+    /// compressed JL/JU index lists, numeric factors and two solve vectors.
+    pub(super) fn factor_storage_words(&self, upper: &Self) -> usize {
+        let n = self.starts.len();
+        (6 * n + 3 + self.indices.len() + upper.indices.len()) / 2 + self.pointers[n] - 1
+            + upper.pointers[n]
+            - 1
+            + 3 * n
+    }
+
     fn segment(&self, pivot: usize) -> &[usize] {
         let count = self.pointers[pivot + 1] - self.pointers[pivot];
         if count == 0 {
@@ -88,8 +97,8 @@ impl YaleDriver {
             .symbolic
             .as_ref()
             .ok_or(OrderingError::InvalidStructure)?;
-        let upper_capacity = words + 1 - 2 * n as i64 - shape.upper_start;
-        let excess = upper_capacity - shape.upper_values;
+        let excess = words - shape.factor_words;
+        let upper_capacity = excess + shape.upper_values;
         self.excess = Some(excess);
         if path == 5 {
             return Ok(None);
@@ -160,9 +169,7 @@ impl YaleDriver {
             jlmax as usize,
             (available - jlmax) as usize,
         )?;
-        let upper_start = (jl + l.indices.len() as i64 + u.indices.len() as i64) / 2
-            + 1
-            + (l.pointers[n] - 1 + n) as i64;
+        let factor_words = l.factor_storage_words(&u) as i64;
         let upper_values = (u.pointers[n] - 1) as i64;
         let mut lower = vec![Vec::new(); n];
         let mut upper = Vec::with_capacity(n);
@@ -203,7 +210,7 @@ impl YaleDriver {
         self.symbolic = Some(Symbolic {
             input,
             analysis,
-            upper_start,
+            factor_words,
             upper_values,
         });
         Ok(())

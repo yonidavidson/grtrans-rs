@@ -3,7 +3,7 @@ use super::{Iteration, Method, OdeSession, Options, SolverError, StepLimits, Ste
 
 #[derive(Clone, Copy)]
 pub(super) struct MethodChange {
-    strategy: Strategy,
+    pub(super) strategy: Strategy,
     options: Options,
     limits: StepLimits,
 }

@@ -4,6 +4,33 @@ use crate::odepack::sparse::SparseState;
 use crate::odepack::{SparseCorrector, SparseSource};
 
 impl<const N: usize> OdeSession<N> {
+    /// Native work lengths and history offset after successful preprocessing.
+    /// Chord iterations also return the matrix structure. Functional and
+    /// diagonal iterations have no active sparse matrix.
+    pub fn dlsodes_workspace(&self) -> Result<crate::odepack::SparseWorkspace, SolverError> {
+        if self.saved_sparse.is_none() {
+            return Err(SolverError::InvalidInput);
+        }
+        let history_words = self.fixed_history_words();
+        if let Some(matrix) = &self.state.sparse {
+            return matrix.workspace(history_words);
+        }
+        let strategy = self
+            .method_change
+            .map_or(self.state.strategy, |change| change.strategy);
+        let matrix_words = match strategy {
+            Strategy::Fixed(_, Iteration::Functional) => 0,
+            Strategy::Fixed(_, Iteration::Diagonal) => N + 2,
+            _ => return Err(SolverError::InvalidInput),
+        };
+        Ok(crate::odepack::SparseWorkspace {
+            real_words: 20 + matrix_words + history_words + 3 * N,
+            integer_words: 30,
+            history_offset: 21 + matrix_words,
+            structure: None,
+        })
+    }
+
     /// Continue DLSODES on the current mesh with a new sparse structure,
     /// method and corrector. Structure discovery uses the accepted mesh state.
     pub fn reconfigure_dlsodes(
@@ -33,9 +60,10 @@ impl<const N: usize> OdeSession<N> {
                 SparseSource::Differences { .. } => self.mesh_weights()?,
                 _ => [1.; N],
             };
+            let integer_words = source.integer_words();
             let pattern = source.discover(system, self.time(), y, &w, false)?;
             let analytic = corrector == SparseCorrector::Analytic;
-            let mut matrix = SparseState::new(pattern, analytic);
+            let mut matrix = SparseState::new(pattern, analytic, integer_words);
             matrix.stats.factorizations = previous.factorizations;
             if analytic {
                 matrix.stats.groups = previous.groups;
