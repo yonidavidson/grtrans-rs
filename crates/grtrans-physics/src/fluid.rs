@@ -329,6 +329,12 @@ pub struct Fluid {
 }
 
 impl Fluid {
+    /// KORAL already stores number density per unit Lorentz factor in CGS.
+    /// Bins vary fastest within each point, including cells excluded by a disk or jet mask.
+    pub fn bin_densities_cgs(&self) -> Vec<f64> {
+        self.nnth.iter().copied().map(f64::from).collect()
+    }
+
     pub fn empty() -> Self {
         Fluid {
             model: model::DUMMY,
@@ -767,6 +773,7 @@ pub fn convert_fluid_vars(
             (ncgs, ncgsnth, bcgs, tcgs)
         }
         model::KORAL
+        | model::KORALNTH
         | model::KORAL3D
         | model::KORAL3D_DISK
         | model::KORAL3D_TOPJET

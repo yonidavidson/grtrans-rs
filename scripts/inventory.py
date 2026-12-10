@@ -145,6 +145,7 @@ DIRECT_CHECKS = {
     "fluid_model_sphacc.f90": [("init_sphacc sphacc_vals sphacc_vals%temper sphacc_vals%vel", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid_model_toy.f90": [("init_toy toy_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid.f90": [
+        ("convert_fluidvars_koral", "crates/grtrans-physics/tests/koral_plasma.rs"),
         ("scale_sim_units andrew_sigcut convert_fluidvars_harm convert_fluidvars_harm3d convert_fluidvars_harmpi convert_fluidvars_iharm",
          "crates/grtrans-physics/tests/harm_plasma.rs"),
         ("charles_e monika_e_orig monika_e ressler_e werner_e nonthermale_b2 convert_fluidvars_thickdisk convert_fluidvars_mb09",

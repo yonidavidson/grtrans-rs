@@ -218,7 +218,7 @@ pub(crate) fn trace_ray_with_diagnostics(
             )
             .expect("validated KORAL electron bin header"),
         );
-        e.bin_density = f.nnth.iter().copied().map(f64::from).collect();
+        e.bin_density = f.bin_densities_cgs();
     }
     if e.type_ == grtrans_physics::emissivity::etype::EINTERP {
         // PHATDISK supplies the per-point flux table and frequency grid
