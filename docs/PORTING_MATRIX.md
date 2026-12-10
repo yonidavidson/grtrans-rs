@@ -259,6 +259,14 @@ To reproduce the series and mask results use `patch -p1` to apply the [3D refere
 
 In masked thermal cells the physical source and opacity vanish. Evaluating the polarization basis or normalizing the DELO coefficients there can introduce NaNs. When a thick DELO interval has a vacuum endpoint, the ratios of linearly interpolated emission and opacity to absorption tend to their values at the material endpoint. Both solvers use that limit. An independent constant-source slab test checks both endpoint orders. Before using the DELO endpoint limit, the test camera had undefined polarized intensities in all 16 disk pixels, 12 top-jet pixels, and all 16 bottom-jet pixels.
 
+### Standalone FITS image I/O
+
+Enable `cfitsio` on `grtrans-io` to use `fits::FitsFile`. This interface uses the same C library as the upstream Fortran modules. It supports creating, reopening, closing and deleting a file, selecting and creating HDUs, reading and writing image headers, and writing integer, floating-point and text keywords. The typed pixel methods accept one-dimensional slices for arrays or multidimensional images in FITS storage order. Groups and starting pixels use one-based numbering. Floating-point null replacements use the corresponding real type. The original declares its null replacement argument as an integer even in the floating-point wrappers.
+
+The reference program writes a 3×2 integer primary image, one single-precision image and one double-precision image. It updates pixel ranges and reads back the primary header and integer nulls. Both versions of the original FITS module produced the same 17,280 bytes with CFITSIO 4.6.2. The Rust test reads the original file, checks BLANK and NaN handling, and compares its own image data and user-supplied keyword cards byte for byte. The historical module accepts 40-character filenames and the active module accepts 100. Rust passes the supplied path to CFITSIO. The camera's default writer requires only Rust.
+
+Install the CFITSIO development package and run `cargo test --locked -p grtrans-io --features cfitsio`. To reproduce the file, compile the reference with `gfortran -cpp fits.f90 fits_images.f90 -lcfitsio` and run in a directory without `images.fits`. For the historical module use `-DHISTORICAL` and `fits_prealwin_07102014.f90` in place of `fits.f90`. [Reference driver](../reference/upstream/fits_images.f90) · [Original FITS file](../reference/fixtures/fortran/fits_images.fits) · [Rust comparison](../crates/grtrans-io/tests/fits_images.rs)
+
 ### Fortran input decks
 
 The primary CLI reads both names in `&files` and all 84 declared fields in the six groups in c76cb11's `read_inputs.f90`. The groups contain 16 camera, 8 fluid, 15 emission, 4 general, 12 simulation-file and 29 analytic-model fields. Model-specific validation is recorded in each model's row. Some arguments in the original have no active consumer.

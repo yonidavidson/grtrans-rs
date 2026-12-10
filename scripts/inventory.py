@@ -74,8 +74,8 @@ META = {
     "pgrtrans.f90": ("f2py entry point / run orchestration", "loops over mu, calls grtrans_driver with OpenMP", "grtrans-python", "grtrans_driver"),
     "grtrans.f90": ("Input-file entry point", "read inputs, run, save", "grtrans CLI", "pgrtrans, read_inputs"),
     "grtrans_program.f90": ("Main program reading files.in", "namelist files: ifile/ofile", "grtrans CLI", "grtrans.f90"),
-    "fits.f90": ("FITS output via cfitsio", "images + header keys", "grtrans-io::fits", "cfitsio"),
-    "fits_prealwin_07102014.f90": ("Historical FITS variant (unused)", "-", "-", "cfitsio"),
+    "fits.f90": ("Standalone FITS image IO via CFITSIO", "image headers, numeric and string keys, typed array reads/writes, extensions and null replacements", "grtrans-io::fits (optional cfitsio feature)", "cfitsio"),
+    "fits_prealwin_07102014.f90": ("Historical FITS module (outside the upstream build)", "40-character filenames and the earlier keyword interface; native three-image file matches the active module", "grtrans-io::fits", "cfitsio"),
     "emis_old.f90": ("Historical emissivity variant (unused)", "-", "-", "-"),
     # ---- tests (Fortran) -----------------------------------------------------
     "test_kerr.f90": ("Kerr-metric unit checks", "prints metric values along rays", "grtrans-core tests (fixtures)", "-"),

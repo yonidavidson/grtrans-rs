@@ -34,6 +34,9 @@
     "ffjet_pixel6035_geodebug.txt": {
       "sha256": "c6aad7c99ced4f2ced54d89a16d9d10ed758bf95640be306ce1789cbc9bb0c81"
     },
+    "fits_images.fits": {
+      "sha256": "c32d236440af428507cfd58d8e5559d3644e44778f7e8f3a80075274f1946aee"
+    },
     "geodebug_sariaf_delo.txt": {
       "sha256": "6aa4585a67e0a3541089fa87866bf60d7ba81e00e60344f0bff16efe32a39101"
     },
