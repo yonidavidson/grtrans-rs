@@ -58,6 +58,16 @@ Documented upstream quirks reproduced or resolved:
 | `BINS`, `HYBRIDTHBINS` | `physics::binned`, `physics::emissivity` | tested | Eight Fortran coefficient samples exercise the low-frequency cap, cut-off, zero population and zero field. Generated KORALNTH images exercise both scalar modes. |
 | `rhoemis` and `coefindx` | `physics::emissivity` | tested cases | Density emission on SCHNITTMAN; all-on, all-off and Faraday-disabled FFJET comparisons against upstream. |
 
+### Historical emissivity and standalone helpers
+
+The same Rust coefficient kernels serve the active and historical modules. For historical polarized thermal emission, call `Emis::apply_historical_temperature_ratio` after assigning the plasma values. This multiplies each stored temperature by its single-precision ratio before calculating the coefficients. The active camera obtains electron temperature from the fluid conversion. The three-argument invariant transform updates only the emitted Stokes vector. The two-argument form scales both emission and opacity.
+
+A reference driver builds directly against `emis_old.f90` and exercises all 12 selector names, power-law and thermal distributions, rotated polarization, redshift and optical depth. For `FBB` and `lambda` it calls the historical helper directly because the old generic dispatcher leaves those two coefficients undefined. The table case checks the intensity column assigned by the original. A second comparison covers `interpemis` with both emission and absorption tables, including preservation of caller-supplied values in the other columns. The largest relative difference across the historical comparisons on Linux was 3.0×10⁻⁹. [Historical Fortran driver](../reference/upstream/emis_historical.f90)
+
+The active-module reference checks the numeric model IDs and equation counts of all 22 names and all five Gaunt-factor branches of `polsynch::brememis_gray`, plus exponential underflow. On Linux all six emission and absorption pairs matched exactly. The upstream `BREMS` camera uses the separate HEROIC prescription. [Active Fortran driver](../reference/upstream/brems_gray.f90) · [Rust regression](../crates/grtrans-physics/tests/emis_historical.rs)
+
+To regenerate, compile the historical module in its own build directory with the pinned upstream module path on the include search path. Link the historical driver with `emis_old.o`, `math.o`, `polsynchemis.o`, `bessel.o`, `interpolate.o`, `chandra_tab24.o` and `interpolate_aux.o`, and enable OpenMP. Run with `ch24_vals.txt` in the current directory. The driver writes `emis_historical.txt`. Link the active driver separately with `emis.o`, `calc_maxjutt.o`, `calc_maxcomp.o` and the same support objects. Its standard output is `brems_gray.txt`.
+
 ## Fluid models
 
 | Upstream | Rust item | Status | Notes |
@@ -178,7 +188,6 @@ The reference integrates a two-component relaxation problem whose stiffness drop
 | Upstream | Reason |
 | --- | --- |
 | `pgriter.py`, `pgrface.py`, `ppslave.py`, `commit_grtrans.py` | cluster/local workflow scripts |
-| `fits_prealwin_07102014.f90`, `emis_old.f90` | historical variants, unreferenced by the build |
 | development Python scripts | superseded by the Rust test harness |
 
 ### Ray diagnostic channels
