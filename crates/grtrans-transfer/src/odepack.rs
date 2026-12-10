@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 mod band;
 pub use band::BandMatrix;
 mod session;
-pub use session::{dlsode, Lsoda, OdeSession, Options, SolverError, Task};
+pub use session::{dlsode, Lsoda, Lsodar, OdeSession, Options, RootOutput, SolverError, Task};
 
 /// Ordinary differential equations with optional analytic Jacobians.
 pub trait System<const N: usize> {

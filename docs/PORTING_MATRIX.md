@@ -105,7 +105,7 @@ Rust callers can use `grtrans_transfer::odepack::{Lsoda, Options, System, Task}`
 
 All 80 reported states from a stiff two-component problem are checked against c76cb11 in both directions. The reference includes the state, first and higher interpolated derivatives, last step size, current and last orders, number of evaluations, current and last methods and switch time. The step, method, order and evaluation counts matched exactly. The regression permits 5×10⁻⁸ times one plus the absolute reference for floating-point outputs. Camera calls use the same session with their original scalar tolerances and critical-time boundary.
 
-Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. DLSODE is covered below. The remaining seven drivers and additional ODEPACK controls are outstanding.
+Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. DLSODE and DLSODAR are covered below. The six sparse, Krylov and implicit drivers and additional ODEPACK controls are outstanding.
 
 Set `Options::bandwidth` to `Some((ml, mu))` for a Jacobian with `ml` lower and `mu` upper diagonals. For an analytic band (JT=4), implement `System::banded_jacobian` and fill the matrix by mathematical row and column. With an RHS alone (JT=5), the solver evaluates disjoint columns together. Both use compact LINPACK band storage and partial pivoting. The dense camera path retains its original analytic Jacobian.
 
@@ -116,6 +116,12 @@ The [banded reference driver](../reference/upstream/odepack_band.f90) links agai
 Call `grtrans_transfer::odepack::dlsode` with the same state, tolerance and step options, plus `Method::Adams` or `Method::Bdf` and an `Iteration`. Functional iteration corresponds to MF=10/20. Chord iteration uses the full or banded Jacobian supplied by the system, or finite differences, for MF=11/12/14/15 and 21/22/24/25. Diagonal iteration implements MF=13/23. Fixed-method runs use the original weighted root-mean-square norm and corrector convergence test.
 
 The [native driver](../reference/upstream/dlsode.f90) exercises all 12 flags forward and backward. It uses automatically selected initial steps and vector tolerances for a three-equation system with different decay rates. Build it with c76cb11's `odepack_aux.o` and `-fopenmp`. Its 96 states matched the recorded Fortran outputs on x86-64 Linux, including accepted steps, evaluations, Jacobian builds and integration orders. The portable state tolerance is 5×10⁻⁹ times one plus the absolute reference value.
+
+### Event detection with DLSODAR
+
+Use `grtrans_transfer::odepack::Lsodar<N, G>` with an RHS and a function returning an array of `G` event values. Each `advance` returns the time, state and flags for the events found there. After a root, call `advance` again to search the rest of the step. As in DROOTS, sign changes and exact zeros at sampled points are detectable. A tangency between samples can be missed.
+
+The [Fortran program](../reference/upstream/dlsodar.f90) uses a two-component oscillator with five event functions. It checks a zero at the initial time, simultaneous state-dependent events, nearby crossings, and repeated crossings of the same function. Compile against c76cb11’s `odepack_aux.o` with `-fopenmp`. Its 204 returns cover all five tasks forward and backward. The regression requires identical event flags, event evaluation counts and step counts, and an absolute difference of at most 2×10⁻¹² for time and state.
 
 ## Driver, IO, bindings
 

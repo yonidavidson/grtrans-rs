@@ -38,9 +38,9 @@ META = {
     "radtrans_integrate.f90": ("Polarized transfer equation integration", "Del Zanna & Bucciantini (2002) scheme; formal solution; RHS/Jacobian for LSODA; optical-depth quadrature; 4x4 matrix inversion", "grtrans-transfer::integrate", "odepack, interpolate, math"),
     "odepack.f90": ("LSODA wrapper", "calls ODEPACK LSODA (F77)", "grtrans-transfer::lsoda", "opkda1.f, opkda2.f, opkdmain.f"),
     "odepack_aux.f": ("LSODA auxiliary glue (F77)", "legacy interface", "grtrans-transfer::lsoda", "-"),
-    "opkda1.f": ("ODEPACK driver/stepper (F77)", "ODEPACK step, Jacobian, interpolation, linear algebra and sparse-solver support", "grtrans-transfer::odepack (DSTODE, dense/banded DSTODA and DINTDY subset)", "-"),
+    "opkda1.f": ("ODEPACK driver/stepper (F77)", "ODEPACK step, Jacobian, interpolation, linear algebra and sparse-solver support", "grtrans-transfer::odepack (DSTODE, dense/banded DSTODA, DINTDY, DRCHEK and DROOTS subset)", "-"),
     "opkda2.f": ("ODEPACK linear solvers (F77)", "LINPACK and BLAS dense/banded routines", "grtrans-transfer::odepack (dense and banded solves used by DLSODA)", "-"),
-    "opkdmain.f": ("ODEPACK core solver (F77)", "Nine public ODEPACK drivers including DLSODA", "grtrans-transfer::odepack (DLSODE and DLSODA; seven drivers outstanding)", "-"),
+    "opkdmain.f": ("ODEPACK core solver (F77)", "Nine public ODEPACK drivers including DLSODA", "grtrans-transfer::odepack (DLSODE, DLSODA and DLSODAR; six drivers outstanding)", "-"),
     # ---- emissivity ----------------------------------------------------------
     "emis.f90": ("Emissivity dispatch and blackbody/table models", "BB/FBB, INTERP, RHO, hybrid composition; relativistic invariants; Faraday rotation of coefficients", "grtrans-physics::emissivity", "polsynchemis, math, chandra_tab24, calc_maxjutt, calc_maxcomp"),
     "polsynchemis.f90": ("Polarized synchrotron emission/absorption", "Melrose (1983)/Dexter (2011) coefficients; thermal (Maxwell-Juttner) and power-law distributions; background subtraction (MAXCOMP/MAXJUTT)", "grtrans-physics::polsynch", "phys_constants, bessel"),
