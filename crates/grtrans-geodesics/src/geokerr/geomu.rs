@@ -363,7 +363,7 @@ pub fn geomu(
         } else {
             // cubic complex case with one real root
             out.ncase = 3;
-            let sign_rr = if rr >= 0.0 { 1.0 } else { -1.0 };
+            let sign_rr = 1.0_f64.copysign(rr);
             let aa = -sign_rr * (rr.abs() + dis.sqrt()).powf(third);
             let bb = if aa != 0.0 { qq / aa } else { 0.0 };
             out.u1 = (aa + bb) - cc / dd / 3.0;
@@ -389,7 +389,7 @@ pub fn geomu(
         }
         // muf for the cubic cases (only possible when a=0 or q2=0)
         if q2 == 0.0 {
-            let s1 = if mu0 >= 0.0 { 1.0 } else { -1.0 };
+            let s1 = 1.0_f64.copysign(mu0);
             if l2 < a * a && mu0 != 0.0 {
                 let muplus = s1 * (one - l2 / a / a).sqrt();
                 muf = muplus / ((a * muplus).abs() * iu - s1 * sm * asech(mu0 / muplus)).cosh();
@@ -484,7 +484,7 @@ pub fn geomu(
         }
         if out.ncase == 5 {
             // quartic complex with 2 real roots; Table 1 Row 5
-            let qs = if q2 >= 0.0 { 1.0 } else { -1.0 };
+            let qs = 1.0_f64.copysign(q2);
             let f = -qs * one / ee.abs() / out.u1 / out.u4;
             let g = (out.u4 + out.u1) / out.u1 / out.u4 * f;
             if uf > u0 {
@@ -670,7 +670,7 @@ pub fn geomu(
         // roots of M(mu) (Eq. (12))
         let yy = -0.5
             * (a * a - ql2
-                + if a * a - ql2 >= 0.0 { 1.0 } else { -1.0 }
+                + 1.0_f64.copysign(a * a - ql2)
                     * ((a * a - ql2).powi(2) + 4.0 * q2 * a * a).sqrt());
         let (mut mneg, mut mpos) = if (a * a - ql2) < 0.0 {
             (-yy / a / a, q2 / yy)
@@ -717,7 +717,7 @@ pub fn geomu(
             }
         } else {
             // asymmetric roots case
-            let s1 = if mu0 >= 0.0 { 1.0 } else { -1.0 };
+            let s1 = 1.0_f64.copysign(mu0);
             muplus *= s1;
             muminus = s1 * mneg.sqrt();
             if muminus.abs() > mu0.abs() {

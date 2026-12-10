@@ -1119,3 +1119,13 @@ To reproduce with GNU Fortran and compare the generated records:
 python3 reference/upstream/geokerr_camera.py /path/to/grtrans-c76cb11 /tmp/geokerr_camera.txt
 cmp /tmp/geokerr_camera.txt reference/fixtures/fortran/geokerr_camera.txt
 ```
+
+### Repeated radial roots and Schwarzschild pole crossings
+
+PHIFNKERR and TFNKERR are the azimuth and coordinate-time contributions used when two roots of the radial cubic coincide. The reference calls both functions over three root pairs, five spins and three angular momenta. It includes forward, reversed and zero-length intervals, endpoints approaching a repeated root from below, and endpoints exactly at that root. The arguments test the formulas directly. The Schwarzschild photon sphere supplies the root pair (−1/6, 1/3).
+
+Of 1,800 return values, all 1,440 finite results matched exactly on x86-64 Linux. At the singular endpoint both implementations returned the same signed infinity on 348 calls and NaN on 12. The Rust tests allow a finite absolute difference divided by max(1, |reference|) below 3×10⁻¹².
+
+A separate test follows two zero-angular-momentum Schwarzschild rays across the pole with spins supplied as +0.0 and −0.0. The original records the radial azimuth contribution as −π and +π respectively after the turn. This is the same direction modulo a full revolution, but it gives a different unwrapped azimuth history. Rust now preserves the sign bit here. All turn flags, radial case numbers and seven numerical outputs at each of ten samples agreed exactly on Linux. The numerical absolute tolerance is 3×10⁻¹⁰. The bounds-checked and optimized Fortran builds produced identical records. [Native driver](../reference/upstream/geokerr_critical.f90) · [Rust comparison](../crates/grtrans-geodesics/tests/geokerr_critical.rs)
+
+To reproduce, use the [polar-motion build command](#geokerr-polar-motion) with `geokerr_critical.f90` as the driver and compare its standard output with `reference/fixtures/fortran/geokerr_critical.txt`.

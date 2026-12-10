@@ -38,18 +38,6 @@ pub struct PhitimeOutput {
     pub state: PhitimeState,
 }
 
-/// Fortran `SIGN(1.d0, x)`: +1 for `x >= 0`, -1 otherwise. Negative zero
-/// compares equal to zero, matching the Fortran `SIGN` definition (this
-/// differs from `f64::copysign` on `-0.0`).
-#[inline]
-fn fsgn1(x: f64) -> f64 {
-    if x >= 0.0 {
-        1.0
-    } else {
-        -1.0
-    }
-}
-
 /// Fortran `(-1)**n` for an integer exponent, evaluated by parity (valid for
 /// negative `n` too, though upstream only uses non-negative counters).
 #[inline]
@@ -330,7 +318,7 @@ pub fn geophitime(
     // line 1722
     let ur = -1.0 / (2.0 * (1.0 - a * a).sqrt());
     // line 1723
-    let qs = fsgn1(q2);
+    let qs = 1.0_f64.copysign(q2);
     // line 1724, Eq. (22)
     let dd = 2.0 * ((a - l) * (a - l) + q2);
     // line 1726, Eq. (22)
@@ -667,19 +655,19 @@ pub fn geophitime(
     if q2 == 0.0 {
         // Calculate mu components in the special case q2=0, where the t and
         // phi integrals are elementary (lines 1924-1940)
-        let s1 = fsgn1(mu0);
+        let s1 = 1.0_f64.copysign(mu0);
         a1 = s1 * sm;
         a2 = s1 * sm * neg1_pow(tpm + 1);
         if l.abs() < a.abs() {
             muplus = s1 * (1.0 - l2 / a / a).sqrt();
-            phimu1 = fsgn1(muplus * l / a)
+            phimu1 = 1.0_f64.copysign(muplus * l / a)
                 * (((muplus - ((mu0 / muplus).asin() / 2.0).tan())
                     / (1.0 - muplus * muplus).sqrt())
                 .atan()
                     + ((muplus + ((mu0 / muplus).asin() / 2.0).tan())
                         / (1.0 - muplus * muplus).sqrt())
                     .atan());
-            phimu2 = fsgn1(muplus * l / a)
+            phimu2 = 1.0_f64.copysign(muplus * l / a)
                 * (((muplus - ((muf / muplus).asin() / 2.0).tan())
                     / (1.0 - muplus * muplus).sqrt())
                 .atan()
@@ -703,10 +691,10 @@ pub fn geophitime(
         let mut vfp = -(muf + muplus * muplus) / (1.0 + muf) / muplus;
         // This is code to suppress floating point errors in phimu calculation.
         if vfm.abs() > 1.0 {
-            vfm = fsgn1(vfm);
+            vfm = 1.0_f64.copysign(vfm);
         }
         if vfp.abs() > 1.0 {
-            vfp = fsgn1(vfp);
+            vfp = 1.0_f64.copysign(vfp);
         }
         let mut vsm = if (mu0 - muplus * muplus) == 0.0 {
             -1.0
@@ -719,15 +707,15 @@ pub fn geophitime(
             -(mu0 + muplus * muplus) / (1.0 + mu0) / muplus
         };
         if vsp.abs() > 1.0 {
-            vsp = fsgn1(vsp);
+            vsp = 1.0_f64.copysign(vsp);
         }
         if vsm.abs() > 1.0 {
-            vsm = fsgn1(vsm);
+            vsm = 1.0_f64.copysign(vsm);
         }
         phimu1 = pi - vsm.asin() + vsp.asin();
         phimu2 = vfm.asin() - vfp.asin() + pi;
         phimu3 = 2.0 * pi;
-        phimu = -l * iu + fsgn1(l) * 0.5 * (a1 * phimu1 + a2 * phimu2 + a3 * phimu3);
+        phimu = -l * iu + 1.0_f64.copysign(l) * 0.5 * (a1 * phimu1 + a2 * phimu2 + a3 * phimu3);
     }
     if ncase == 4 {
         // This is the special case where q2=0 and l=a. U(u)=1 and the t and
@@ -1406,7 +1394,8 @@ pub fn geophitime(
     if ncase > 4 {
         // Find roots of biquadratic M(mu) (lines 2297-2349)
         let aa_ql2 = a * a - ql2;
-        let yy = -0.5 * (aa_ql2 + fsgn1(aa_ql2) * (aa_ql2 * aa_ql2 + 4.0 * q2 * a * a).sqrt());
+        let yy = -0.5
+            * (aa_ql2 + 1.0_f64.copysign(aa_ql2) * (aa_ql2 * aa_ql2 + 4.0 * q2 * a * a).sqrt());
         let (mut mneg, mut mpos);
         if aa_ql2 < 0.0 {
             mneg = -yy / a / a;
@@ -1454,7 +1443,7 @@ pub fn geophitime(
             phimu = -l * iu + l * (a1 * phimu1 + a2 * phimu2 + a3 * phimu3);
         } else {
             // This is the asymmetric roots case
-            if fsgn1(mu0) == -1.0 {
+            if 1.0_f64.copysign(mu0) == -1.0 {
                 muplus = -muplus;
             }
             // Protect for rounding error when mu0 is a turning point
@@ -1488,7 +1477,7 @@ pub fn geophitime(
     // Eq. (49)
     let lambda = lambdau + tmu;
     if l == 0.0 {
-        phiu -= fsgn1(a) * pi * f64::from(tpm);
+        phiu -= 1.0_f64.copysign(a) * pi * f64::from(tpm);
     }
     PhitimeOutput {
         phimu,

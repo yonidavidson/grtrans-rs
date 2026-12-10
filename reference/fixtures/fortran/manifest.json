@@ -112,6 +112,9 @@
     "geokerr_camera.txt": {
       "sha256": "a407407063ddfa6d3b76d8eead1bd620090b0e53159de70136c3ff8fae6304d4"
     },
+    "geokerr_critical.txt": {
+      "sha256": "934f1f2872b17ed05c8e6bc76b4162eba579ce16409a4b9f942a6e56fa702a79"
+    },
     "geokerr_integrals.txt": {
       "sha256": "dbc3b70aac3b43ea6eccb1fc244247c7f069a992c262b7d84f50f17760976d32"
     },
