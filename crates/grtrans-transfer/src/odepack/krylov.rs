@@ -294,6 +294,7 @@ impl<const N: usize> StepProblem<N> for Equations<'_, N> {
                 }
             }
             if func || fresh || !self.options.setup {
+                state.convergence_component = Some(super::largest_error_component(&correction, w));
                 return Ok(None);
             }
             state.refresh = true;

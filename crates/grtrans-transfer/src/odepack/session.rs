@@ -59,6 +59,16 @@ pub enum Task {
     StepBefore(f64),
 }
 
+/// The two native repeated-step-test failures and the one-based IMXER index.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepFailure {
+    /// ISTATE = -4. The local truncation error exceeded the weighted tolerance.
+    ErrorTest { component: usize },
+    /// ISTATE = -5. A corrector that failed before producing an error vector
+    /// (for example, during matrix setup) has no defined component in Rust.
+    Convergence { component: Option<usize> },
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum SolverError {
     InvalidInput,
@@ -299,6 +309,11 @@ impl<const N: usize> OdeSession<N> {
     /// Last RWORK(14) recommendation after ExcessAccuracy.
     pub fn tolerance_scale(&self) -> Option<f64> {
         self.tolerance_scale
+    }
+
+    /// Diagnostic from the most recent attempt to take an internal step.
+    pub fn step_failure(&self) -> Option<StepFailure> {
+        self.state.step_failure
     }
 
     /// Replace the per-component tolerances for subsequent advances.
