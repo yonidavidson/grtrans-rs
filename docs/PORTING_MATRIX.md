@@ -66,6 +66,12 @@ Documented upstream quirks reproduced or resolved:
 - `geodesics.f90` multiplies `phi0` by the f32 value of π
   (`acos(-1.)`); reproduced exactly.
 
+### Laguerre polynomial roots
+
+`laguer_with_iterations` returns the root and the one-based iteration count that upstream LAGUER writes to ITS. The original Rust `laguer` interface still returns the root. The solver scales complex quotients when the squared denominator would overflow or underflow and uses the original single-precision complex exponential when both Laguerre denominators vanish.
+
+Ten direct comparisons span degrees one through six and include a repeated root and cubic coefficient scales of 10¹⁸⁰ and 10⁻¹⁸⁰. All iteration counts matched on Linux and the largest complex root difference was 1.12×10⁻¹⁶. For the repeated root both implementations stop on the polynomial residual while the forward root error is about 1.6×10⁻⁸. To reproduce, link the reference driver with the pinned `geokerr_wrapper.o`, capture standard output and run `cargo test -p grtrans-geodesics --test laguer_fixture`. [Fortran reference driver](../reference/upstream/geokerr_laguer.f90)
+
 ### Kerr radial integrals and ray timing
 
 Two finite integration intervals exercise the two cubic and three quartic routines in `geokerr_wrapper.f`. Each test first computes Carlson’s symmetric integral RF, then reuses it for exponents −2 and −4. All 30 returned integrals and their cached RF values matched the Fortran results exactly on Linux.

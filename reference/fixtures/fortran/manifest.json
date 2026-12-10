@@ -64,6 +64,9 @@
     "geokerr_integrals.txt": {
       "sha256": "dbc3b70aac3b43ea6eccb1fc244247c7f069a992c262b7d84f50f17760976d32"
     },
+    "geokerr_laguer.txt": {
+      "sha256": "540a90168618222bc5e54eec046a133962dbeb0b12854de0eab9be0cebacd640"
+    },
     "geokerr_module.txt": {
       "sha256": "25777d6231ac9ed6b3bc2e8c674972e1d6a57c2820dc6bafcaa44e397c8248ec"
     },

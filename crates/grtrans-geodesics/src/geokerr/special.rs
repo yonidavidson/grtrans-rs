@@ -4,7 +4,7 @@
 //! Translation target: `geokerr_wrapper.f` routines GAULEG, ZROOTS, LAGUER,
 //! SNCNDN.
 
-use num_complex::Complex64;
+use num_complex::{Complex32, Complex64};
 
 /// Gauss-Legendre abscissas and weights on [x1, x2] with n points
 /// (upstream `gauleg`). Returns `(x, w)`.
@@ -134,16 +134,31 @@ pub fn zroots(a: &[Complex64], m: usize, polish: bool) -> Vec<Complex64> {
     roots
 }
 
+// Scale numerator and denominator together when squaring the denominator would
+// overflow or lose precision to underflow. A common coefficient scale cancels.
+fn laguer_quotient(numerator: Complex64, denominator: Complex64) -> Complex64 {
+    let scale = denominator.re.abs().max(denominator.im.abs());
+    if !(1e-150..=1e150).contains(&scale) && scale != 0.0 {
+        (numerator / scale) / (denominator / scale)
+    } else {
+        numerator / denominator
+    }
+}
+
 /// Laguerre's method iteration for one root (upstream `laguer`).
 ///
 /// Finds one root of the polynomial `a[0..=m]` starting from `x`.
 /// (`its`, the Fortran ITS iteration counter output, is accepted for
 /// signature compatibility and unused.)
-pub fn laguer(a: &[Complex64], m: usize, x: Complex64, its: u32) -> Complex64 {
-    let _ = its;
+pub fn laguer(a: &[Complex64], m: usize, x: Complex64, _its: u32) -> Complex64 {
+    laguer_with_iterations(a, m, x).0
+}
+
+/// Returns the root estimate and the one-based iteration count written to ITS by LAGUER.
+pub fn laguer_with_iterations(a: &[Complex64], m: usize, x: Complex64) -> (Complex64, u32) {
     const MR: usize = 8;
     const MT: usize = 10;
-    const MAXIT: usize = MT * MR; // 100
+    const MAXIT: usize = MT * MR;
     const EPSS: f64 = 1e-15;
     const FRAC: [f64; MR] = [0.5, 0.25, 0.75, 0.13, 0.38, 0.62, 0.88, 1.0];
 
@@ -167,12 +182,12 @@ pub fn laguer(a: &[Complex64], m: usize, x: Complex64, its: u32) -> Complex64 {
 
         if b.norm() <= err {
             // Special case: we are on the root.
-            return x;
+            return (x, iter as u32);
         } else {
             // The generic case; use Laguerre's formula.
-            let g = d / b;
+            let g = laguer_quotient(d, b);
             let g2 = g * g;
-            let h = g2 - 2.0 * f / b;
+            let h = g2 - laguer_quotient(2.0 * f, b);
             let sq = ((m as f64 - 1.0) * (m as f64 * h - g2)).sqrt();
             let mut gp = g + sq;
             let gm = g - sq;
@@ -182,14 +197,16 @@ pub fn laguer(a: &[Complex64], m: usize, x: Complex64, its: u32) -> Complex64 {
                 gp = gm;
             }
             let dx = if abp.max(abm) > 0.0 {
-                m as f64 / gp
+                laguer_quotient(Complex64::new(m as f64, 0.0), gp)
             } else {
-                Complex64::new((1.0 + abx).ln(), iter as f64).exp()
+                // Upstream calls CEXP(CMPLX(...)) in default complex precision.
+                let step = Complex32::new((1.0 + abx).ln() as f32, iter as f32).exp();
+                Complex64::new(step.re.into(), step.im.into())
             };
             let x1 = x - dx;
             // Check if we have converged.
             if x == x1 {
-                return x;
+                return (x, iter as u32);
             }
             if iter % MT != 0 {
                 x = x1;
@@ -200,7 +217,7 @@ pub fn laguer(a: &[Complex64], m: usize, x: Complex64, its: u32) -> Complex64 {
     }
     // Upstream: WRITE(6,*) 'Too many iterations'
     eprintln!("Too many iterations");
-    x
+    (x, MAXIT as u32)
 }
 
 /// Jacobi elliptic functions sn(u, k), cn(u, k), dn(u, k) with
