@@ -14,7 +14,9 @@ fn reads_the_distributed_table_at_two_inclinations_and_three_frequencies() {
         assert_eq!((image.nx, image.ny, image.nvals), (6, 6, 4));
         let mut error = [0.; 4];
         let mut scale = [0.; 4];
-        for actual in image.ivals.chunks_exact(4) {
+        let (stokes, tail) = image.ivals.as_chunks::<4>();
+        assert!(tail.is_empty());
+        for actual in stokes {
             let expected: Vec<f64> = pixels
                 .next()
                 .unwrap()
