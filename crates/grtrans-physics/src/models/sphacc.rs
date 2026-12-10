@@ -67,7 +67,7 @@ pub fn sphacc_vals(u: &[f32]) -> (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>) {
 /// Upstream `get_sphacc_fluidvars`.
 pub fn get_sphacc_fluidvars(x0: &[FourVector], f: &mut crate::fluid::Fluid) {
     let n = x0.len();
-    let u32: Vec<f32> = x0.iter().map(|v| 1.0 / v.data[1] as f32).collect();
+    let u32: Vec<f32> = x0.iter().map(|v| (1.0 / v.data[1]) as f32).collect();
     let (nn, b, t, ur) = sphacc_vals(&u32);
     f.rho = nn;
     f.p = t;
@@ -84,13 +84,14 @@ pub fn get_sphacc_fluidvars(x0: &[FourVector], f: &mut crate::fluid::Fluid) {
         f.u[i].data[0] = ((-grr64 * ur64 * ur64 - 1.0) / g0064).sqrt();
         f.b[i].data[2] = 0.0;
         f.b[i].data[3] = 0.0;
-        let b64 = b[i] as f64;
+        // The magnetic magnitude and its square are default REAL upstream.
+        let b_squared = b[i] * b[i];
         let u0 = f.u[i].data[0];
-        f.b[i].data[0] = (ur64 * ur64 * grr64 * b64 * b64
+        f.b[i].data[0] = (ur64 * ur64 * grr64 * f64::from(b_squared)
             / (ur64 * ur64 * g0064 * grr64 + u0 * u0 * g0064 * g0064))
             .sqrt();
         f.b[i].data[1] =
-            -(b64 * b64 / grr64 - f.b[i].data[0] * f.b[i].data[0] * g0064 / grr64).sqrt();
+            -(f64::from(b_squared / grr) - f.b[i].data[0] * f.b[i].data[0] * g0064 / grr64).sqrt();
     }
     f.bmag = b;
 }

@@ -1277,3 +1277,20 @@ for routine in hessenberg krylov_orthogonalize; do
 done
 cargo test --release -p grtrans-transfer --test hessenberg
 ```
+
+## Analytic fluid sampling and lifecycle
+
+A native driver loads THINDISK, POWERLAW, SARIAF, TOY and SPHACC for three black-hole spins (−0.375, 0 and 0.65625). At six locations it compares the native array dispatcher directly with each model routine. The Rust test repeats both call paths. The comparison includes densities, temperatures, magnetic magnitudes, velocity and magnetic four-vectors, and their metrics wherever the original assigns them. TOY leaves part of its magnetic four-vector undefined, so that vector is excluded. SPHACC leaves the incoming metrics unchanged, which the test checks with preloaded values. The native scalar overload leaves its input untouched. A one-element slice selects the sampling array overload in Rust.
+
+The original POWERLAW and TOY cleanup routines are empty. The reference calls them before resampling. SPHACC releases four lookup arrays on unload and repopulates them when reloaded. Its Rust implementation shares immutable copies of those tables. Native per-ray array allocation and release are checked on all five models.
+
+SPHACC divides by the double-precision radius before storing its reciprocal in single precision. It also squares the field magnitude in single precision and uses a single-precision division in the radial magnetic component. Correcting these operations took the maximum scaled difference for SPHACC from 2.48×10⁻⁷ to zero on Linux. The maximum for THINDISK was 5.95×10⁻⁷, POWERLAW 4.45×10⁻¹⁶, SARIAF 1.37×10⁻⁷ and TOY 4.45×10⁻¹⁶. The regression bound for the sampled fields is 2×10⁻⁶ times max(1, |reference|).
+
+With `upstream` set to the built source directory, run from the Rust checkout:
+
+```bash
+work=$(mktemp -d)
+gfortran -fcheck=all -fopenmp -I"$upstream" reference/upstream/analytic_fluid_dispatch.f90 "$upstream/libgrtrans.a" -lcfitsio -o "$work/sampling"
+(cd "$work" && ./sampling)
+cargo test --release -p grtrans-physics --test analytic_fluid_dispatch
+```

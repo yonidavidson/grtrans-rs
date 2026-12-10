@@ -150,6 +150,10 @@ DIRECT_CHECKS = {
     "fluid_model_sphacc.f90": [("init_sphacc sphacc_vals sphacc_vals%temper sphacc_vals%vel", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid_model_toy.f90": [("init_toy toy_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid.f90": [
+        ("initialize_fluid_model del_fluid_model load_fluid_model unload_fluid_model "
+         "get_fluid_vars_single get_fluid_vars_arr get_thindisk_fluidvars get_powerlaw_fluidvars "
+         "get_sariaf_fluidvars get_toy_fluidvars get_sphacc_fluidvars",
+         "crates/grtrans-physics/tests/analytic_fluid_dispatch.rs"),
         ("convert_fluid_vars_arr convert_fluidvars_phatdisk assign_source_params_type initialize_source_params "
          "assign_source_params del_source_params", "crates/grtrans/tests/fluid_emission_conversion.rs"),
         ("convert_fluidvars_koral", "crates/grtrans-physics/tests/koral_plasma.rs"),
@@ -375,6 +379,10 @@ DIRECT_CHECKS["fluid_model_thickdisk.f90"].append((
 ))
 
 
+for model in ("powerlaw", "toy", "sphacc"):
+    DIRECT_CHECKS[f"fluid_model_{model}.f90"].append((f"del_{model}", "crates/grtrans-physics/tests/analytic_fluid_dispatch.rs"))
+
+
 for module in ("emis.f90", "emis_old.f90"):
     DIRECT_CHECKS[module].append(("bbemis fbbemis fbbpolemis rhoemis", "crates/grtrans-physics/tests/blackbody_coefficients.rs"))
 DIRECT_CHECKS["emis.f90"].append(("interpemis_noabs", "crates/grtrans-physics/tests/interp_fixture.rs"))
@@ -502,7 +510,7 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
                   "The README lists scientific feature coverage.", ""])
     summary = (f"The source audit covers {count} definitions in {len(routines)} Fortran files. "
                f"{reconciled} have individual reference checks linked in the inventory. "
-               f"The upstream result is undefined for {undefined_count}. "
+               f"{undefined_count} {'has' if undefined_count == 1 else 'have'} no defined upstream result. "
                f"{count-reconciled-undefined_count} still need individual checks.")
     table = ["| Source area | Definitions | Individually checked | Upstream result undefined | Still to check |",
              "| --- | ---: | ---: | ---: | ---: |"]

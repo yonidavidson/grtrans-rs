@@ -276,6 +276,10 @@ Compared by [fits_images.rs](../crates/grtrans-io/tests/fits_images.rs)
 
 <details><summary>fluid.f90 (56 definitions)</summary>
 
+Compared by [analytic_fluid_dispatch.rs](../crates/grtrans-physics/tests/analytic_fluid_dispatch.rs)
+
+[`initialize_fluid_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L283), [`del_fluid_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L427), [`load_fluid_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L163), [`unload_fluid_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L379), [`get_fluid_vars_single`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L452), [`get_fluid_vars_arr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L473), [`get_thindisk_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L586), [`get_powerlaw_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L1472), [`get_sariaf_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L1329), [`get_toy_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L1423), [`get_sphacc_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L1215)
+
 Compared by [fluid_emission_conversion.rs](../crates/grtrans/tests/fluid_emission_conversion.rs)
 
 [`convert_fluid_vars_arr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L528), [`convert_fluidvars_phatdisk`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L1206), [`assign_source_params_type`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L1614), [`initialize_source_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L1626), [`assign_source_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L1641), [`del_source_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L1634)
@@ -302,7 +306,7 @@ Compared by [analytic_conversions.rs](../crates/grtrans-physics/tests/analytic_c
 
 Individual evidence under review
 
-[`assign_fluid_args`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L134), [`load_fluid_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L163), [`advance_fluid_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L245), [`initialize_fluid_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L283), [`unload_fluid_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L379), [`del_fluid_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L427), [`get_fluid_vars_single`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L452), [`get_fluid_vars_arr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L473), [`get_thindisk_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L586), [`get_numdisk_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L622), [`get_phat_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L654), [`get_ffjet_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L679), [`get_harm_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L689), [`get_harm3d_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L699), [`get_harmpi_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L709), [`get_iharm_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L718), [`get_thickdisk_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L727), [`get_mb09_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L737), [`get_koral_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L747), [`get_koral3d_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L755), [`get_sphacc_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L1215), [`get_sariaf_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L1329), [`get_toy_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L1423), [`get_powerlaw_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L1472)
+[`assign_fluid_args`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L134), [`advance_fluid_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L245), [`get_numdisk_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L622), [`get_phat_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L654), [`get_ffjet_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L679), [`get_harm_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L689), [`get_harm3d_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L699), [`get_harmpi_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L709), [`get_iharm_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L718), [`get_thickdisk_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L727), [`get_mb09_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L737), [`get_koral_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L747), [`get_koral3d_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L755)
 
 </details>
 
@@ -562,7 +566,7 @@ Compared by [analytic_profiles.rs](../crates/grtrans-physics/tests/analytic_prof
 
 [`init_powerlaw`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_powerlaw.f90#L26), [`powerlaw_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_powerlaw.f90#L102)
 
-Individual evidence under review
+Compared by [analytic_fluid_dispatch.rs](../crates/grtrans-physics/tests/analytic_fluid_dispatch.rs)
 
 [`del_powerlaw`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_powerlaw.f90#L132)
 
@@ -582,7 +586,7 @@ Compared by [analytic_profiles.rs](../crates/grtrans-physics/tests/analytic_prof
 
 [`init_sphacc`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L13), [`sphacc_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L450), [`sphacc_vals%temper`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L482), [`sphacc_vals%vel`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L470)
 
-Individual evidence under review
+Compared by [analytic_fluid_dispatch.rs](../crates/grtrans-physics/tests/analytic_fluid_dispatch.rs)
 
 [`del_sphacc`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L445)
 
@@ -646,7 +650,7 @@ Compared by [analytic_profiles.rs](../crates/grtrans-physics/tests/analytic_prof
 
 [`init_toy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_toy.f90#L25), [`toy_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_toy.f90#L37)
 
-Individual evidence under review
+Compared by [analytic_fluid_dispatch.rs](../crates/grtrans-physics/tests/analytic_fluid_dispatch.rs)
 
 [`del_toy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_toy.f90#L57)
 
@@ -1028,5 +1032,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 589 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 603 of 727 definitions. The README lists scientific feature coverage.
 

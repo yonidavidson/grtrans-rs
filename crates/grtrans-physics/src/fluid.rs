@@ -705,8 +705,11 @@ pub fn load_harm_series_for_camera(
     })
 }
 
-/// Upstream `get_fluid_vars` (array version): fill fluid variables along a
-/// ray.
+/// The scalar overload in c76cb11 leaves the caller's fluid state untouched.
+/// To evaluate one sample, pass one-element slices to [`get_fluid_vars`].
+pub fn get_fluid_vars_single(_x: &FourVector, _k: &FourVector, _a: f64, _f: &mut Fluid) {}
+
+/// Fill fluid variables along a ray using the upstream array dispatch.
 pub fn get_fluid_vars(
     loaded: &mut LoadedFluid,
     x: &[FourVector],
