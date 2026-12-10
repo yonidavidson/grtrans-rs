@@ -293,6 +293,12 @@ The [Fortran reference](../reference/upstream/dlsodis.f90) and the DLSODI driver
 
 The [Fortran reference](../reference/upstream/dlsodpk.f90) links against c76cb11’s `odepack_aux.o`; keep [its include file](../reference/upstream/krylov_problem.inc) beside the source. A four-component coupled system gives 168 outputs across both time directions, all six correctors and their preconditioning configurations. The x86-64 Linux comparison matched every recorded state and all ten integration and Krylov counters. The regression requires identical counts and permits 10⁻⁸ absolute state error.
 
+### Krylov workspace limits
+
+Both Krylov drivers expose `work_lengths((lwp, liwp))` for the real and integer word counts in IWORK(17:18). The pair supplies the size of the caller’s preconditioner scratch arrays. Functional iteration ignores that pair. DLSODKR includes three words per event function. `set_work_lengths(lrw, liw, (lwp, liwp))` applies optional bounds and returns `InvalidInput` (ISTATE=−3) if either array is undersized. Changes to order limits and the number of event functions also recheck the bounds.
+
+Across 192 initial calls, both required sizes, all 96 rejections for one-word-short arrays, times and four-component states matched Fortran on Linux. Cases use Adams and BDF, all six correctors, two Krylov subspace sizes and orthogonalization windows, zero or two events, and zero or nonzero preconditioner storage. A Rust regression also checks recovery when growing an event set exceeds a previously accepted budget. To regenerate, link the reference with `odepack_aux.o` and `-fopenmp` at c76cb11. [Fortran driver](../reference/upstream/krylov_workspace.f90) · [Rust comparisons](../crates/grtrans-transfer/tests/krylov_workspace.rs)
+
 ### Krylov integration with event detection
 
 `grtrans_transfer::odepack::Lsodkr` starts with functional iteration, switches to Newton iteration when convergence fails, and can switch back when the estimated stiffness falls. Its event interface returns the interpolated state and a flag for each event. The preconditioner setup callback receives the original Jacobian reuse decision.

@@ -5,8 +5,10 @@ use super::{
 mod arnoldi;
 mod linear;
 mod roots;
+mod workspace;
 pub(super) use roots::CorrectorSwitch;
 pub use roots::Lsodkr;
+use workspace::WorkBudget;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KrylovMethod {
@@ -131,6 +133,7 @@ pub struct KrylovStats {
 struct Equations<'a, const N: usize> {
     system: &'a dyn KrylovSystem<N>,
     options: KrylovOptions,
+    budget: Option<WorkBudget>,
 }
 
 impl<const N: usize> StepProblem<N> for Equations<'_, N> {
@@ -339,6 +342,7 @@ impl<'a, const N: usize> Lsodpk<'a, N> {
             eq: Equations {
                 system,
                 options: opts,
+                budget: None,
             },
         })
     }
@@ -347,6 +351,7 @@ impl<'a, const N: usize> Lsodpk<'a, N> {
         &mut self,
         limits: crate::odepack::StepLimits,
     ) -> Result<(), SolverError> {
+        self.eq.check_budget(self.solver.method(), limits, 0)?;
         self.solver.set_step_limits(limits)
     }
     /// Change the per-component tolerances for continuation.
