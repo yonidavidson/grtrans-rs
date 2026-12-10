@@ -260,6 +260,10 @@ Individual evidence under review
 
 <details><summary>fluid_model_harm.f90 (13 definitions)</summary>
 
+Compared by [harm_coordinates.rs](../crates/grtrans-physics/tests/harm_coordinates.rs)
+
+[`findx2harm`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L49), [`transformbl2mksh`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L58), [`umksh2uks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L73)
+
 Compared by [harm_fixture.rs](../crates/grtrans-physics/tests/harm_fixture.rs)
 
 [`read_harm_data_header`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L275), [`read_harm_data_file`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L300), [`initialize_harm_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L411), [`load_harm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L446), [`harm_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L100)
@@ -270,7 +274,7 @@ Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 Individual evidence under review
 
-[`findx2harm`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L49), [`transformbl2mksh`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L58), [`umksh2uks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L73), [`advance_harm_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L511), [`update_harm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L524), [`init_harm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L548), [`del_harm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L559)
+[`advance_harm_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L511), [`update_harm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L524), [`init_harm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L548), [`del_harm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L559)
 
 </details>
 
@@ -842,5 +846,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 306 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 309 of 727 definitions. The README lists scientific feature coverage.
 

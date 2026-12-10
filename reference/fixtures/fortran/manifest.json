@@ -115,6 +115,9 @@
     "harm_camera_spin.txt": {
       "sha256": "b61e722f10a07c5f79d70d1c153a2c0fe5a79658984ea206d5f4d3511496fd3d"
     },
+    "harm_coordinates.txt": {
+      "sha256": "814fa7cbd03300dea164884856c1ea4e47217d6421035001b91757c5a382916e"
+    },
     "harm_moving.txt": {
       "sha256": "b5440cad4158b854a85277441f92f036ba1bcfb5e46d78e4bd31c5f54d898237"
     },

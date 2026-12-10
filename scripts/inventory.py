@@ -166,6 +166,7 @@ DIRECT_CHECKS = {
         ("initialize_koral3d_model koral3d_vals", "crates/grtrans-physics/tests/koral_volume_electrons.rs"),
     ],
     "fluid_model_harm.f90": [
+        ("findx2harm transformbl2mksh umksh2uks", "crates/grtrans-physics/tests/harm_coordinates.rs"),
         ("read_harm_data_header read_harm_data_file initialize_harm_model load_harm_data harm_vals",
          "crates/grtrans-physics/tests/harm_fixture.rs"),
     ],
