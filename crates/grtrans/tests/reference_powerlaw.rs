@@ -133,29 +133,13 @@ fn varying_temperature_ratio_matches_the_native_polarized_camera() {
             let header = rows.next().unwrap().split_whitespace().collect::<Vec<_>>();
             assert_eq!(header[2].parse::<f64>().unwrap(), beta);
             assert_eq!(header[4].parse::<f64>().unwrap(), cutoff);
-            let images = grtrans::run::try_run(&inputs).unwrap();
-            assert_eq!(images.len(), 1);
-            let image = &images[0];
-            assert_eq!((image.nx, image.ny, image.nvals), (4, 4, 4));
-            assert_eq!(image.ivals.len(), 64);
-            let mut errors = [0.; 4];
-            let mut scales = [0.; 4];
-            for pixel in image.ivals.as_chunks::<4>().0 {
-                let mut row = rows.next().unwrap().split_whitespace();
-                for s in 0..4 {
-                    let expected = row.next().unwrap().parse::<f64>().unwrap();
-                    errors[s] += (f64::from(pixel[s]) - expected).abs();
-                    scales[s] += expected.abs();
-                }
-                assert!(row.next().is_none());
-            }
+            let errors = native_camera_errors(&inputs, &mut rows);
             let tolerance = if beta == 0.0001 && cutoff == 8. {
                 1e-4
             } else {
                 1e-3
             };
-            for s in 0..4 {
-                let err = errors[s] / scales[s];
+            for (s, err) in errors.into_iter().enumerate() {
                 assert!(
                     err < tolerance,
                     "fbeta {beta}, gmin {cutoff}, Stokes {s}: {err:e}"
@@ -164,4 +148,39 @@ fn varying_temperature_ratio_matches_the_native_polarized_camera() {
         }
     }
     assert!(rows.next().is_none());
+}
+
+fn native_camera_errors(
+    inputs: &grtrans::inputs::Inputs,
+    rows: &mut std::str::Lines<'_>,
+) -> [f64; 4] {
+    let images = grtrans::run::try_run(inputs).unwrap();
+    assert_eq!(images.len(), 1);
+    let image = &images[0];
+    assert_eq!((image.nx, image.ny, image.nvals), (4, 4, 4));
+    assert_eq!(image.ivals.len(), 64);
+    let mut errors = [0.; 4];
+    let mut scales = [0.; 4];
+    for pixel in image.ivals.as_chunks::<4>().0 {
+        let mut row = rows.next().unwrap().split_whitespace();
+        for s in 0..4 {
+            let expected = row.next().unwrap().parse::<f64>().unwrap();
+            errors[s] += (f64::from(pixel[s]) - expected).abs();
+            scales[s] += expected.abs();
+        }
+        assert!(row.next().is_none());
+    }
+    std::array::from_fn(|s| errors[s] / scales[s])
+}
+
+#[test]
+fn powerlaw_parameters_reproduce_the_native_polarized_image() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference");
+    let inputs = grtrans::inputs::read_inputs(&root.join("upstream/powerlaw_parameters.in"));
+    let mut rows =
+        include_str!("../../../reference/fixtures/fortran/powerlaw_parameter_camera.txt").lines();
+    let errors = native_camera_errors(&inputs, &mut rows);
+    assert!(rows.next().is_none());
+    eprintln!("Native power-law parameter camera relative errors {errors:?}");
+    assert!(errors.into_iter().all(|err| err < 1e-5));
 }

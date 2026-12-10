@@ -267,9 +267,11 @@ impl Emis {
     /// Upstream `emis_model_synchpl`: store p, gmin, gmax for the power-law
     /// model.
     pub fn set_synchpl_model(&mut self, p: f64, gmin: &[f64], gmax: f64) {
-        self.p = vec![p; self.npts];
-        self.gmin = gmin.to_vec();
-        self.gmax = gmax;
+        // The driver copies source values into the default REAL fields of
+        // emis_params before the model stores them in double precision.
+        self.p = vec![f64::from(p as f32); self.npts];
+        self.gmin = gmin.iter().map(|&value| f64::from(value as f32)).collect();
+        self.gmax = f64::from(gmax as f32);
     }
 
     /// Upstream `assign_emis_params` for the ported types.

@@ -542,11 +542,10 @@ pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, V
     let mut field = Vec::with_capacity(f.npts);
     let mut temp = Vec::with_capacity(f.npts);
     for i in 0..f.npts {
-        let rho = f64::from(f.rho[i]) * sp.nfac;
+        let mut rho = f64::from(f.rho[i]) * sp.nfac;
+        let mut n = f64::from(f.rho[i]) / MP * sp.nfac;
         let b = f64::from(f.bmag[i]) * (4.0 * PI).sqrt() * sp.nfac.sqrt();
-        let sigma = b * b / (rho * 8.988e20 * 4.0 * PI);
-        let cut = sigma >= sp.sigcut;
-        let te = if sp.gminval >= 1.0 && !f.be.is_empty() {
+        let mut te = if sp.gminval >= 1.0 && !f.be.is_empty() {
             crate::electron_heating::charles_e(
                 f.rho[i],
                 f.p[i] + f.be[i],
@@ -558,6 +557,7 @@ pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, V
         } else {
             f64::from(f.p[i])
         };
+        let sigma = crate::electron_heating::andrew_sigcut(b, &mut rho, &mut te, &mut n, sp.sigcut);
         // The jet branch reads an unassigned sigmacgs in c76cb11. Use
         // the magnetization already computed for andrew_sigcut above.
         let excluded = match f.model {
@@ -565,15 +565,9 @@ pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, V
             model::KORAL3D_TOPJET | model::KORAL3D_BOTJET => f.be[i] <= 0.05 && sigma <= 1.0,
             _ => false,
         };
-        density.push(if cut { 0.0 } else { rho / MP });
+        density.push(n);
         field.push(if excluded { 0.0 } else { b });
-        temp.push(if excluded {
-            10.0
-        } else if cut {
-            1e9
-        } else {
-            te
-        });
+        temp.push(if excluded { 10.0 } else { te });
     }
     (density, vec![0.0; f.npts], field, temp)
 }

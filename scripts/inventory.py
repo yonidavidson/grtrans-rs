@@ -145,6 +145,9 @@ DIRECT_CHECKS = {
     "fluid_model_sphacc.f90": [("init_sphacc sphacc_vals sphacc_vals%temper sphacc_vals%vel", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid_model_toy.f90": [("init_toy toy_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid.f90": [
+        ("convert_fluidvars_koral", "crates/grtrans-physics/tests/koral_plasma.rs"),
+        ("scale_sim_units andrew_sigcut convert_fluidvars_harm convert_fluidvars_harm3d convert_fluidvars_harmpi convert_fluidvars_iharm",
+         "crates/grtrans-physics/tests/harm_plasma.rs"),
         ("charles_e monika_e_orig monika_e ressler_e werner_e nonthermale_b2 convert_fluidvars_thickdisk convert_fluidvars_mb09",
          "crates/grtrans-physics/tests/electron_heating.rs"),
     ],
@@ -309,6 +312,8 @@ for model in ("thindisk", "numdisk", "phatdisk", "hotspot", "schnittman_hotspot"
 for model in ("iharm", "mb09", "thickdisk"):
     DIRECT_CHECKS[f"fluid_model_{model}.f90"].append((f"advance_{model}_timestep", "tests/python/test_snapshot_cadence.py"))
 
+for filename in ("emis.f90", "emis_old.f90"):
+    DIRECT_CHECKS[filename].append(("emis_model_synchpl", "crates/grtrans-physics/tests/powerlaw_parameters.rs"))
 DIRECT_CHECKS["fluid.f90"].append(("get_hotspot_fluidvars get_schnittman_hotspot_fluidvars", "crates/grtrans-physics/tests/hotspot_fluid.rs"))
 DIRECT_CHECKS["fluid.f90"].append((
     "convert_fluidvars_ffjet convert_fluidvars_thindisk convert_fluidvars_numdisk convert_fluidvars_sphacc "

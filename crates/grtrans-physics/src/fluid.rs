@@ -329,6 +329,12 @@ pub struct Fluid {
 }
 
 impl Fluid {
+    /// KORAL already stores number density per unit Lorentz factor in CGS.
+    /// Bins vary fastest within each point, including cells excluded by a disk or jet mask.
+    pub fn bin_densities_cgs(&self) -> Vec<f64> {
+        self.nnth.iter().copied().map(f64::from).collect()
+    }
+
     pub fn empty() -> Self {
         Fluid {
             model: model::DUMMY,
@@ -767,6 +773,7 @@ pub fn convert_fluid_vars(
             (ncgs, ncgsnth, bcgs, tcgs)
         }
         model::KORAL
+        | model::KORALNTH
         | model::KORAL3D
         | model::KORAL3D_DISK
         | model::KORAL3D_TOPJET
@@ -777,8 +784,9 @@ pub fn convert_fluid_vars(
         model::HARM => {
             // convert_fluidvars_harm: scale_sim_units + monika_e with
             // rlow=muval, rhigh=muval/gminval; T_e = T_p * trat
+            // The original assigns a default REAL literal to double-precision mdot.
             let (ncgs, bcgs, tempcgs) =
-                harm::scale_sim_units(sp.mbh, sp.mdot, 0.003, &f.rho, &f.p, &f.bmag);
+                harm::scale_sim_units(sp.mbh, sp.mdot, f64::from(0.003_f32), &f.rho, &f.p, &f.bmag);
             let trat = powerlaw::monika_e(&f.rho, &f.p, &f.bmag, sp.muval, sp.muval / sp.gminval);
             let tcgs: Vec<f64> = (0..n).map(|i| tempcgs[i] * trat[i]).collect();
             (ncgs.clone(), ncgs, bcgs, tcgs)

@@ -166,6 +166,9 @@
     "harm_moving.txt": {
       "sha256": "b5440cad4158b854a85277441f92f036ba1bcfb5e46d78e4bd31c5f54d898237"
     },
+    "harm_plasma.txt": {
+      "sha256": "43a20176f616f00d910140334ec79fd40bf7b58383a5d6526e872106e9859f18"
+    },
     "harm_snapshot.txt": {
       "sha256": "751981b3d0e81a96cad05da8a5a1ff2cb728c6bf098673830e1dc0f18a3bdf26"
     },
@@ -352,6 +355,9 @@
     "koral_headers.txt": {
       "sha256": "35ccb8470eb061fde3521cadfab6e0b01fd43c3010c9d9acca84703162e831c8"
     },
+    "koral_plasma.txt": {
+      "sha256": "238fd0db05b2f035607cbdcff9cd272b9f77f023548aee332f02b0b7f202081a"
+    },
     "koral_thermal_1.txt": {
       "sha256": "46d9f8169b8aaafd38b9f5fa10a4b5e9e60e82a820b587caad78d6c0e1dce5ee"
     },
@@ -462,6 +468,12 @@
     },
     "powerlaw_heating_camera.txt": {
       "sha256": "a7c5888f8c7415be27f90d561b45d0c517afa27f21c438013e0a03058c11bc46"
+    },
+    "powerlaw_parameter_camera.txt": {
+      "sha256": "7a84509cc5a58b2d3bac2161466b075952fadd7b86624d181c99af266c308def"
+    },
+    "powerlaw_parameters.txt": {
+      "sha256": "b8eceb90273b4ad0e2d5d49cc89451e09a11cd8cd72caba2f9e7d831c561a5ac"
     },
     "public_kerr_surface.txt": {
       "sha256": "5694c039f6b926f5a29c0d35f0a97019702ac808e3810d72e568911ba720442a"
