@@ -75,8 +75,8 @@ transfer code by [Jason Dexter](https://github.com/jadexter/grtrans)
 | DLSODA | Automatic Adams/BDF switching, dense and banded Jacobians | 104 returns across output tasks, directions and band layouts. A further 240 DLSODA/DLSODAR returns cover Jacobian changes and reducing the equation count during integration. [Continuation results and callback-count difference](docs/PORTING_MATRIX.md#dlsoda-and-dlsodar-continuation) DLSODA and DLSODAR also have 52 workspace comparisons, including an interrupted switch to BDF and retry. [Workspace limits](docs/PORTING_MATRIX.md#dlsoda-and-dlsodar-workspace-limits) |
 | DLSODE | Fixed Adams/BDF, all 12 method flags | 96 fixed-configuration returns and 108 continuation returns. Another 120 returns cover exact and undersized work arrays for every method flag. [Workspace limits](docs/PORTING_MATRIX.md#fixed-method-workspace-limits) Tests switch methods and Jacobian layouts, change order limits and reduce the number of equations on the same integration history. |
 | DLSODAR | Event detection and continuation, including simultaneous events | 204 returns with event flags and evaluation counts. DLSODAR and DLSODKR can also change the number of monitored events after a root or disable detection. [Event changes and limits](docs/PORTING_MATRIX.md#changing-event-functions-after-a-root) The workspace calculation includes storage for each event function. |
-| DLSODI | Dense and banded linearly implicit systems, including a singular mass matrix | 160 returns |
-| DLSOIBT | Block-tridiagonal implicit systems with both boundary couplings | 144 returns across three block sizes |
+| DLSODI | Dense and banded linearly implicit systems, including a singular mass matrix | 160 returns plus 36 continuation returns with method, Jacobian layout and order changes. [Continuation comparison](docs/PORTING_MATRIX.md#implicit-method-and-layout-changes) |
+| DLSOIBT | Block-tridiagonal implicit systems with both boundary couplings | 144 returns across three block sizes plus 36 continuation returns that repartition the same eight equations. [Continuation comparison](docs/PORTING_MATRIX.md#implicit-method-and-layout-changes) |
 | DLSODES | Sparse explicit systems with supplied or inferred structure | 128 solver returns and 36 matrix comparisons. All five Yale ordering and factorization paths have tests. On eight matrices, all 2,896 workspace probes returned the same status and excess storage as Fortran. [Ordering and storage](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | DLSODIS | Sparse implicit systems with all five structure modes | 300 returns, including a system with an algebraic constraint |
 | DLSODPK | Functional, incomplete orthogonalization, GMRES, ordinary and scaled CG, and user-supplied linear solves | 168 returns across Adams and BDF, integration directions and preconditioning sides |
@@ -90,7 +90,7 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 
 ### Remaining parity work
 
-Open comparisons include the high-level ODEPACK drivers’ workspace and error reporting, structural changes during continuation for the sparse, implicit and Krylov drivers, and standalone simulation-reader helpers. The original `COSMOS` and `MB` model initializers are commented out at the pinned revision.
+Open comparisons include the high-level ODEPACK drivers’ workspace and error reporting, structural changes during continuation for sparse and Krylov solvers, reducing the number of active implicit equations, and standalone simulation-reader helpers. The original `COSMOS` and `MB` model initializers are commented out at the pinned revision.
 
 Several simulation readers have been compared using generated snapshots. The model rows identify the comparisons that also use a distributed data file. Researchers evaluating a different simulation export can use those rows to check the format and the observables covered.
 
