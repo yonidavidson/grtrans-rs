@@ -226,6 +226,9 @@
     "koral_bins_3.txt": {
       "sha256": "597f4c57984ddcd6e09b486fe96489fb30b980cbf33aab4ad517f1760fdc0b57"
     },
+    "koral_dumps.txt": {
+      "sha256": "7b3d9fabebd61541f7f0a07500f576b403dfd555c341110b8c1e34911ed361a8"
+    },
     "koral_headers.txt": {
       "sha256": "35ccb8470eb061fde3521cadfab6e0b01fd43c3010c9d9acca84703162e831c8"
     },

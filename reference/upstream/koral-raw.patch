@@ -1,0 +1,17 @@
+--- a/fluid_model_koral.f90
++++ b/fluid_model_koral.f90
+@@ -346 +346 @@
+-             dlen=41+nrelbin;
++             dlen=42+nrelbin;
+--- a/fluid_model_koral3d.f90
++++ b/fluid_model_koral3d.f90
+@@ -409 +409 @@
+-        shortfile = .TRUE.
++        ! The reference program sets the module variable shortfile.
+@@ -413 +413 @@
+-             dlen=41+nrelbin;
++             dlen=42+nrelbin;
+@@ -476 +476,2 @@
+-             gdet(1+i*nelem:(i+1)*nelem)=(data(gdetpos,:))
++             gdet(1+i*nelem:(i+1)*nelem)=0d0
++             if (.not.shortfile) gdet(1+i*nelem:(i+1)*nelem)=data(gdetpos,:)
