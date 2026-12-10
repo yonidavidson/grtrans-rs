@@ -238,24 +238,20 @@ pub fn radtrans_integrate_delo(
             let e = (-delta[k]).exp();
             let f = 1.0 - e;
             let g = (1.0 - (1.0 + delta[k]) * e) / delta[k];
-            let sp: [f64; 4] = [
-                j[k][0] / a[k][0],
-                j[k][1] / a[k][0],
-                j[k][2] / a[k][0],
-                j[k][3] / a[k][0],
-            ];
-            let sp1: [f64; 4] = [
-                j[k + 1][0] / a[k + 1][0],
-                j[k + 1][1] / a[k + 1][0],
-                j[k + 1][2] / a[k + 1][0],
-                j[k + 1][3] / a[k + 1][0],
-            ];
-            let mut kp = k0;
-            let mut kp1 = k1;
+            // At a vacuum endpoint, linearly interpolated j and K vanish
+            // together. Their ratios to alpha_I approach the material-side
+            // ratios. Use this limit only when all coefficients vanish.
+            let vacuum = |i: usize| a[i] == [0.0; 4] && rho[i] == [0.0; 3] && j[i] == [0.0; 4];
+            let near = if vacuum(k) { k + 1 } else { k };
+            let far = if vacuum(k + 1) { k } else { k + 1 };
+            let sp = j[near].map(|v| v / a[near][0]);
+            let sp1 = j[far].map(|v| v / a[far][0]);
+            let mut kp = karr[near];
+            let mut kp1 = karr[far];
             for i in 0..4 {
                 for q in 0..4 {
-                    kp[i][q] /= a[k][0];
-                    kp1[i][q] /= a[k + 1][0];
+                    kp[i][q] /= a[near][0];
+                    kp1[i][q] /= a[far][0];
                 }
                 kp[i][i] -= 1.0;
                 kp1[i][i] -= 1.0;
@@ -531,5 +527,27 @@ pub fn integrate(
         }
         Method::Lsoda => lsoda::integrate_lsoda(s, j, &a, &rho, tau, oatol, ortol, hmax),
         Method::LsodaSph => lsoda::integrate_spherical(s, j, kcoef, tau, oatol, ortol, hmax),
+    }
+}
+
+#[cfg(test)]
+mod vacuum_tests {
+    use super::radtrans_integrate_delo;
+
+    #[test]
+    fn thick_interval_with_a_vacuum_endpoint_matches_the_slab_solution() {
+        // j and alpha increase together from zero, so S=j/alpha is constant.
+        let source = [2.0, 0.2, -0.1, 0.03];
+        for material in [0, 1] {
+            let mut j = [[0.0; 4]; 2];
+            let mut alpha = [[0.0; 4]; 2];
+            alpha[material][0] = 4.0;
+            j[material] = source.map(|s| 4.0 * s);
+            let history =
+                radtrans_integrate_delo(&[1.0, 0.0], &[0.0, 2.0], &j, &alpha, &[[0.0; 3]; 2], 0.01);
+            for (i, s) in source.into_iter().enumerate() {
+                assert!((history[1][i] - s * (1.0 - (-2.0_f64).exp())).abs() < 1e-14);
+            }
+        }
     }
 }

@@ -45,6 +45,10 @@ pub mod model {
     pub const TOY: i32 = 21;
     pub const KORAL: i32 = 22;
     pub const KORALNTH: i32 = 23;
+    pub const KORAL3D: i32 = 25;
+    pub const KORAL3D_DISK: i32 = 26;
+    pub const KORAL3D_TOPJET: i32 = 27;
+    pub const KORAL3D_BOTJET: i32 = 28;
     pub const IHARM: i32 = 29;
 }
 
@@ -285,6 +289,7 @@ pub struct Fluid {
     pub p: Vec<f32>,
     pub bmag: Vec<f32>,
     pub rho2: Vec<f32>,
+    pub be: Vec<f32>,
     /// per-point flux table for PHATDISK (point-major, freq-fastest)
     pub fnu: Vec<f32>,
     /// frequency grid for PHATDISK / INTERP
@@ -310,6 +315,7 @@ impl Fluid {
             p: Vec::new(),
             bmag: Vec::new(),
             rho2: Vec::new(),
+            be: Vec::new(),
             fnu: Vec::new(),
             freq_tab: Vec::new(),
             u: Vec::new(),
@@ -347,8 +353,17 @@ pub fn initialize_fluid_model(loaded: &LoadedFluid, nup: usize) -> Fluid {
             f.p = vec![0.0; nup];
             f.rho2 = vec![0.0; nup];
         }
-        "KORAL" | "KORALNTH" => {
-            f.model = model::KORAL;
+        "KORAL" | "KORALNTH" | "KORAL3D" | "KORAL3D_DISK" | "KORAL3D_TOPJET" | "KORAL3D_BOTJET" => {
+            f.model = match loaded.name.as_str() {
+                "KORAL3D" => model::KORAL3D,
+                "KORAL3D_DISK" => model::KORAL3D_DISK,
+                "KORAL3D_TOPJET" => model::KORAL3D_TOPJET,
+                "KORAL3D_BOTJET" => model::KORAL3D_BOTJET,
+                _ => model::KORAL,
+            };
+            if f.model != model::KORAL {
+                f.be = vec![0.0; nup];
+            }
             f.bmag = vec![0.0; nup];
             f.p = vec![0.0; nup];
         }
@@ -425,6 +440,10 @@ pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<Loa
             state: ModelState::Sphacc,
         },
         "HARM" if args.nt != 1 => load_harm_series(args)?,
+        "KORAL3D" | "KORAL3D_DISK" | "KORAL3D_TOPJET" | "KORAL3D_BOTJET" => LoadedFluid {
+            name: fname.to_string(),
+            state: ModelState::Koral(Arc::new(koral::Series::load_volume(args, a)?)),
+        },
         "KORAL" | "KORALNTH" => LoadedFluid {
             name: fname.to_owned(),
             state: ModelState::Koral(Arc::new(koral::Series::load(args, a, fname == "KORALNTH")?)),
@@ -591,7 +610,7 @@ pub fn get_fluid_vars(
             powerlaw::get_powerlaw_fluidvars(state, x, a as f32, f);
         }
         (ModelState::HarmSeries(window), model::HARM) => window.fluid_vars(x, a as f32, f),
-        (ModelState::Koral(window), model::KORAL) => window.fluid_vars(x, a as f32, f),
+        (ModelState::Koral(window), _) => window.fluid_vars(x, a as f32, f),
         (ModelState::Harm3dSeries(window), model::HARM3D) => window.fluid_vars(x, a as f32, f),
         (ModelState::Harm3d(data), model::HARM3D) => data.fluid_vars(x, a as f32, f),
         (ModelState::Harm(data), model::HARM) => {
@@ -670,7 +689,11 @@ pub fn convert_fluid_vars(
             let (ncgs, ncgsnth, bcgs, tcgs) = toy::convert_toy(f);
             (ncgs, ncgsnth, bcgs, tcgs)
         }
-        model::KORAL => koral::convert(f, sp),
+        model::KORAL
+        | model::KORAL3D
+        | model::KORAL3D_DISK
+        | model::KORAL3D_TOPJET
+        | model::KORAL3D_BOTJET => koral::convert(f, sp),
         model::HARM3D => harm3d::convert(f, sp),
         model::HARM => {
             // convert_fluidvars_harm: scale_sim_units + monika_e with

@@ -2,7 +2,7 @@
 import numpy as np
 
 
-def write_snapshot(directory, index, binned):
+def write_snapshot(directory, index, binned, volume=False):
     nx, ny = 12, 20
     spin, offset, h, a, b, p = .9375, .2, .35, .04, .12, 1.25
     x1, x2 = np.meshgrid(np.linspace(np.log(2.5), np.log(200), nx),
@@ -35,8 +35,22 @@ def write_snapshot(directory, index, binned):
     header = f"{index*20} {nx} {ny} {spin} 0 {offset} {h} {a} {b} {p}\n"
     if binned:
         header += f"{bins} 2 4096\n"
+    if volume:
+        # The upstream short-file layout puts azimuth outermost, polar angle innermost.
+        nphi = 8
+        azimuths = (np.arange(nphi)+.5)*2*np.pi/nphi - np.pi
+        cube = np.zeros((nphi,nx,ny,23))
+        for plane, phi in zip(cube,azimuths):
+            plane[...,3:9] = np.stack((x1,x2,np.full_like(r,phi),r,th,np.full_like(r,phi)),axis=-1)
+            plane[...,9] = data[...,9]*(1+.28*np.sin(phi))
+            plane[...,11:15] = data[...,11:15]
+            plane[...,15:19] = data[...,24:28]*(1+.15*np.cos(phi))
+            plane[...,20] = data[...,32]*(1+.1*np.cos(phi))
+            plane[...,21] = .06+.035*np.sin(phi)+.02*np.cos(th)
+        data = cube
+        header = f"{index*20} {nx} {ny} {nphi} {spin} 0 {offset} {h} {a} {b} {p}\n"
     (directory / "header").write_text(header)
-    with (directory / f"dump{index:03}").open("w") as f:
+    with (directory / f"dump{index:0{4 if volume else 3}}").open("w") as f:
         f.write(header)
         np.savetxt(f, data.reshape(-1,data.shape[-1]),fmt="%.14e")
 
@@ -71,6 +85,28 @@ def check_koral(root):
                     error = np.abs(image.transpose(2,0,1)-ref).sum(axis=1) / np.abs(ref).sum(axis=1)
                     assert np.all(error < 1e-5), (model, mode, nt, error)
                     offset += channels
+
+        for index in range(39, 43):
+            write_snapshot(directory, index, False, volume=True)
+        volume_cases = [
+            ("KORAL3D", "RHO", -1, 1), ("KORAL3D", "POLSYNCHTH", -1, 3),
+            ("KORAL3D", "POLSYNCHTH", 4, 1),
+        ]
+        for model in ("KORAL3D_DISK", "KORAL3D_TOPJET", "KORAL3D_BOTJET"):
+            volume_cases.extend((model, mode, -1, 1) for mode in ("RHO", "POLSYNCHTH"))
+        for model, mode, gmin, frames in volume_cases:
+            channels = 1 if mode == "RHO" else 4
+            options = dict(params, fname=model, ename=mode, gmin=gmin, nvals=channels,
+                           nt=frames, fnt=2 if frames>1 else 1, dt=20.)
+            _, image, _ = gt.run_image(**options)
+            filename = f"{model.lower()}_{mode.lower()}_{gmin}_{frames}.txt"
+            ref = np.loadtxt(root/"reference/fixtures/fortran"/filename).reshape(frames,16,channels)
+            assert image.shape == (16,channels,frames)
+            scale = np.abs(ref).sum(axis=1)
+            assert np.all(scale > 0)
+            error = np.abs(image.transpose(2,0,1)-ref).sum(axis=1)/scale
+            assert np.all(error < 1e-5), (model,mode,gmin,error)
+        write_snapshot(directory, 40, True)
 
         opts = {**params, "fname":"KORALNTH", "ename":"BINS", "nvals":1, "fnt":1, "nt":1}
         for overrides,message in [({"nvals":4},"nvals=1"), ({"fname":"KORAL"},"KORALNTH"),
