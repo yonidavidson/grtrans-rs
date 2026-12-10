@@ -337,6 +337,12 @@
     "namelist_thindisk.txt": {
       "sha256": "ad325cece19d02004815df3a621ee04543f47aafd9c7f4e12c854b472c574c90"
     },
+    "numdisk_samples.txt": {
+      "sha256": "c3251df3d33bff479c874d72f7d6c73bc33c39dd71d7dfa5930f55d2ed7d272d"
+    },
+    "numdisk_table.txt": {
+      "sha256": "fe49b99b32eed60d64e1418d7d14cf576c34e5da6cb9749e7b80a6ec9121b72a"
+    },
     "ode_failure_component.txt": {
       "sha256": "78b2c390c79e11ed7f8e3ee98112ac298cb58f2d12b4aec8d34f22756603bd1c"
     },
