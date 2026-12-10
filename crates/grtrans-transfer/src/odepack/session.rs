@@ -164,6 +164,30 @@ impl<const N: usize> OdeSession<N> {
         options: Options,
         strategy: Strategy,
     ) -> Result<Self, SolverError> {
+        Self::initialize_with_step(
+            initial_derivative,
+            start,
+            y,
+            first_target,
+            rtol,
+            atol,
+            options,
+            strategy,
+            None,
+        )
+    }
+
+    pub(super) fn initialize_with_step(
+        initial_derivative: impl FnOnce() -> Result<[f64; N], SolverError>,
+        start: f64,
+        y: [f64; N],
+        first_target: f64,
+        rtol: [f64; N],
+        atol: [f64; N],
+        options: Options,
+        strategy: Strategy,
+        estimate: Option<&dyn Fn(&[f64; N], &[f64; N]) -> (f64, usize)>,
+    ) -> Result<Self, SolverError> {
         let delta = first_target - start;
         if N == 0
             || !start.is_finite()
@@ -189,26 +213,31 @@ impl<const N: usize> OdeSession<N> {
         let w = weights(&y, &rtol, &atol)?;
         let rhs = initial_derivative()?;
         let mut h = options.initial_step;
+        let mut extra_calls = 0;
         if h == 0. {
             let scale = start.abs().max(first_target.abs());
             if delta.abs() < 2. * f64::EPSILON * scale {
                 return Err(SolverError::InvalidInput);
             }
-            let mut tol = rtol.iter().copied().fold(0., f64::max);
-            if tol == 0. {
-                for i in 0..N {
-                    if y[i] != 0. {
-                        tol = tol.max(atol[i] / y[i].abs());
+            if let Some(estimate) = estimate {
+                (h, extra_calls) = estimate(&rhs, &w);
+            } else {
+                let mut tol = rtol.iter().copied().fold(0., f64::max);
+                if tol == 0. {
+                    for i in 0..N {
+                        if y[i] != 0. {
+                            tol = tol.max(atol[i] / y[i].abs());
+                        }
                     }
                 }
+                tol = tol.clamp(100. * f64::EPSILON, 0.001);
+                let der = strategy.norm(&rhs, &w);
+                h = (1. / (tol * scale * scale) + tol * der.powi(2))
+                    .sqrt()
+                    .recip()
+                    .min(delta.abs())
+                    .copysign(delta);
             }
-            tol = tol.clamp(100. * f64::EPSILON, 0.001);
-            let der = strategy.norm(&rhs, &w);
-            h = (1. / (tol * scale * scale) + tol * der.powi(2))
-                .sqrt()
-                .recip()
-                .min(delta.abs())
-                .copysign(delta);
         }
         if options.max_step > 0. && h.abs() / options.max_step > 1. {
             h /= h.abs() * (1. / options.max_step);
@@ -216,16 +245,18 @@ impl<const N: usize> OdeSession<N> {
         if h == 0. || !h.is_finite() {
             return Err(SolverError::StepFailed);
         }
+        let mut state = Stepper::new(
+            start,
+            h,
+            options.max_step,
+            y,
+            rhs,
+            options.bandwidth,
+            strategy,
+        );
+        state.rhs_calls += extra_calls;
         Ok(Self {
-            state: Stepper::new(
-                start,
-                h,
-                options.max_step,
-                y,
-                rhs,
-                options.bandwidth,
-                strategy,
-            ),
+            state,
             rtol,
             atol,
             max_steps: options.max_steps,

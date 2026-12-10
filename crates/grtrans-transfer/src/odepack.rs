@@ -15,7 +15,7 @@ pub use implicit::{
     ResidualJacobian, ResidualPurpose,
 };
 pub use krylov::{
-    KrylovMethod, KrylovOptions, KrylovStats, KrylovSystem, Lsodpk, PreconditionerError,
+    KrylovMethod, KrylovOptions, KrylovStats, KrylovSystem, Lsodkr, Lsodpk, PreconditionerError,
     Preconditioning, SolveSide,
 };
 mod sparse;
@@ -299,6 +299,7 @@ struct Stepper<const N: usize> {
     sparse: Option<Box<sparse::SparseState>>,
     implicit_stats: Option<SparseStats>,
     krylov_stats: Option<KrylovStats>,
+    corrector_switch: Option<krylov::CorrectorSwitch>,
     bandwidth: Option<(usize, usize)>,
     refresh: bool,
     last_jac: usize,
@@ -376,6 +377,7 @@ impl<const N: usize> Stepper<N> {
             sparse: None,
             implicit_stats: None,
             krylov_stats: None,
+            corrector_switch: None,
             bandwidth,
             refresh: matches!(
                 strategy,
@@ -804,6 +806,9 @@ impl<const N: usize> Stepper<N> {
         let start = self.time;
         let mut failures = 0;
         let mut convergence_failures = 0;
+        if let Some(s) = &mut self.corrector_switch {
+            s.failure = 0;
+        }
         if let Some(s) = self.sparse.as_mut() {
             s.failure = 0;
         }
@@ -824,6 +829,9 @@ impl<const N: usize> Stepper<N> {
                 self.refresh = true;
                 if let Some(s) = &mut self.krylov_stats {
                     s.nonlinear_failures += 1;
+                }
+                if let Some(s) = &mut self.corrector_switch {
+                    s.failure = 2;
                 }
                 if matches!(result, Err(SolverError::Preconditioner)) {
                     return Err(SolverError::Preconditioner);
@@ -853,6 +861,9 @@ impl<const N: usize> Stepper<N> {
             }
             if error <= 1.0 {
                 self.steps += 1;
+                if let Some(s) = &mut self.corrector_switch {
+                    s.accept_step();
+                }
                 self.last_step = self.h;
                 self.last_method = self.method;
                 self.last_order = self.order;
