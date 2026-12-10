@@ -31,6 +31,75 @@ impl Map {
     }
 }
 
+/// Full MB09-format grid, in the x1-fastest order used by both Fortran readers.
+#[derive(Debug)]
+pub struct CoordinateGrid {
+    pub dimensions: [usize; 3],
+    /// x1, x2 and x3 at every cell, including nonseparable grids.
+    pub coordinates: [Vec<f64>; 3],
+}
+
+// Borrow ordinary records. Assemble a buffer only for a split logical record.
+pub(super) struct CoordinateRecords<'a> {
+    records: Records<'a>,
+    dimensions: [usize; 3],
+    cells: usize,
+    components: [std::borrow::Cow<'a, [u8]>; 3],
+}
+
+impl<'a> CoordinateRecords<'a> {
+    pub(super) fn read(bytes: &'a [u8]) -> io::Result<Self> {
+        Self::with_order(bytes, true).or_else(|_| Self::with_order(bytes, false))
+    }
+
+    fn with_order(bytes: &'a [u8], little: bool) -> io::Result<Self> {
+        let mut records = Records::with_endian(bytes, little);
+        let header = records.logical_prefix(12)?;
+        let words = header.as_chunks::<4>().0;
+        let dimensions = std::array::from_fn(|i| records.u32(words[i]) as usize);
+        if dimensions.iter().any(|&n| n > i32::MAX as usize) {
+            return Err(invalid("invalid simulation grid dimensions"));
+        }
+        let cells = dimensions
+            .into_iter()
+            .try_fold(1usize, usize::checked_mul)
+            .ok_or_else(|| invalid("grid size overflow"))?;
+        let length = cells
+            .checked_mul(8)
+            .ok_or_else(|| invalid("grid size overflow"))?;
+        let components = [
+            records.logical_prefix(length)?,
+            records.logical_prefix(length)?,
+            records.logical_prefix(length)?,
+        ];
+        Ok(Self {
+            records,
+            dimensions,
+            cells,
+            components,
+        })
+    }
+}
+
+impl CoordinateGrid {
+    /// Read a sequential grid with four-byte record markers in either byte order.
+    /// Each logical coordinate record contains one double per cell. Fortran
+    /// discards any remaining values at the end of that logical record.
+    pub fn read(bytes: &[u8]) -> io::Result<Self> {
+        let input = CoordinateRecords::read(bytes)?;
+        Ok(Self {
+            dimensions: input.dimensions,
+            coordinates: input.components.map(|part| {
+                part.as_chunks::<8>()
+                    .0
+                    .iter()
+                    .map(|&w| input.records.f64(w))
+                    .collect()
+            }),
+        })
+    }
+}
+
 #[derive(Debug)]
 pub(super) struct Grid {
     map: Map,
@@ -40,25 +109,21 @@ pub(super) struct Grid {
 }
 impl Grid {
     pub fn read(path: &str, map: Map) -> io::Result<Self> {
-        Self::from_records(&fs::read(path)?, map)
+        Self::from_coordinates(CoordinateRecords::read(&fs::read(path)?)?, map)
     }
-    pub fn from_records(bytes: &[u8], map: Map) -> io::Result<Self> {
-        let mut records = Records::new(bytes, 12)?;
-        let words = records.record(12)?.as_chunks::<4>().0;
-        let dims: [usize; 3] = std::array::from_fn(|i| records.u32(words[i]) as usize);
+    pub(super) fn from_coordinates(input: CoordinateRecords<'_>, map: Map) -> io::Result<Self> {
+        let CoordinateRecords {
+            records,
+            dimensions: dims,
+            cells,
+            components,
+        } = input;
         if dims.iter().any(|&n| n < 2) {
             return Err(invalid("grid needs at least two cells per axis"));
         }
-        let cells = dims
-            .into_iter()
-            .try_fold(1usize, usize::checked_mul)
-            .ok_or_else(|| invalid("grid size overflow"))?;
-        let length = cells
-            .checked_mul(8)
-            .ok_or_else(|| invalid("grid size overflow"))?;
         let mut axes = [Vec::new(), Vec::new(), Vec::new()];
         for (axis, stride) in [1, dims[0], dims[0] * dims[1]].into_iter().enumerate() {
-            let words = records.record(length)?.as_chunks::<8>().0;
+            let words = components[axis].as_chunks::<8>().0;
             let values: Vec<_> = (0..dims[axis])
                 .map(|i| records.f64(words[i * stride]))
                 .collect();

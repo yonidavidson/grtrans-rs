@@ -1,7 +1,8 @@
 //! McKinney THICKDISK field-line dumps and simulation grids.
+pub use super::mckinney_grid::CoordinateGrid;
 pub mod diagnostics;
 use super::{
-    mckinney_grid::{Grid, Map},
+    mckinney_grid::{CoordinateRecords, Grid, Map},
     snapshot_window::{SnapshotWindow, TimedSnapshot},
 };
 use crate::fluid::{Fluid, FluidArgs, SourceParams};
@@ -219,9 +220,9 @@ impl Geometry {
     fn read(path: &str, h: &Header) -> Result<Self, String> {
         let map = h.map();
         let data = file(path)?;
-        if data.starts_with(&12u32.to_le_bytes()) || data.starts_with(&12u32.to_be_bytes()) {
-            let grid =
-                Grid::from_records(&data, map).map_err(|e| format!("THICKDISK {path}: {e}"))?;
+        if let Ok(records) = CoordinateRecords::read(&data) {
+            let grid = Grid::from_coordinates(records, map)
+                .map_err(|e| format!("THICKDISK {path}: {e}"))?;
             if grid.axes.each_ref().map(|v| v.len()) != h.dims {
                 return Err("THICKDISK grid dimensions differ from dump".into());
             }

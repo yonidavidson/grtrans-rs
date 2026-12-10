@@ -57,6 +57,24 @@ def write_mb09(directory, index, endian="<"):
         record(dump, fields.astype(endian + "f4").tobytes())
 
 
+def split_grid_records(source, destination, endian):
+    """Re-encode each grid record with padding and chained four-byte markers."""
+    with source.open("rb") as inp, destination.open("wb") as out:
+        while marker := inp.read(4):
+            size, = struct.unpack(endian + "i", marker)
+            payload = inp.read(size) + bytes(8)
+            assert inp.read(4) == marker
+            # Split the header too, and cross f64 boundaries in the coordinates.
+            block = 7 if size == 12 else 1021
+            for offset in range(0, len(payload), block):
+                part = payload[offset : offset + block]
+                n = len(part)
+                lead = -n if offset + n < len(payload) else n
+                out.write(struct.pack(endian + "i", lead))
+                out.write(part)
+                out.write(struct.pack(endian + "i", -n if offset else n))
+
+
 def check_mb09(root):
     from pathlib import Path
     from tempfile import TemporaryDirectory
@@ -116,6 +134,12 @@ def check_mb09(root):
                     ref
                 ).sum(axis=1)
                 assert np.all(error < 2e-6), (mode, frames, error)
+            split = directory / "split_grid"
+            split_grid_records(directory / "grid", split, endian)
+            density = dict(opts, ename="RHO", nvals=1)
+            _, ordinary, _ = gt.run_image(**density)
+            _, chained, _ = gt.run_image(**dict(density, fgfile=str(split)))
+            np.testing.assert_array_equal(chained, ordinary)
             jet, wind = gt.mb09_jet_wind_power(
                 str(directory / "grid"), str(directory / "dump"), 40, 0.9375
             )
