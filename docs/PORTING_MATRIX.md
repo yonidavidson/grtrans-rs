@@ -206,6 +206,12 @@ A nonzero step can round the next mesh time to the current time in floating-poin
 
 On the equation y′ = 1 starting at t = 2⁵⁰ with |H₀| = 2⁻¹², 80 returns matched Fortran exactly on Linux. The comparison exercises DLSODA, DLSODE, DLSODAR and DLSODPK in both integration directions. It checks mesh and output times, state, accepted and proposed step size, evaluation counts, integration orders, warning counts, and retry after excess work. Link the native driver against the pinned `odepack_aux.o` with OpenMP to reproduce the fixture. [Native driver](../reference/upstream/ode_time_resolution.f90) · [Rust regression](../crates/grtrans-transfer/tests/ode_time_resolution.rs)
 
+### Fixed-method workspace limits
+
+Use `dlsode_work_lengths` for the real and integer word counts reported in IWORK(17:18). The optional `set_dlsode_work_lengths` applies those capacities to initial or continued fixed-method sessions. An undersized array produces `InvalidInput` (ISTATE=−3). The setter checks pending configuration changes as well. If a new Jacobian layout or order raises the requirement, increase the capacity before changing the configuration. An unsuccessful request preserves the last accepted solver history.
+
+The four-equation reference exercises all 12 DLSODE method flags. It checks exact, oversized and one-word-short allocations independently for both work arrays, before the first step and after interpolation. All required sizes, 48 rejections, accepted step counts and returned states matched Fortran across 120 returns on Linux. Link the reference driver with `odepack_aux.o` and `-fopenmp` at c76cb11 to regenerate `dlsode_workspace.txt`. [Fortran driver](../reference/upstream/dlsode_workspace.f90) · [Rust comparison](../crates/grtrans-transfer/tests/dlsode_workspace.rs)
+
 ### Fixed-method DLSODE
 
 Call `grtrans_transfer::odepack::dlsode` with the same state, tolerance and step options, plus `Method::Adams` or `Method::Bdf` and an `Iteration`. Functional iteration corresponds to MF=10/20. Chord iteration uses the full or banded Jacobian supplied by the system, or finite differences, for MF=11/12/14/15 and 21/22/24/25. Diagonal iteration implements MF=13/23. Fixed-method runs use the original weighted root-mean-square norm and corrector convergence test.
