@@ -4,6 +4,9 @@
     "analytic_conversions.txt": {
       "sha256": "cfed7cda3026ea724610ee484a9da88d838a1231426b542d1db78026c39b08eb"
     },
+    "analytic_fluid_dispatch.txt": {
+      "sha256": "3d8ba90878ae36bb8738b40b36661c2edd01c17b1c1d491807bc1c9f4acd4fe5"
+    },
     "analytic_profiles.txt": {
       "sha256": "adda7e2585f6e4a9b9862fc79ff5d446eb3b82e3d786e107cb30befbe1a84b22"
     },
@@ -114,6 +117,9 @@
     },
     "fits_readback.txt": {
       "sha256": "8776469783a41b42ee29ed4e3d1193f250c2d0aca9ea25404df2d3b30a54aa1e"
+    },
+    "fluid_arguments.txt": {
+      "sha256": "eb2e35f9ea91a5b0f8794df24355872940c1561575d79765ce09ac3e575f6e72"
     },
     "fluid_emission_conversion.txt": {
       "sha256": "88940b54d5fc5b04847de32367818aaf3ab6805c07e17e18cb9d39dbd62017c8"

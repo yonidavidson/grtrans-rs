@@ -1,0 +1,15 @@
+&geodata nn=1,1,1, gridvals=-1,1,-1,1, nmu=1, mumin=.5, mumax=.5 /
+&fluiddata nmdot=1, mdotmin=1, mdotmax=1, sigcut=9.3d16 /
+&emisdata nfreq=1, fmin=1, fmax=1, mbh=4.125d6, nweights=1, delta=1 /
+&general /
+&harm
+ fdfile='disk/0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789.dat',
+ fhfile='header with spaces', fgfile='grid record  ', fsim='',
+ fnt=17, findf=-19, fnfiles=23, fjonfix=3, foffset=-2147483648, fdindf=5, fmagcrit=7, fscalefac=.23046875 /
+&analytic
+ fnw=29, fnfreq_tab=31, fnr=2147483647, fbl06=-11,
+ frspot=1.0625, fr0spot=2.125, fn0spot=3.1875, ftscl=4.25, frscl=5.3125,
+ fwmin=6.375d-27, fwmax=7.4375d24, ffmin=8.5d11, ffmax=9.5625d18, frmax=10.625,
+ fsigt=11.6875, ffcol=12.75, fmdot=13.8125, fnscl=14.875, fnnthscl=15.9375,
+ fnnthp=16.0625, fbeta=17.125, fnp=-18.1875, ftp=-19.25, frin=20.3125, frout=21.375,
+ fthin=-22.4375, fthout=23.5, fphiin=-24.5625, fphiout=25.625 /

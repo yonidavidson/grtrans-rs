@@ -58,6 +58,25 @@ def check_pgrtrans(root):
         pgrtrans.del_pgrtrans_data()
     assert pgrtrans.ivals is None and pgrtrans.ab is None and pgrtrans.freqs is None
     with TemporaryDirectory() as directory:
+        # The NUMDISK reader receives only the first 40 bytes. The modern API accepts the full path.
+        # Use a relative name so the comparison is independent of the temporary directory path.
+        from contextlib import chdir
+        from shutil import copyfile
+        with chdir(directory):
+            name = "d" * 40
+            copyfile(root/"reference/fixtures/numdisk/phatdiskm8st25.bin", name)
+            disk = dict(params, fname="NUMDISK", ename="BBPOL", nn=[2, 2, 1], i2=4,
+                        nfreq=1, nmu=1, fmin=1.e15, gridvals=[6, 12, 6, 12])
+            _, expected, _ = run_image(**dict(disk, fdfile=name))
+            pgrtrans.grtrans_main(**dict(disk, fdfile=name+".suffix"))
+            try:
+                assert np.any(expected)
+                np.testing.assert_array_equal(pgrtrans.ivals.transpose(1, 0, 2), expected)
+            finally:
+                pgrtrans.del_pgrtrans_data()
+            Path(name).rename(name+".suffix")
+            _, full_path, _ = run_image(**dict(disk, fdfile=name+".suffix"))
+            np.testing.assert_array_equal(full_path, expected)
         for flag in (0,1):
             path=Path(directory)/("camera.fits" if flag else "camera.bin")
             pgrtrans.grtrans_main(**dict(params,cflag=flag,outfile=str(path)))
