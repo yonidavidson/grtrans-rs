@@ -64,6 +64,9 @@
     "fits_images.fits": {
       "sha256": "c32d236440af428507cfd58d8e5559d3644e44778f7e8f3a80075274f1946aee"
     },
+    "fits_readback.txt": {
+      "sha256": "8776469783a41b42ee29ed4e3d1193f250c2d0aca9ea25404df2d3b30a54aa1e"
+    },
     "fluid_planes.txt": {
       "sha256": "5723624fc5b729cdc37789ae8bb94352cd1f23874a87a3bba93113b29025bf84"
     },
