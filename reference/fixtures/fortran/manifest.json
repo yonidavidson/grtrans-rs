@@ -19,6 +19,9 @@
     "dlsode.txt": {
       "sha256": "213f576a80a1e0d0856133194c760cf7ecb8a6984700680273c7e9168e022fa4"
     },
+    "dlsode_changes.txt": {
+      "sha256": "6396667091bf70425606d8501ce50ef0b4f860e647f9d76ce01fd1196c3c3d1f"
+    },
     "dlsodes.txt": {
       "sha256": "9a68a309048c90aa4bf0b957b3edc3b7acf276888cbacaf3b5b372d2d027ac5c"
     },

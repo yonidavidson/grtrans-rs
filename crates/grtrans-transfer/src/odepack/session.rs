@@ -2,6 +2,8 @@
 //! Fortran keeps in common blocks. Cloning it saves a continuation point.
 use super::{Explicit, Iteration, Method, StepProblem, Stepper, Strategy, System};
 use std::fmt;
+mod continuation;
+use continuation::MethodChange;
 mod roots;
 pub use roots::{Lsodar, RootOutput};
 
@@ -24,6 +26,22 @@ impl Default for Options {
             max_steps: 500,
             bandwidth: None,
         }
+    }
+}
+
+impl Options {
+    fn valid_controls<const N: usize>(&self) -> bool {
+        self.max_step.is_finite()
+            && self.max_step >= 0.
+            && self.max_steps > 0
+            && self.bandwidth.is_none_or(|(l, u)| {
+                l < N
+                    && u < N
+                    && l.checked_mul(2)
+                        .and_then(|v| v.checked_add(u + 1))
+                        .and_then(|v| v.checked_mul(N))
+                        .is_some()
+            })
     }
 }
 
@@ -118,6 +136,9 @@ pub struct OdeSession<const N: usize> {
     atol: [f64; N],
     max_steps: usize,
     tolerance_scale: Option<f64>,
+    method_change: Option<MethodChange>,
+    // NYH remains the original leading dimension on a reduced-size continuation.
+    history_rows: usize,
 }
 
 pub(super) fn weights<const N: usize>(
@@ -228,16 +249,7 @@ impl<const N: usize> OdeSession<N> {
             || delta == 0.
             || !y.iter().all(|v| v.is_finite())
             || !rtol.iter().chain(&atol).all(|v| v.is_finite() && *v >= 0.)
-            || !(options.max_step.is_finite() && options.max_step >= 0.)
-            || options.bandwidth.is_some_and(|(l, u)| {
-                l >= N
-                    || u >= N
-                    || l.checked_mul(2)
-                        .and_then(|x| x.checked_add(u + 1))
-                        .and_then(|x| x.checked_mul(N))
-                        .is_none()
-            })
-            || options.max_steps == 0
+            || !options.valid_controls::<N>()
             || !options.initial_step.is_finite()
             || options.initial_step * delta < 0.
         {
@@ -294,6 +306,8 @@ impl<const N: usize> OdeSession<N> {
             atol,
             max_steps: options.max_steps,
             tolerance_scale: None,
+            method_change: None,
+            history_rows: N,
         })
     }
 
@@ -343,6 +357,10 @@ impl<const N: usize> OdeSession<N> {
     }
     pub fn last_step(&self) -> f64 {
         self.state.last_step
+    }
+    /// Proposed next step, including its integration direction (RWORK(12)).
+    pub fn next_step(&self) -> f64 {
+        self.state.h
     }
     pub fn order(&self) -> usize {
         self.state.order
@@ -450,17 +468,19 @@ impl<const N: usize> OdeSession<N> {
             if s.steps - prior >= self.max_steps {
                 return Err(SolverError::ExcessWork);
             }
-            if let Some(t) = barrier {
-                if (s.time + s.h * (1. + 4. * f64::EPSILON) - t) * sign > 0. {
-                    self.state
-                        .rescale((t - s.time) * (1. - 4. * f64::EPSILON) / s.h);
-                }
-            }
+            let barrier_ratio = barrier
+                .filter(|&t| (s.time + s.h * (1. + 4. * f64::EPSILON) - t) * sign > 0.)
+                .map(|t| (t - s.time) * (1. - 4. * f64::EPSILON) / s.h);
             let w = weights(&self.state.history[0], &self.rtol, &self.atol)?;
             let scale = self.state.strategy.norm(&self.state.history[0], &w) * f64::EPSILON;
             if scale > 1. {
                 self.tolerance_scale = Some(2. * scale);
                 return Err(SolverError::ExcessAccuracy);
+            }
+            if let Some(change) = self.method_change.take() {
+                self.apply_method_change(change, &w, barrier_ratio);
+            } else if let Some(ratio) = barrier_ratio {
+                self.state.rescale(ratio);
             }
             self.state.step(problem, &w)?;
         }
