@@ -18,6 +18,16 @@ pub enum SparseCorrector {
     Diagonal,
 }
 
+impl SparseCorrector {
+    pub(in crate::odepack) fn iteration(self) -> Iteration {
+        match self {
+            Self::Functional => Iteration::Functional,
+            Self::Diagonal => Iteration::Diagonal,
+            Self::Analytic | Self::Numerical => Iteration::Chord,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct SparseStats {
     pub nonzeros: usize,
@@ -28,12 +38,13 @@ pub struct SparseStats {
 }
 
 impl SparseSource {
-    fn discover<const N: usize>(
+    pub(in crate::odepack) fn discover<const N: usize>(
         self,
         system: &impl System<N>,
         t: f64,
         y: &[f64; N],
         w: &[f64; N],
+        initial: bool,
     ) -> Result<SparsePattern, SolverError> {
         let (analytic, threshold) = match self {
             Self::Supplied(p) if p.columns().len() == N => return Ok(p),
@@ -44,8 +55,11 @@ impl SparseSource {
         if !threshold.is_finite() || threshold < 0. {
             return Err(SolverError::InvalidInput);
         }
-        let mut trial =
-            std::array::from_fn(|i| y[i] + (1. + 1. / (i + 2) as f64) * (1. / w[i]).copysign(y[i]));
+        let mut trial = if initial {
+            std::array::from_fn(|i| y[i] + (1. + 1. / (i + 2) as f64) * (1. / w[i]).copysign(y[i]))
+        } else {
+            *y
+        };
         let base = system.rhs(t, &trial);
         let mut columns = Vec::with_capacity(N);
         for j in 0..N {
@@ -84,7 +98,7 @@ pub(in crate::odepack) struct SparseState {
     pub(in crate::odepack) stats: SparseStats,
 }
 impl SparseState {
-    fn new(pattern: SparsePattern, analytic: bool) -> Self {
+    pub(in crate::odepack) fn new(pattern: SparsePattern, analytic: bool) -> Self {
         let analysis = pattern.analyze();
         let (lower_nonzeros, upper_nonzeros) = analysis.factor_nonzeros();
         let stats = SparseStats {
@@ -126,7 +140,8 @@ impl SparseState {
     ) -> Option<SparseLu> {
         let scale = -hl;
         let small = 1000. * f64::EPSILON;
-        self.current = steps == 0
+        self.current = self.scale == 0.
+            || steps == 0
             || steps >= self.last_build + 50
             || self.failure == 2
             || (self.failure == 1 && (ratio - 1.).abs() < 0.2)
@@ -215,17 +230,14 @@ pub fn dlsodes<const N: usize>(
     if options.bandwidth.is_some() {
         return Err(SolverError::InvalidInput);
     }
-    let iteration = match corrector {
-        SparseCorrector::Functional => Iteration::Functional,
-        SparseCorrector::Diagonal => Iteration::Diagonal,
-        _ => Iteration::Chord,
-    };
+    let iteration = corrector.iteration();
     let mut solver = dlsode(
         system, start, y, target, rtol, atol, options, method, iteration,
     )?;
+    solver.saved_sparse = Some(SparseStats::default());
     if iteration == Iteration::Chord {
         let w = super::super::session::weights(&y, &rtol, &atol)?;
-        let p = source.discover(system, start, &y, &w)?;
+        let p = source.discover(system, start, &y, &w, true)?;
         solver.state.sparse = Some(Box::new(SparseState::new(
             p,
             corrector == SparseCorrector::Analytic,

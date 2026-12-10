@@ -1,0 +1,9 @@
+--- a/opkdmain.f
++++ b/opkdmain.f
+@@ -3246,4 +3246,6 @@
+  90   IWORK(22) = LYH
+       IF (LENRW .GT. LRW) GO TO 617
++C The old numeric matrix is unavailable after sparse preprocessing.
++      NSLJ = NST - MSBJ
+ C Set flag to signal parameter changes to DSTODE. ----------------------
+  92   JSTART = -1

@@ -346,6 +346,9 @@
     "sariaf_scalar_solvers.txt": {
       "sha256": "89f0e778af87a2cc21d15fd1a8dafd086fc0bf58435601638fd79aaa36abdef5"
     },
+    "sparse_changes.txt": {
+      "sha256": "9fe86f49d3578bcce53d83ecf7199ab04b679d0f0f867c5489fb010688665db2"
+    },
     "sparse_matrix.txt": {
       "sha256": "23b518893dc9e06f41ea1ff4805bdc6b8e4075319ebede7a1206c467e9ac5c4a"
     },
@@ -354,6 +357,12 @@
     },
     "sparse_permutations.txt": {
       "sha256": "c71b92714c3044cfb984f504923da8bef95c584ff460ccdd7b1a7669f1520e0b"
+    },
+    "sparse_reductions.txt": {
+      "sha256": "16492dd78263ba7373575c9bb20d8e1788206000ca1d073aaadec7c38c16e066"
+    },
+    "sparse_refreshed_counts.txt": {
+      "sha256": "083d4f383cc2a6b9d34f8f2aa8f954c5fa5eb2e4f4323576634081f77e39a434"
     },
     "sparse_symbolic.txt": {
       "sha256": "3563e2ef5de0e649f2a4956bfec4c5fba5a2dd149d6ef49d7b1e9dabb9c90ff8"

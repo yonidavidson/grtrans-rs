@@ -2,28 +2,28 @@ use grtrans_transfer::odepack::{
     dlsodes, Method, Options, SparseCorrector, SparsePattern, SparseSource, System, Task,
 };
 const N: usize = 8;
-struct Problem(f64);
-fn coupling(i: usize, j: usize) -> f64 {
+struct Problem(f64, usize);
+fn coupling(i: usize, j: usize, pattern: usize) -> f64 {
     let i = i + 1;
     let j = j + 1;
     if i == j {
         -((i * i) as f64) / 3.
-    } else if (3 * i + 5 * j + i * j) % 7 < 2 {
+    } else if (3 * i + 5 * j + i * j + pattern) % 7 < 2 {
         ((3 * i + j) % 5 + 1) as f64 / 8.
     } else {
         0.
     }
 }
-impl System<N> for Problem {
+impl<const N: usize> System<N> for Problem {
     fn rhs(&self, _: f64, y: &[f64; N]) -> [f64; N] {
         std::array::from_fn(|i| {
             y.iter()
                 .enumerate()
-                .fold(0., |v, (j, &x)| v + self.0 * coupling(i, j) * x)
+                .fold(0., |v, (j, &x)| v + self.0 * coupling(i, j, self.1) * x)
         })
     }
     fn sparse_jacobian_column(&self, _: f64, _: &[f64; N], j: usize) -> Option<[f64; N]> {
-        Some(std::array::from_fn(|i| self.0 * coupling(i, j)))
+        Some(std::array::from_fn(|i| self.0 * coupling(i, j, self.1)))
     }
 }
 #[test]
@@ -31,7 +31,7 @@ fn agrees_with_original_sparse_driver() {
     let mut rows = include_str!("../../../reference/fixtures/fortran/dlsodes.txt").lines();
     let mut worst = 0_f64;
     for dir in [-1., 1.] {
-        let system = Problem(dir);
+        let system = Problem(dir, 0);
         for (m, method) in [(1, Method::Adams), (2, Method::Bdf)] {
             for moss in 0..3 {
                 for (it, corrector) in [
@@ -51,7 +51,9 @@ fn agrees_with_original_sparse_driver() {
                             SparsePattern::new(
                                 (0..N)
                                     .map(|j| {
-                                        (0..N).filter(|&i| i != j && coupling(i, j) != 0.).collect()
+                                        (0..N)
+                                            .filter(|&i| i != j && coupling(i, j, 0) != 0.)
+                                            .collect()
                                     })
                                     .collect(),
                             )
@@ -120,3 +122,6 @@ fn agrees_with_original_sparse_driver() {
     assert!(worst < 1e-8, "maximum absolute state error {worst:e}");
     assert!(rows.next().is_none());
 }
+
+#[path = "dlsodes/continuation.rs"]
+mod continuation;
