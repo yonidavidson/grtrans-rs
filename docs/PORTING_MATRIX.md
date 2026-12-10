@@ -4,10 +4,10 @@ Status legend: **done** = ported and fixture-validated; **ported** = code
 complete, validation pending; **partial** = subset implemented (details);
 **blocked** = documented reason; **n/a** = intentionally not ported.
 
-Per-file line counts: `docs/SOURCE_INVENTORY.md`. Validation evidence:
+The [source inventory](SOURCE_INVENTORY.md#fortran-procedure-inventory) lists definitions and direct comparisons by Fortran file. Validation evidence is in
 `docs/VALIDATION_PLAN.md` and `docs/REFERENCE_RESULTS.md`.
 
-## Core (all validated against Fortran fixtures)
+## Core reference coverage
 
 | Upstream | Rust item | Status | Notes |
 | --- | --- | --- | --- |

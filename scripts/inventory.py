@@ -10,6 +10,7 @@ consistent with the recorded revision (see docs/UPSTREAM.md).
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 from pathlib import Path
 
@@ -44,7 +45,7 @@ META = {
     # ---- emissivity ----------------------------------------------------------
     "emis.f90": ("Emissivity dispatch and blackbody/table models", "BB/FBB, INTERP, RHO, hybrid composition; relativistic invariants; Faraday rotation of coefficients", "grtrans-physics::emissivity", "polsynchemis, math, chandra_tab24, calc_maxjutt, calc_maxcomp"),
     "polsynchemis.f90": ("Polarized synchrotron emission/absorption", "Melrose (1983)/Dexter (2011) coefficients; thermal (Maxwell-Juttner) and power-law distributions; background subtraction (MAXCOMP/MAXJUTT)", "grtrans-physics::polsynch and Python polsynchemis.polsynchemis", "phys_constants, bessel"),
-    "interpolate_aux.f": ("f2py glue", "-", "- (driver only)", "-"),
+    "interpolate_aux.f": ("Include unit for interpolation support", "compiles hunt, polint, polyvl and locate", "grtrans-core", "hunt.f, polint.f, polyvl.f, locate.f"),
     # ---- fluid models --------------------------------------------------------
     "fluid.f90": ("Fluid-model dispatch and geometry of the emitting region", "model selection, coordinate transforms, cgs conversion, source parameters per model", "grtrans-physics::fluid", "class_four_vector, phys_constants, interpolate, kerr, all fluid_model_*"),
     "fluid_model_thindisk.f90": ("NT73/Page-Thorne thin disk", "analytic NT73 solution, Krolik flux function", "grtrans-physics::models::thindisk", "kerr"),
@@ -115,9 +116,156 @@ CATEGORIES = [
 ]
 
 
-def count_lines(path: Path) -> int:
-    with open(path, "rb") as f:
-        return sum(1 for _ in f)
+FORTRAN_SUFFIXES = {".f", ".f90", ".f95", ".for", ".f77"}
+
+
+def read_sources(up: Path, commit: str) -> dict[str, str]:
+    suffixes = FORTRAN_SUFFIXES | {".py"}
+    if not commit:
+        return {p.relative_to(up).as_posix(): p.read_text() for p in up.rglob("*")
+                if p.is_file() and p.suffix.lower() in suffixes}
+    # A compiled checkout can contain generated f2py wrappers and local patches.
+    # Read tracked blobs so the source links and line numbers remain reproducible.
+    names = subprocess.check_output(["git", "ls-tree", "-r", "-z", "--name-only", commit], cwd=up)
+    paths = sorted(name.decode() for name in names.split(b"\0") if name)
+    return {name: subprocess.check_output(["git", "show", f"{commit}:{name}"], cwd=up).decode()
+            for name in paths if Path(name).suffix.lower() in suffixes}
+
+
+# These names have individual comparisons against the original procedures.
+# Add entries with their evidence when an individual check is reconciled.
+DIRECT_CHECKS = {
+    "kerr.f90": [("surf_integral th_integral ph_integral", "crates/grtrans-core/src/kerr.rs")],
+    "bessel.f90": [("besselk besselk0 besselk1 besseli0 besseli1", "crates/grtrans-core/src/bessel.rs")],
+    "geokerr_wrapper.f": [
+        ("rf rc rd rj", "crates/grtrans-geodesics/tests/elliptic_fixture.rs"),
+        ("zroots", "crates/grtrans-geodesics/tests/zroots_fixture.rs"),
+        ("geomu", "crates/grtrans-geodesics/tests/geomu_fixture.rs"),
+        ("geokerr", "crates/grtrans-geodesics/tests/geokerr_fixture.rs"),
+    ],
+    "opkda1.f": [("jgroup odrv cdrv", "crates/grtrans-transfer/tests/sparse_matrix.rs")],
+    "class_geokerr.f90": [("call_geokerr init_pix_data del_pix_data init_geokerr_data del_geokerr_data pixel",
+                            "tests/python/test_geokerr_api.py")],
+    "radtrans_integrate.f90": [
+        ("init_radtrans_integrate_data integrate radtrans_integrate_lsoda radtrans_aux "
+         "radtrans_lsoda_calc_rhs radtrans_lsoda_calc_rhs_npol radtrans_lsoda_calc_rhs_sph "
+         "radtrans_lsoda_calc_jac radtrans_lsoda_calc_jac_npol radtrans_lsoda_calc_jac_sph "
+         "radtrans_integrate_delo radtrans_integrate_formal radtrans_integrate_quadrature "
+         "del_radtrans_integrate_data", "tests/python/test_transfer_session.py"),
+        ("radtrans_rhs_form radtrans_rhs_form_npol radtrans_rhs_form_sph radtrans_jac_form "
+         "radtrans_jac_form_npol radtrans_jac_form_sph radtrans_jac_form_sph_old calc_o "
+         "imatrix_4_single opacity_matrix invert_delo_matrix_thin_single calc_delo_p_thin_single "
+         "calc_delo_q_thin_single invert_delo_matrix_single calc_delo_p_single calc_delo_q_single",
+         "tests/python/test_transfer_operators.py"),
+    ],
+    "opkdmain.f": [(name, f"crates/grtrans-transfer/tests/{test}.rs") for name, test in (
+        ("dlsoda", "odepack_session"), ("dlsode","dlsode"), ("dlsodar","dlsodar"),
+        ("dlsodes","dlsodes"), ("dlsodpk","dlsodpk"), ("dlsodkr","dlsodkr"),
+        ("dlsodi","dlsodi"), ("dlsoibt","dlsoibt"), ("dlsodis","dlsodis"))],
+    "calcgmin.f90": [("calc_gmin_subroutine","tests/python/test_electron_modules.py")],
+    "calc_maxjutt.f90": [("calc_maxjutt_subroutine","tests/python/test_electron_modules.py")],
+    "calc_maxcomp.f90": [("calc_maxcomp_subroutine","tests/python/test_electron_modules.py")],
+    "fluid_model_sariaf.f90": [("init_sariaf sariaf_vals del_sariaf","tests/python/test_electron_modules.py")],
+    "polsynchemis.f90": [
+        ("gxnum gpnum gvnum ganum gapnum gavnum find_inds_gxp interp_gxp del_polsynchpl "
+         "initialize_polsynchpl polsynchpl synchpl polsynchth synchemis synchemisnoabs "
+         "sympolemisth bnu synchbinemis","tests/python/test_polsynchemis.py"),
+    ],
+    "geodesics.f90": [("load_geodesic interp_geo_point get_geo_tabs","crates/grtrans-geodesics/tests/tabulated_ray.rs")],
+    "emis.f90": [("brememisgray select_emissivity_values","crates/grtrans-physics/tests/emis_historical.rs")],
+    "emis_old.f90": [("interpemis select_emissivity_values calc_emissivity rotate_emis invariant_emis "
+                      "invariant_intensity calc_opt_depth emis_model_synchth","crates/grtrans-physics/tests/emis_historical.rs")],
+}
+
+# The readback program prints every field from each of the fourteen original readers.
+for model in ("thindisk", "numdisk", "phatdisk", "hotspot", "schnittman_hotspot", "harm",
+              "harm3d", "harmpi", "iharm", "koral", "koral3d", "mb09", "thickdisk", "ffjet"):
+    module = "hotspot_schnittman" if model == "schnittman_hotspot" else model
+    DIRECT_CHECKS[f"fluid_model_{module}.f90"] = [
+        (f"read_{model}_inputs", "crates/grtrans/tests/model_inputs.rs")
+    ]
+DIRECT_CHECKS["fluid_model_mb09.f90"].append(("calc_mb09_jet_power", "tests/python/test_mb09.py"))
+DIRECT_CHECKS["fluid_model_thickdisk.f90"].append((
+    "calc_thickdisk_mdot calc_thickdisk_jet_power calc_thickdisk_shellavg_properties",
+    "tests/python/test_thickdisk.py",
+))
+
+
+# Match definitions in both fixed- and free-form GRTRANS sources. Interface
+# declarations describe callees. Nested procedures have a distinct qualified name.
+PROCEDURE = re.compile(
+    r"^(?:(?:recursive|pure|elemental|real|integer|logical|complex|double\s+precision)"
+    r"(?:\([^)]*\)|\*\d+)?\s+)*(subroutine|function|program)\s+(\w+)", re.I
+)
+
+
+def definitions(path: str, source: str):
+    scope = []
+    interface = 0
+    for number, line in enumerate(source.splitlines(), 1):
+        if Path(path).suffix.lower() in {".f", ".for", ".f77"} and line[:1].lower() in {"c", "*", "!"}:
+            continue
+        # String literals can contain exclamation marks, semicolons and keywords.
+        line = re.sub('\'(?:\'\'|[^\'])*\'|"(?:""|[^"])*"', "''", line)
+        for part in line.split("!", 1)[0].lower().split(";"):
+            statement = part.strip()
+            if re.match(r"^(?:abstract\s+)?interface\b", statement):
+                interface += 1
+            elif re.match(r"^end\s*interface\b", statement):
+                interface -= 1
+            elif not interface:
+                found = PROCEDURE.match(statement)
+                if found:
+                    scope.append(found[2])
+                    yield "%".join(scope), number
+                elif scope and re.fullmatch(r"end(?:\s*(?:function|subroutine|program)(?:\s+\w+)?)?", statement):
+                    scope.pop()
+
+
+def procedure_inventory(sources: dict[str, str], commit: str) -> list[str]:
+    root = Path(__file__).resolve().parents[1]
+    routines = {name: list(definitions(name, content)) for name, content in sorted(sources.items())
+                if Path(name).suffix.lower() in FORTRAN_SUFFIXES}
+    count = sum(map(len, routines.values()))
+    lines = ["", "## Fortran procedure inventory", "",
+             f"The source contains {count} procedure and program definitions in {len(routines)} Fortran files. "
+             "Interface declarations are excluded. Names containing `%` identify internal procedures. "
+             "Each link points to the definition at the pinned revision.", "",
+             "Each file lists the reference checks reviewed so far. "
+             "An entry under further review may already run through a camera or module regression. "
+             "Individual tests cover the cases described in the linked test and porting matrix.", ""]
+    reconciled = 0
+    for source, procedures in routines.items():
+        index = dict(procedures)
+        if len(index) != len(procedures):
+            raise ValueError(f"ambiguous procedure names in {source}")
+        checked = set()
+        lines.extend([f"<details><summary>{source} ({len(index)} definitions)</summary>", ""])
+        prefix = f"https://github.com/jadexter/grtrans/blob/{commit}/{source}"
+        def link(name):
+            return f"[`{name}`]({prefix}#L{index[name]})" if commit else f"`{name}`"
+        for names, test in DIRECT_CHECKS.get(source, []):
+            if not (root / test).is_file():
+                raise ValueError(f"missing reference test {test}")
+            members = names.split()
+            if not set(members) <= index.keys() or checked.intersection(members):
+                raise ValueError(f"invalid direct-comparison mapping in {source}: {names}")
+            lines.extend([f"Compared by [{Path(test).name}](../{test})", "",
+                          ", ".join(map(link, members)), ""])
+            checked.update(members)
+        reconciled += len(checked)
+        remaining = [n for n in index if n not in checked]
+        if remaining:
+            lines.extend(["Individual evidence under review", "", ", ".join(map(link, remaining)), ""])
+        elif not index:
+            includes = re.findall(r"""^\s*include\s+['"]([^'"]+)['"]""", sources[source], re.I | re.M)
+            lines.extend(["Build unit including " + ", ".join(f"`{v}`" for v in includes) + ".", ""])
+        lines.extend(["</details>", ""])
+    if missing := DIRECT_CHECKS.keys() - routines.keys():
+        raise ValueError(f"sources missing from checkout: {sorted(missing)}")
+    lines.extend([f"The inventory links individual reference checks for {reconciled} of {count} definitions. "
+                  "The README lists scientific feature coverage.", ""])
+    return lines
 
 
 def main() -> int:
@@ -129,37 +277,34 @@ def main() -> int:
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=up,
                             capture_output=True, text=True).stdout.strip()
 
+    sources = read_sources(up, commit)
     lines = []
     lines.append("# GRTRANS source inventory\n")
     lines.append(f"Generated by `scripts/inventory.py` from upstream revision\n`{commit}`. "
-                 "Line counts are computed from the checkout at that revision.\n")
+                 "Line counts and definitions come from the source files at that revision.\n")
     seen = set()
     total = 0
-    unknown = []
     for cat, files in CATEGORIES:
         lines.append(f"\n## {cat}\n")
         lines.append("| File | Lang | LOC | Responsibility | Methods / assumptions | Rust target | Deps |")
         lines.append("| --- | --- | --- | --- | --- | --- | --- |")
         for fn in files:
-            p = up / fn
-            assert p.exists(), fn
-            loc = count_lines(p)
+            loc = len(sources[fn].splitlines())
             total += loc
             seen.add(fn)
             lang = "F90" if fn.endswith(".f90") else ("F77" if fn.endswith(".f") else "Py")
             resp, meth, target, deps = META.get(fn, ("?", "?", "?", "?"))
             lines.append(f"| `{fn}` | {lang} | {loc} | {resp} | {meth} | {target} | {deps} |")
     # any source files not categorized
-    for p in sorted(list(up.glob("*.f90")) + list(up.glob("*.f")) + list(up.glob("*.py"))):
-        if p.name not in seen and p.name not in ("smoke_thindisk.py",):
-            unknown.append(p.name)
+    unknown = sorted(sources.keys() - seen)
     if unknown:
         lines.append("\n## Uncategorized files\n")
         for fn in unknown:
-            loc = count_lines(up / fn)
+            loc = len(sources[fn].splitlines())
             total += loc
             lines.append(f"- `{fn}` ({loc} lines)")
     lines.append(f"\n**Total source lines (categorized Files): {total}**\n")
+    lines.extend(procedure_inventory(sources, commit))
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n")
