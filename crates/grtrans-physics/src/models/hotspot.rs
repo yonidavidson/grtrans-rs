@@ -36,11 +36,18 @@ impl Default for HotspotState {
 
 /// Upstream `init_hotspot` (optional-arg form used by the driver).
 pub fn init_hotspot(state: &mut HotspotState, rs: f64, r0: f64, n0: f64, bl: i32) {
-    state.rspot = rs;
-    state.r0spot = r0;
-    state.n0spot = n0;
+    state.rspot = f64::from(rs as f32);
+    state.r0spot = f64::from(r0 as f32);
+    state.n0spot = f64::from(n0 as f32);
     state.bl06 = bl;
     state.tspot = 0.0;
+}
+
+impl HotspotState {
+    /// Advance the Fortran module's single-precision orbital clock.
+    pub fn advance(&mut self, dt: f32) {
+        self.tspot = f64::from(self.tspot as f32 - dt);
+    }
 }
 
 /// Upstream `hotspot_vals`: returns `(n, b, u, xout)` where `n` is the spot
@@ -55,6 +62,8 @@ pub fn hotspot_vals(
     let np = x0.len();
     let rms = calc_rms(a as f32 as f64) as f32 as f64;
     let dcrit = 8.0;
+    // The density exponent squares default REAL rspot; the cutoff uses a double exponent.
+    let density_width_sq = f64::from((state.rspot as f32).powi(2));
     let bmin = 1e-6;
     let omega = 1.0 / (state.r0spot.powf(1.5) + a);
     // spot position and metric
@@ -95,6 +104,8 @@ pub fn hotspot_vals(
         let hc = (2.0 * r - a * lc) / d;
         let ar = (r * r + a * a).powi(2) - a * a * d * th.sin().powi(2);
         let om = 2.0 * a * r / ar;
+        // Negative field selectors disable the plasma's rotation after the spot position is computed.
+        let omega = if state.bl06 < 0 { 0. } else { omega };
         let safe = m[0] + 2.0 * m[3] * omega + m[9] * omega * omega;
         let omt = if r > rms {
             (1.0 / (r.powf(1.5) + a)).max(om)
@@ -114,7 +125,7 @@ pub fn hotspot_vals(
         // Gaussian density (cut off beyond dcrit)
         let arg = dnorm / (2.0 * state.rspot * state.rspot);
         n[i] = if arg < dcrit {
-            state.n0spot * (-arg).exp()
+            state.n0spot * (-dnorm / 2. / density_width_sq).exp()
         } else {
             0.0
         };

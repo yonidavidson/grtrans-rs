@@ -121,6 +121,12 @@
     "harmpi_mks_small_series.txt": {
       "sha256": "263d3979d4650be4e4c9fbdae0676808711e9c59ad17b85b99b922d8e4bc3554"
     },
+    "hotspot_orbit.txt": {
+      "sha256": "4b8e31c575a67879b7d966bbaf6cbb290b32bdab8c78a91c0463805f26585820"
+    },
+    "hotspot_signed_fields.txt": {
+      "sha256": "f19a9cbcc64c6fb3af031d9ee86bc78f06c9585888d69f4b230b99f637849cf4"
+    },
     "iharm_0_polsynchth_4.txt": {
       "sha256": "20e20382adb63734d16e90e5e5c1d43613ed3b9083cf46261a1df0bae4416a1e"
     },

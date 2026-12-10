@@ -1,7 +1,9 @@
-//! Reproduce the public Fortran test_harm and test_ffjet plane diagnostics.
+//! Reproduce the public HARM, FFJET and HOTSPOT fluid diagnostics.
 use grtrans::inputs::load_model_from_file;
 use grtrans_core::{kerr::calc_rms, FourVector};
-use grtrans_physics::fluid::{get_fluid_vars, initialize_fluid_model, FluidArgs, LoadedFluid};
+use grtrans_physics::fluid::{
+    get_fluid_vars, initialize_fluid_model, FluidArgs, LoadedFluid, ModelState,
+};
 use std::error::Error;
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
@@ -112,13 +114,59 @@ fn output(plane: &Plane, model: &str, spin: f32, dir: &Path) -> io::Result<()> {
     summary.flush()
 }
 
+/// Equatorial density and moving spot coordinates from the public HOTSPOT test.
+fn hotspot_orbit(
+    mut state: grtrans_physics::models::hotspot::HotspotState,
+    spin: f32,
+    out: &mut impl Write,
+) -> io::Result<[f64; 3]> {
+    use grtrans_physics::models::hotspot::hotspot_vals;
+    const NR: usize = 10;
+    const NPH: usize = 50;
+    const NT: usize = 20;
+    let mut points = Vec::with_capacity(NR * NPH);
+    for j in 0..NPH {
+        let phi = j as f32 / (NPH - 1) as f32 * std::f32::consts::TAU;
+        for i in 0..NR {
+            let r = 2. + i as f32 / (NR - 1) as f32 * 10.;
+            points.push(FourVector::flat([
+                0.,
+                r.into(),
+                f64::from(std::f32::consts::FRAC_PI_2),
+                phi.into(),
+            ]));
+        }
+    }
+    writeln!(out, "{NR} {NPH} {NT}")?;
+    record(out, points.iter().map(|v| v.data[1]))?;
+    record(out, points.iter().map(|v| v.data[3]))?;
+    let mut summary = [f32::INFINITY, 0., 0.];
+    for _ in 0..NT {
+        let (density, b, u, spot) = hotspot_vals(&state, &points, &[], spin.into());
+        state.advance(5.);
+        for ((v, b), &n) in u.iter().zip(b).zip(&density) {
+            summary[0] = summary[0].min(n as f32);
+            summary[1] = summary[1].max((v.dot(v) as f32 + 1.).abs());
+            summary[2] = summary[2].max(v.dot(&b).abs() as f32);
+        }
+        record(out, density.into_iter().map(|v| f64::from(v as f32)))?;
+        record(out, spot.iter().map(|v| v.data[1]))?;
+        record(out, spot.iter().map(|v| v.data[3]))?;
+    }
+    Ok(summary.map(f64::from))
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     let model = args.next().unwrap_or_default().to_ascii_lowercase();
     let spin = match model.as_str() {
-        "ffjet" => 0.998_f32,
+        "ffjet" | "hotspot" => 0.998_f32,
         "harm" => 0.9375_f32,
-        _ => return Err("usage: fluid_plane <harm|ffjet> [model.in] [output-directory]".into()),
+        _ => {
+            return Err(
+                "usage: fluid_plane <harm|ffjet|hotspot> [model.in] [output-directory]".into(),
+            )
+        }
     };
     let input = args.next().map(PathBuf::from);
     let dir = PathBuf::from(args.next().unwrap_or_else(|| ".".into()));
@@ -131,6 +179,20 @@ fn main() -> Result<(), Box<dyn Error>> {
         input.as_deref(),
         FluidArgs::default(),
     )?;
+    if let ModelState::Hotspot(state) = loaded.state {
+        if !(-2..=2).contains(&state.bl06) {
+            return Err(
+                "the orbit diagnostic supports bl06 from -2 to 2; ±3 requires photon directions"
+                    .into(),
+            );
+        }
+        let mut out = BufWriter::new(File::create(dir.join("test_hotspot.out"))?);
+        let summary = hotspot_orbit(state, spin, &mut out)?;
+        out.flush()?;
+        let mut unit = BufWriter::new(File::create(dir.join("unit_test_hotspot.out"))?);
+        record(&mut unit, summary)?;
+        return Ok(unit.flush()?);
+    }
     let plane = sample(loaded, spin);
     output(&plane, &model, spin, &dir)?;
     println!(
@@ -144,6 +206,42 @@ fn main() -> Result<(), Box<dyn Error>> {
 mod tests {
     use super::*;
     use grtrans_physics::fluid::try_load_fluid_model;
+
+    #[test]
+    fn reproduces_the_native_hotspot_orbit() {
+        let mut spot = grtrans_physics::models::hotspot::HotspotState::default();
+        grtrans_physics::models::hotspot::init_hotspot(&mut spot, 0.5, 6., 10000., 0);
+        let mut output = Vec::new();
+        let summary = hotspot_orbit(spot, 0.998, &mut output).unwrap();
+        let text = std::str::from_utf8(&output).unwrap();
+        let mut lines = text.lines();
+        assert_eq!(lines.next(), Some("10 50 20"));
+        let frames: Vec<Vec<f64>> = lines
+            .map(|l| l.split_whitespace().map(|v| v.parse().unwrap()).collect())
+            .collect();
+        assert_eq!(frames.len(), 62);
+        assert!(frames.iter().all(|f| f.len() == 500));
+        let fixture = include_str!("../../../reference/fixtures/fortran/hotspot_orbit.txt");
+        for line in fixture.lines() {
+            let mut parts = line.split_whitespace();
+            match parts.next().unwrap() {
+                "summary" => {
+                    for (v, e) in summary.into_iter().zip(parts) {
+                        assert!((v - e.parse::<f64>().unwrap()).abs() < 1e-7);
+                    }
+                }
+                field => {
+                    let k: usize = field.parse().unwrap();
+                    let i: usize = parts.next().unwrap().parse().unwrap();
+                    let expected: f64 = parts.next().unwrap().parse().unwrap();
+                    assert!(
+                        (frames[k][i] - expected).abs() <= 2e-6 * expected.abs().max(1.),
+                        "{k} {i}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn reproduces_the_two_native_fluid_plane_diagnostics() {
