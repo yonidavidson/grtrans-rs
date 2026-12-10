@@ -1,6 +1,6 @@
 //! DLSODES ISTATE=3 sparse matrix preprocessing and history changes.
 use super::{Iteration, Method, OdeSession, Options, SolverError, StepLimits, Strategy, System};
-use crate::odepack::sparse::SparseState;
+use crate::odepack::sparse::{MatrixCapacity, PreprocessPhase, SparseAllocation, SparseState};
 use crate::odepack::{SparseCorrector, SparseSource};
 
 impl<const N: usize> OdeSession<N> {
@@ -38,7 +38,7 @@ impl<const N: usize> OdeSession<N> {
         system: &impl System<N>,
         method: Method,
         corrector: SparseCorrector,
-        source: SparseSource,
+        source: impl Into<SparseAllocation<SparseSource>>,
         options: Options,
         limits: StepLimits,
     ) -> Result<(), SolverError> {
@@ -51,6 +51,19 @@ impl<const N: usize> OdeSession<N> {
         {
             return Err(SolverError::InvalidInput);
         }
+        let (source, real_words) = source.into().change()?;
+        let capacity = MatrixCapacity::check_initial_size(
+            real_words,
+            N,
+            self.history_rows,
+            limits.order(method),
+            PreprocessPhase::Continued {
+                order: self.order(),
+            },
+            corrector,
+            source.moss(),
+            false,
+        )?;
         let previous = self.sparse_stats().unwrap();
         let iteration = corrector.iteration();
         let sparse = if iteration == Iteration::Chord {
@@ -62,6 +75,9 @@ impl<const N: usize> OdeSession<N> {
             };
             let integer_words = source.integer_words();
             let pattern = source.discover(system, self.time(), y, &w, false)?;
+            if let Some(capacity) = capacity {
+                capacity.check_pattern(&pattern)?;
+            }
             let analytic = corrector == SparseCorrector::Analytic;
             let mut matrix = SparseState::new(pattern, analytic, integer_words);
             matrix.stats.factorizations = previous.factorizations;
@@ -85,7 +101,7 @@ impl<const N: usize> OdeSession<N> {
         system: &impl System<M>,
         method: Method,
         corrector: SparseCorrector,
-        source: SparseSource,
+        source: impl Into<SparseAllocation<SparseSource>>,
         options: Options,
         limits: StepLimits,
     ) -> Result<OdeSession<M>, SolverError> {

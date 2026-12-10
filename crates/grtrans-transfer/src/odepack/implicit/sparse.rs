@@ -1,5 +1,6 @@
 //! DIPREPI / DPREPI form the union of the mass and residual Jacobian patterns.
 use super::*;
+use crate::odepack::sparse::{MatrixCapacity, PreprocessPhase, SparseAllocation, SparseCorrector};
 use crate::odepack::StepLimits;
 
 pub enum ImplicitSparseSource<'a, const N: usize> {
@@ -72,6 +73,15 @@ fn union<const N: usize>(
 }
 
 impl<const N: usize> ImplicitSparseSource<'_, N> {
+    fn moss(&self, analytic: bool) -> u8 {
+        let (supplied_mass, analytic_discovery) = match self {
+            Self::Supplied { .. } => return 0,
+            Self::Driver { mass } => (mass.is_some(), analytic),
+            Self::Jacobian { mass, .. } => (mass.is_some(), true),
+            Self::Differences { mass } => (mass.is_some(), false),
+        };
+        1 + u8::from(!analytic_discovery) + 2 * u8::from(supplied_mass)
+    }
     fn integer_words(&self) -> usize {
         let columns = |c: &[Vec<usize>]| N + 1 + c.iter().map(Vec::len).sum::<usize>();
         30 + match self {
@@ -133,8 +143,8 @@ impl<const N: usize> ImplicitSparseSource<'_, N> {
 
 /// DLSODIS for sparse linearly implicit systems. The integration Jacobian
 /// may be omitted even when an analytic callback is used to find its pattern.
-pub fn dlsodis<'a, const N: usize>(
-    source: ImplicitSparseSource<'_, N>,
+pub fn dlsodis<'a, 's, const N: usize>(
+    source: impl Into<SparseAllocation<ImplicitSparseSource<'s, N>>>,
     system: &'a dyn ImplicitSystem<N>,
     jacobian: Option<&'a ResidualJacobian<'a, N>>,
     start: f64,
@@ -156,15 +166,40 @@ pub fn dlsodis<'a, const N: usize>(
     {
         return Err(SolverError::InvalidInput);
     }
+    let (source, real_words, limits) = source.into().initial();
+    let capacity = MatrixCapacity::check_initial_size(
+        real_words,
+        N,
+        N,
+        limits.order(method),
+        PreprocessPhase::Initial {
+            history_order: usize::from(derivative.is_some()),
+        },
+        sparse_corrector(jacobian.is_some()),
+        source.moss(jacobian.is_some()),
+        true,
+    )?;
     let w = crate::odepack::session::weights(&y, &rtol, &atol)?;
     let integer_words = source.integer_words();
     let pattern = source.pattern(system, start, y, w, jacobian, None)?;
+    if let Some(capacity) = capacity {
+        capacity.check_pattern(&pattern)?;
+    }
     let (layout, stats) = sparse_layout(pattern, jacobian.is_some(), 0, integer_words);
     let mut session = Lsodi::initialize(
         layout, system, jacobian, start, y, derivative, target, rtol, atol, options, method,
     )?;
+    session.set_step_limits(limits)?;
     session.solver.state.implicit_stats = Some(stats);
     Ok(session)
+}
+
+fn sparse_corrector(analytic: bool) -> SparseCorrector {
+    if analytic {
+        SparseCorrector::Analytic
+    } else {
+        SparseCorrector::Numerical
+    }
 }
 
 fn sparse_layout(
@@ -212,7 +247,21 @@ impl<const N: usize> ImplicitSparseSource<'_, N> {
         system: &dyn ImplicitSystem<N>,
         jacobian: Option<&ResidualJacobian<'_, N>>,
         factorizations: usize,
+        real_words: Option<usize>,
+        max_order: usize,
     ) -> Result<(Layout, SparseStats), SolverError> {
+        let capacity = MatrixCapacity::check_initial_size(
+            real_words,
+            N,
+            solver.history_rows,
+            max_order,
+            PreprocessPhase::Continued {
+                order: solver.order(),
+            },
+            sparse_corrector(jacobian.is_some()),
+            self.moss(jacobian.is_some()),
+            true,
+        )?;
         let weights = match &self {
             Self::Differences { .. } => solver.mesh_weights()?,
             Self::Driver { .. } if jacobian.is_none() => solver.mesh_weights()?,
@@ -227,6 +276,9 @@ impl<const N: usize> ImplicitSparseSource<'_, N> {
             jacobian,
             Some(solver.state.history[1]),
         )?;
+        if let Some(capacity) = capacity {
+            capacity.check_pattern(&pattern)?;
+        }
         Ok(sparse_layout(
             pattern,
             jacobian.is_some(),
@@ -253,10 +305,10 @@ impl<'a, const N: usize> Lsodi<'a, N> {
 
     /// DLSODIS ISTATE=3. Rebuild the union of the mass and residual Jacobian
     /// patterns using the accepted mesh state and its scaled first derivative.
-    pub fn reconfigure_dlsodis(
+    pub fn reconfigure_dlsodis<'s>(
         &mut self,
         method: Method,
-        source: ImplicitSparseSource<'_, N>,
+        source: impl Into<SparseAllocation<ImplicitSparseSource<'s, N>>>,
         jacobian: Option<&'a ResidualJacobian<'a, N>>,
         options: Options,
         limits: StepLimits,
@@ -274,11 +326,14 @@ impl<'a, const N: usize> Lsodi<'a, N> {
         {
             return Err(SolverError::InvalidInput);
         }
+        let (source, real_words) = source.into().change()?;
         let (layout, stats) = source.continued_layout(
             &self.solver,
             self.equations.system,
             jacobian,
             previous.factorizations,
+            real_words,
+            limits.order(method),
         )?;
         self.change_layout(layout, method, jacobian, options, limits)?;
         self.solver.state.implicit_stats = Some(stats);
@@ -287,11 +342,11 @@ impl<'a, const N: usize> Lsodi<'a, N> {
 
     /// Continue DLSODIS with a reduced sparse system and the retained history
     /// of its first M equations. The original session remains usable.
-    pub fn reduce_dlsodis<'b, const M: usize>(
+    pub fn reduce_dlsodis<'b, 's, const M: usize>(
         &self,
         system: &'b dyn ImplicitSystem<M>,
         method: Method,
-        source: ImplicitSparseSource<'_, M>,
+        source: impl Into<SparseAllocation<ImplicitSparseSource<'s, M>>>,
         jacobian: Option<&'b ResidualJacobian<'b, M>>,
         options: Options,
         limits: StepLimits,
@@ -306,8 +361,15 @@ impl<'a, const N: usize> Lsodi<'a, N> {
         }
         let mut solver = self.solver.reduced_history::<M>(options);
         solver.queue_method_change(Strategy::Implicit(method), options, limits)?;
-        let (layout, stats) =
-            source.continued_layout(&solver, system, jacobian, previous.factorizations)?;
+        let (source, real_words) = source.into().change()?;
+        let (layout, stats) = source.continued_layout(
+            &solver,
+            system,
+            jacobian,
+            previous.factorizations,
+            real_words,
+            limits.order(method),
+        )?;
         solver.state.implicit_stats = Some(stats);
         Ok(Lsodi {
             equations: Equations {

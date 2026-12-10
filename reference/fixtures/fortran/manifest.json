@@ -403,6 +403,12 @@
     "sparse_preprocess.txt": {
       "sha256": "c974395fc43e72c74d216560ddf717e3836abd10d36693a3b7b9f5e57e9253a0"
     },
+    "sparse_real_refresh.txt": {
+      "sha256": "a83225b3ef5a1b9b3098fd616897af83074e2d8b826bb51f51a7a5fdf5d7471a"
+    },
+    "sparse_real_workspace.txt": {
+      "sha256": "f5e2e4c365c00505718a6267bf3936f043a3c19eb7607f067f0fa025c45ab5b4"
+    },
     "sparse_reduced_work.txt": {
       "sha256": "98b068e779bb2eb587aa90fa2c1029888b1b413e00c6b8317684f5d9e2429aa9"
     },
