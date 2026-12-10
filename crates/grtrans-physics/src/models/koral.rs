@@ -2,25 +2,42 @@
 use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
 use crate::fluid::{model, Fluid, FluidArgs, SourceParams};
 use grtrans_core::constants::{K, MP, PI};
+use grtrans_core::formatted::read_real_record;
 use grtrans_core::four_vector::FourVector;
 use grtrans_core::kerr::{blmetric_cov_f32, lnrf_frame_f32, lnrf_frame_inv_f32};
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 
+/// Coordinate mapping and electron spectrum shared by all snapshots in a series.
 #[derive(Clone, Debug, PartialEq)]
-struct Grid {
-    nphi: usize,
-    nr: usize,
-    nth: usize,
-    spin: f32,
-    offset: f32,
-    h: f32,
-    a: f32,
-    b: f32,
-    p: f32,
-    bins: usize,
-    min: f32,
-    max: f32,
+pub struct Grid {
+    pub nphi: usize,
+    pub nr: usize,
+    pub nth: usize,
+    pub spin: f32,
+    /// Radial offset R0 in r = R0 + exp(x1).
+    pub offset: f32,
+    /// Polar mapping parameters h, aa, bb and pp in upstream order.
+    pub h: f32,
+    pub a: f32,
+    pub b: f32,
+    pub p: f32,
+    pub bins: usize,
+    /// Lower and upper Lorentz factors of the nonthermal electron bins.
+    pub min: f32,
+    pub max: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Geometry {
+    Axisymmetric,
+    Volume,
+}
+
+#[derive(Clone, Debug)]
+pub struct Header {
+    pub time: f64,
+    pub grid: Grid,
 }
 
 fn numbers(line: &str) -> Result<Vec<f64>, String> {
@@ -40,49 +57,59 @@ fn next_line(lines: &mut impl Iterator<Item = std::io::Result<String>>) -> Resul
         .map_err(|e| e.to_string())
 }
 
-fn header(
-    lines: &mut impl Iterator<Item = std::io::Result<String>>,
-    binned: bool,
-    volume: bool,
-) -> Result<(Grid, f64), String> {
-    let head = numbers(&next_line(lines)?)?;
-    let shift = usize::from(volume);
-    if head.len() < 10 + shift || head[..10 + shift].iter().any(|v| !v.is_finite()) {
-        return Err("invalid KORAL header".into());
-    }
-    let size = |x: f64, min| {
-        if x.fract() == 0.0 && x >= min && x <= i32::MAX as f64 {
-            Ok(x as usize)
+impl Header {
+    /// Read the native 2D or 3D formatted header and optional electron-bin record.
+    /// The reader remains positioned at the first cell for an embedded dump header.
+    pub fn read(
+        reader: &mut impl BufRead,
+        geometry: Geometry,
+        binned: bool,
+    ) -> Result<Self, String> {
+        let volume = geometry == Geometry::Volume;
+        let shift = usize::from(volume);
+        let mut head = [0.; 11];
+        read_real_record(reader, &mut head[..10 + shift], false)
+            .map_err(|e| format!("KORAL header: {e}"))?;
+        if head[..10 + shift].iter().any(|v| !v.is_finite()) {
+            return Err("invalid KORAL header".into());
+        }
+        let size = |x: f64| {
+            if x.fract() == 0.0 && (1.0..=i32::MAX as f64).contains(&x) {
+                Ok(x as usize)
+            } else {
+                Err("invalid KORAL grid dimensions")
+            }
+        };
+        let (bins, min, max) = if binned {
+            let mut b = [0.; 3];
+            read_real_record(reader, &mut b, false)
+                .map_err(|e| format!("KORAL electron bin header: {e}"))?;
+            if !(b[1] as f32 > 0.0 && b[2] as f32 > b[1] as f32 && (b[2] as f32).is_finite()) {
+                return Err("invalid KORAL electron bin header".into());
+            }
+            (size(b[0])?, b[1] as f32, b[2] as f32)
         } else {
-            Err("invalid KORAL grid dimensions")
-        }
-    };
-    let (bins, min, max) = if binned {
-        let b = numbers(&next_line(lines)?)?;
-        if b.len() != 3
-            || !(b[1] as f32 > 0.0 && b[2] as f32 > b[1] as f32 && (b[2] as f32).is_finite())
-        {
-            return Err("invalid KORAL electron bin header".into());
-        }
-        (size(b[0], 1.0)?, b[1] as f32, b[2] as f32)
-    } else {
-        (0, 1.0, 1.0)
-    };
-    let g = Grid {
-        nphi: if volume { size(head[3], 2.0)? } else { 1 },
-        nr: size(head[1], 2.0)?,
-        nth: size(head[2], 4.0)?,
-        spin: head[3 + shift] as f32,
-        offset: head[5 + shift] as f32,
-        h: head[6 + shift] as f32,
-        a: head[7 + shift] as f32,
-        b: head[8 + shift] as f32,
-        p: head[9 + shift] as f32,
-        bins,
-        min,
-        max,
-    };
-    Ok((g, head[0]))
+            (0, 1.0, 1.0)
+        };
+        let g = Grid {
+            nphi: if volume { size(head[3])? } else { 1 },
+            nr: size(head[1])?,
+            nth: size(head[2])?,
+            spin: head[3 + shift] as f32,
+            offset: head[5 + shift] as f32,
+            h: head[6 + shift] as f32,
+            a: head[7 + shift] as f32,
+            b: head[8 + shift] as f32,
+            p: head[9 + shift] as f32,
+            bins,
+            min,
+            max,
+        };
+        Ok(Self {
+            grid: g,
+            time: head[0],
+        })
+    }
 }
 
 impl Grid {
@@ -121,8 +148,17 @@ impl Snapshot {
         let digits = if volume { 4 } else { 3 };
         let path = format!("{}{index:0digits$}", args.dfile);
         let file = File::open(&path).map_err(|e| format!("{path}: {e}"))?;
-        let mut lines = BufReader::new(file).lines();
-        let (dump_grid, time) = header(&mut lines, grid.bins > 0, volume)?;
+        let mut reader = BufReader::new(file);
+        let geometry = if volume {
+            Geometry::Volume
+        } else {
+            Geometry::Axisymmetric
+        };
+        let Header {
+            grid: dump_grid,
+            time,
+        } = Header::read(&mut reader, geometry, grid.bins > 0)?;
+        let mut lines = reader.lines();
         if &dump_grid != grid {
             return Err(format!("incompatible KORAL header in {path}"));
         }
@@ -264,7 +300,15 @@ impl Series {
     }
     fn load_grid(args: &FluidArgs, spin: f64, binned: bool, volume: bool) -> Result<Self, String> {
         let file = File::open(&args.hfile).map_err(|e| format!("{}: {e}", args.hfile))?;
-        let (grid, _) = header(&mut BufReader::new(file).lines(), binned, volume)?;
+        let geometry = if volume {
+            Geometry::Volume
+        } else {
+            Geometry::Axisymmetric
+        };
+        let grid = Header::read(&mut BufReader::new(file), geometry, binned)?.grid;
+        if grid.nr < 2 || grid.nth < 4 || volume && grid.nphi < 2 {
+            return Err("invalid KORAL camera grid dimensions".into());
+        }
         if (f64::from(grid.spin) - spin).abs() > 1e-4 {
             return Err("KORAL header spin does not match camera spin".into());
         }

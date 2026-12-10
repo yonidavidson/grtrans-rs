@@ -423,6 +423,12 @@ The [CLI regression](../crates/grtrans/tests/geodebug.rs) checks all 64 records 
 
 To reproduce the SARIAF fixture, apply the debug reference patch to `c76cb11`, rebuild, run one OpenMP thread, and use `reference/fixtures/sariaf/inputs.in` with `nn=3,3,35`, `i1=i2=3`, `nvals=4`, `iname='delo'` and `debug=1`. The checked-in fixture stores 12 significant digits.
 
+### KORAL snapshot headers
+
+`grtrans_physics::models::koral::Header::read` reads the snapshot time and grid metadata from either the 10-field axisymmetric or the 11-field volume header. Select the geometry and whether to read the second record, which holds the number of electron bins and their lower and upper Lorentz factors. Reading a header leaves the stream at the first cell. Both the camera’s separate header file and each dump use this reader. The upstream 3D camera uses the thermal configuration.
+
+Four comparisons cover both layouts with and without the second record. All grid dimensions, spin, radial offset, polar mapping parameters and electron-bin metadata matched the native readers. The test headers use line continuations, comma separators, repeated fields and D exponents. The long-format KORAL3D camera regression also uses wrapped headers in a three-frame run. To reproduce the fixture, link the reference program with the pinned GRTRANS library and run it in an empty directory. The program writes `koral_headers.txt`. [Fortran driver](../reference/upstream/koral_headers.f90) · [Rust comparison](../crates/grtrans-physics/tests/koral_headers.rs)
+
 ### KORAL3D long-format snapshots
 
 Supply the same eleven-field header and four-digit dump suffix used for short files. The reader recognizes 38 columns on the first cell and checks every subsequent row. In one-based column order the long layout stores the magnetic four-vector in 25–28, the additional thermodynamic field (`Be` upstream) in 32 and the electron temperature in 33. Density and velocity occupy the same columns as in the short layout.

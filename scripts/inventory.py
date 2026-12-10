@@ -64,7 +64,7 @@ META = {
     "fluid_model_harmpi.f90": ("HARM-pi GRMHD data reader", "binary dump IO, primitive recovery", "grtrans-physics::models::harmpi", "class_four_vector, interpolate, kerr, math"),
     "fluid_model_iharm.f90": ("iharm GRMHD data reader", "binary dump IO", "grtrans-physics::models::iharm", "class_four_vector, interpolate, kerr, math"),
     "fluid_model_koral.f90": ("KORAL GRMHD 2D data reader", "formatted snapshots and electron bins", "grtrans-physics::models::koral", "class_four_vector, interpolate, kerr, math"),
-    "fluid_model_koral3d.f90": ("KORAL3D GRMHD data reader", "binary dump IO", "grtrans-physics::models::koral", "class_four_vector, interpolate, kerr, math"),
+    "fluid_model_koral3d.f90": ("KORAL3D GRMHD data reader", "formatted 3D snapshots and electron-bin headers", "grtrans-physics::models::koral", "class_four_vector, interpolate, kerr, math"),
     "fluid_model_mb09.f90": ("McKinney & Blandford (2009) GRMHD data reader", "binary dump IO", "grtrans-physics::models::mb09", "class_four_vector, interpolate, kerr, math"),
     "fluid_model_thickdisk.f90": ("Thick-disk GRMHD composite model", "field-line dumps, shell profiles and jet/wind diagnostics", "grtrans-physics::models::thickdisk", "class_four_vector, interpolate, kerr, math"),
     # ---- driver / IO / camera ------------------------------------------------
@@ -156,6 +156,8 @@ DIRECT_CHECKS = {
         ("read_harmpi_data_header", "crates/grtrans-physics/tests/harmpi_header.rs"),
         ("read_harmpi_grid_file", "crates/grtrans-physics/tests/harmpi_grid.rs"),
     ],
+    "fluid_model_koral.f90": [("read_koral_data_header", "crates/grtrans-physics/tests/koral_headers.rs")],
+    "fluid_model_koral3d.f90": [("read_koral3d_data_header", "crates/grtrans-physics/tests/koral_headers.rs")],
     "fluid_model_harm3d.f90": [
         ("read_harm3d_data_header read_harm3d_grid_file findx2harm transformbl2mksh umksh2uks",
          "crates/grtrans-physics/tests/harm3d_grid.rs"),
