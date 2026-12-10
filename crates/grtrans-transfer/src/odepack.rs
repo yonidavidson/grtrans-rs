@@ -1,19 +1,25 @@
-//! Dense-Jacobian DLSODA path used by GRTRANS. The time step and order
+//! ODEPACK DLSODA with dense and banded Jacobians. The time step and order
 //! selection follow ODEPACK's DSTODA (A. C. Hindmarsh and L. R. Petzold).
 //! See upstream opkdmain.f (driver), opkda1.f (stepper and coefficients),
 //! and opkda2.f (LINPACK). Each ray owns its solver state. Camera calls
 //! use scalar error tolerances, ITASK=4, and an analytic dense Jacobian.
 use std::sync::OnceLock;
 
+mod band;
+pub use band::BandMatrix;
 mod session;
 pub use session::{Lsoda, Options, SolverError, Task};
 
-/// Ordinary differential equations with a user-supplied dense Jacobian.
+/// Ordinary differential equations with optional analytic Jacobians.
 pub trait System<const N: usize> {
     fn rhs(&self, t: f64, y: &[f64; N]) -> [f64; N];
     /// Return the analytic Jacobian (JT=1), or use finite differences (JT=2).
     fn jacobian(&self, _t: f64, _y: &[f64; N]) -> Option<[[f64; N]; N]> {
         None
+    }
+    /// Fill an analytic band Jacobian (JT=4). The default selects grouped finite differences (JT=5).
+    fn banded_jacobian(&self, _t: f64, _y: &[f64; N], _jac: &mut BandMatrix) -> bool {
+        false
     }
 }
 impl<const N: usize, F: Fn(f64, &[f64; N]) -> [f64; N]> System<N> for F {
@@ -172,6 +178,20 @@ impl<const N: usize> Chord<N> {
     }
 }
 
+#[derive(Clone)]
+enum Factorization<const N: usize> {
+    Dense(Box<Chord<N>>),
+    Band(band::BandLu),
+}
+impl<const N: usize> Factorization<N> {
+    fn solve(&self, b: &mut [f64; N]) {
+        match self {
+            Self::Dense(lu) => lu.solve(b),
+            Self::Band(lu) => lu.solve(b),
+        }
+    }
+}
+
 // Adams stability limits, indexed by order.
 const STABILITY: [f64; 13] = [
     0., 0.5, 0.575, 0.55, 0.45, 0.35, 0.25, 0.20, 0.15, 0.10, 0.075, 0.050, 0.025,
@@ -196,7 +216,8 @@ struct Stepper<const N: usize> {
     order_wait: usize,
     switch_count: i32,
     growth_limit: f64,
-    chord: Option<Chord<N>>,
+    chord: Option<Factorization<N>>,
+    bandwidth: Option<(usize, usize)>,
     refresh: bool,
     last_jac: usize,
     coefficient_ratio: f64,
@@ -208,7 +229,14 @@ struct Stepper<const N: usize> {
 }
 
 impl<const N: usize> Stepper<N> {
-    fn new(time: f64, h: f64, hmax: f64, initial: [f64; N], rhs: [f64; N]) -> Self {
+    fn new(
+        time: f64,
+        h: f64,
+        hmax: f64,
+        initial: [f64; N],
+        rhs: [f64; N],
+        bandwidth: Option<(usize, usize)>,
+    ) -> Self {
         let mut history = [[0.0; N]; 13];
         history[0] = initial;
         history[1] = rhs.map(|v| v * h);
@@ -230,6 +258,7 @@ impl<const N: usize> Stepper<N> {
             switch_count: 20,
             growth_limit: 10000.0,
             chord: None,
+            bandwidth,
             refresh: false,
             last_jac: 0,
             coefficient_ratio: 0.0,
@@ -290,9 +319,42 @@ impl<const N: usize> Stepper<N> {
         el0: f64,
         rhs: &[f64; N],
     ) -> bool {
-        let y = self.history[0];
         let hl = self.h * el0;
         self.jac_calls += 1;
+        if let Some(widths) = self.bandwidth {
+            let (lu, pdnorm, calls) = BandMatrix::prepare(
+                system,
+                self.time,
+                &self.history[0],
+                rhs,
+                weights,
+                self.h,
+                hl,
+                widths,
+            );
+            self.pdnorm = pdnorm;
+            self.rhs_calls += calls;
+            self.chord = lu.map(Factorization::Band);
+        } else {
+            self.prepare_dense(system, weights, hl, rhs);
+        }
+        self.refresh = false;
+        self.last_jac = self.steps;
+        self.coefficient_ratio = 1.;
+        self.convergence_rate = 0.7;
+        self.chord.is_some()
+    }
+
+    // Keep the dense workspace off the banded solver's stack.
+    #[inline(never)]
+    fn prepare_dense(
+        &mut self,
+        system: &impl System<N>,
+        weights: &[f64; N],
+        hl: f64,
+        rhs: &[f64; N],
+    ) {
+        let y = self.history[0];
         let mut jac = if let Some(j) = system.jacobian(self.time, &y) {
             j.map(|row| row.map(|v| -hl * v))
         } else {
@@ -325,12 +387,7 @@ impl<const N: usize> Stepper<N> {
             row[r] += 1.0;
         }
         self.pdnorm = max / hl.abs();
-        self.chord = Chord::factor(jac);
-        self.refresh = false;
-        self.last_jac = self.steps;
-        self.coefficient_ratio = 1.0;
-        self.convergence_rate = 0.7;
-        self.chord.is_some()
+        self.chord = Chord::factor(jac).map(|lu| Factorization::Dense(Box::new(lu)));
     }
 
     fn correct(

@@ -44,6 +44,7 @@ fn matches_dense_odepack_tasks_and_derivatives() {
                         initial_step: dir * 1e-5,
                         max_step: 0.08,
                         max_steps: 5000,
+                        bandwidth: None,
                     },
                 )
                 .unwrap();

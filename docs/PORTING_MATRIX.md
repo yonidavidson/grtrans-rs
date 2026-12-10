@@ -96,7 +96,7 @@ The original update copies one fewer cell than its destination and leaves its ol
 | `radtrans_integrate.f90` delo | `transfer::radtrans_integrate_delo` | done | exact scheme; agrees with the exact ODE solution to ~0.4% on FFJET |
 | `radtrans_integrate.f90` formal | `transfer::radtrans_integrate_formal` | done | `calc_O` matrix exponential |
 | quadrature | `transfer::radtrans_integrate_quadrature` | done | |
-| LSODA (`opkdmain.f`, `opkda1.f`, `opkda2.f`, `odepack.f90`) | `transfer::odepack`, `transfer::lsoda` | GRTRANS dense-Jacobian path tested | Adams/BDF switching, dense output, optical-depth trimming, and scalar or four-equation histories. General ODEPACK entry points unused by GRTRANS remain outside this implementation. [Validation](VALIDATION_PLAN.md#native-lsoda-validation) |
+| LSODA (`opkdmain.f`, `opkda1.f`, `opkda2.f`, `odepack.f90`) | `transfer::odepack`, `transfer::lsoda` | GRTRANS dense-Jacobian path tested | Adams/BDF switching, dense output, optical-depth trimming, and scalar or four-equation histories. The standalone DLSODA session also supports banded Jacobians. [Standalone API](#standalone-dlsoda) [Validation](VALIDATION_PLAN.md#native-lsoda-validation) |
 | Spherical Stokes (`lsodasph`) | `transfer::lsoda` | Tested, experimental upstream | Angular RHS, analytic Jacobian, upstream initial state and conversion to I/Q/U/V. Weak and stiff histories have Fortran fixtures. Coordinate singularities occur at zero polarized amplitude or a polar angle with zero sine. |
 
 ### Standalone DLSODA
@@ -105,7 +105,11 @@ Rust callers can use `grtrans_transfer::odepack::{Lsoda, Options, System, Task}`
 
 All 80 reported states from a stiff two-component problem are checked against c76cb11 in both directions. The reference includes the state, first and higher interpolated derivatives, last step size, current and last orders, number of evaluations, current and last methods and switch time. The step, method, order and evaluation counts matched exactly. The regression permits 5×10⁻⁸ times one plus the absolute reference for floating-point outputs. Camera calls use the same session with their original scalar tolerances and critical-time boundary.
 
-Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. Those eight drivers, banded Jacobians, and additional ODEPACK control options remain outstanding.
+Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. Those eight drivers and additional ODEPACK control options remain outstanding.
+
+Set `Options::bandwidth` to `Some((ml, mu))` for a Jacobian with `ml` lower and `mu` upper diagonals. For an analytic band (JT=4), implement `System::banded_jacobian` and fill the matrix by mathematical row and column. With an RHS alone (JT=5), the solver evaluates disjoint columns together. Both use compact LINPACK band storage and partial pivoting. The dense camera path retains its original analytic Jacobian.
+
+The [banded reference driver](../reference/upstream/odepack_band.f90) links against the same upstream object. It advances a stiff seven-equation system on upper, tridiagonal and lower bands. Both Jacobian modes enter BDF. The 24 outputs, step counts, RHS and Jacobian evaluation counts, and orders all matched the recorded Fortran values on x86-64 Linux. The portable regression allows an absolute error of 10⁻¹⁰ times one plus the absolute reference for each state component. A separate linear-system test forces a pivot that fills an extra diagonal.
 
 ## Driver, IO, bindings
 
