@@ -12,7 +12,7 @@ pub struct RootOutput<const N: usize, const G: usize> {
 
 #[derive(Clone)]
 pub struct Lsodar<const N: usize, const G: usize> {
-    solver: OdeSession<N>,
+    pub(in crate::odepack) solver: OdeSession<N>,
     left: f64,
     values: [f64; G],
     found: bool,

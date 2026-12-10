@@ -96,6 +96,7 @@ impl<'a, const N: usize, const G: usize> Lsodkr<'a, N, G> {
         let eq = Equations {
             system,
             options: krylov.normalized::<N>()?,
+            budget: None,
         };
         let estimate =
             |rhs: &[f64; N], w: &[f64; N]| initial_step(system, start, &y, rhs, target, &atol, w);
@@ -122,6 +123,7 @@ impl<'a, const N: usize, const G: usize> Lsodkr<'a, N, G> {
         &mut self,
         limits: crate::odepack::StepLimits,
     ) -> Result<(), SolverError> {
+        self.eq.check_budget(self.solver().method(), limits, G)?;
         self.roots.set_step_limits(limits)
     }
     /// Change the per-component tolerances for continuation.
@@ -130,6 +132,8 @@ impl<'a, const N: usize, const G: usize> Lsodkr<'a, N, G> {
     }
     /// Continue with a new number of event functions after a reported root.
     pub fn with_event_count<const H: usize>(&self) -> Result<Lsodkr<'a, N, H>, SolverError> {
+        self.eq
+            .check_budget(self.solver().method(), self.solver().state.limits, H)?;
         Ok(Lsodkr {
             roots: self.roots.with_event_count()?,
             eq: self.eq,
@@ -157,5 +161,40 @@ impl<'a, const N: usize, const G: usize> Lsodkr<'a, N, G> {
         task: Task,
     ) -> Result<RootOutput<N, G>, SolverError> {
         self.roots.advance_for(&self.eq, events, target, task)
+    }
+}
+
+impl<const N: usize, const G: usize> Lsodkr<'_, N, G> {
+    /// Required LRW and LIW, including event history and callback scratch lengths.
+    pub fn work_lengths(
+        &self,
+        preconditioner: (usize, usize),
+    ) -> Result<(usize, usize), SolverError> {
+        self.eq.work_lengths(
+            self.solver().method(),
+            self.solver().state.limits,
+            G,
+            preconditioner,
+        )
+    }
+
+    /// Apply native LRW/LIW bounds, also checked when changing the event count.
+    pub fn set_work_lengths(
+        &mut self,
+        real: usize,
+        integer: usize,
+        preconditioner: (usize, usize),
+    ) -> Result<(), SolverError> {
+        self.eq.set_budget(
+            self.solver().method(),
+            self.solver().state.limits,
+            G,
+            (real, integer),
+            preconditioner,
+        )?;
+        if self.solver().steps() > 0 {
+            self.roots.solver.restart_after_parameter_change();
+        }
+        Ok(())
     }
 }

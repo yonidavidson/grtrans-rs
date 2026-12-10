@@ -78,7 +78,7 @@ impl<const N: usize> OdeSession<N> {
         Ok(())
     }
 
-    pub(super) fn restart_after_parameter_change(&mut self) {
+    pub(in crate::odepack) fn restart_after_parameter_change(&mut self) {
         // ISTATE=3 forces a new Jacobian and postpones an imminent order increase.
         self.state.refresh = true;
         self.state.order_wait = self.state.order_wait.max(2);

@@ -84,6 +84,8 @@ transfer code by [Jason Dexter](https://github.com/jadexter/grtrans)
 
 The [porting matrix](docs/PORTING_MATRIX.md#standalone-dlsoda) gives the public APIs, numerical tolerances, reference programs and remaining control options.
 
+DLSODPK and DLSODKR also report required work-array lengths for all six correctors, including preconditioner storage and event history. Across 192 Fortran returns, both lengths, all 96 short-workspace rejections and all accepted states matched on Linux. [Krylov workspace cases](docs/PORTING_MATRIX.md#krylov-workspace-limits)
+
 Four drivers also reproduce accepted steps whose timestamps round back to the previous mesh time. All 80 returns matched Fortran for state, step size, counters and status on Linux. [Test conditions and retry behavior](docs/PORTING_MATRIX.md#time-steps-below-machine-resolution)
 
 ### Remaining parity work
