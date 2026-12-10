@@ -77,7 +77,8 @@ Documented upstream quirks reproduced or resolved:
 | `HARM` | `physics::models::harm` | done | formatted dump reader, MKS→KS→BL transforms, LNRF velocities, 2D interpolation and rolling snapshot selection; fluid fixture 7.6e-6; intensity-only 150×150 image within 4.98e-4 (VALIDATION_PLAN §3.1) |
 | `HARM3D` | `physics::models::harm3d` | partial | Single and rolling Chris White snapshots. Outer-grid samples use the last radius where upstream can index beyond the grid. [File format and test case](#harm3d-snapshot) |
 | `KORAL`, `KORALNTH` | `physics::models::koral` | tested on generated data | Single and rolling axisymmetric snapshots with stored electron temperature. [Format and comparison](#axisymmetric-koral) |
-| `HARMPI`, `IHARM`, `KORAL3D*`, `MB09`, `THICKDISK` | — | outstanding | Readers and reference cases are needed. |
+| `KORAL3D`, `KORAL3D_DISK`, `KORAL3D_TOPJET`, `KORAL3D_BOTJET` | `physics::models::koral` | tested on generated short-format volumes | [Comparisons and original-code conventions](#three-dimensional-koral) |
+| `HARMPI`, `IHARM`, `MB09`, `THICKDISK` | — | outstanding | Readers and reference cases are needed. |
 
 ## Transfer
 
@@ -94,7 +95,7 @@ Documented upstream quirks reproduced or resolved:
 | Upstream | Rust item | Status | Notes |
 | --- | --- | --- | --- |
 | `grtrans_driver.f90` | `grtrans::driver` | partial | Single-point and integrated paths include the seven and nineteen optional camera channels, respectively. The formatted [geodesic debug dump](#geodesic-debug-dump) includes 64 records for a valid ray. |
-| `pgrtrans.f90` time loop and `initialize_geo_tabs` | `grtrans::run` | partial | `nt`, `dt` and `nload` tested on both analytic hotspots. HARM, HARM3D and 2D KORAL roll a window of snapshots and select a past dump for each ray sample. Other file-backed time evolutions remain outstanding. |
+| `pgrtrans.f90` time loop and `initialize_geo_tabs` | `grtrans::run` | partial | `nt`, `dt` and `nload` tested on both analytic hotspots. HARM, HARM3D, 2D KORAL and KORAL3D roll a window of snapshots and select a past dump for each ray sample. Other file-backed time evolutions remain outstanding. |
 | `read_inputs.f90` | `grtrans::cli` (in progress) | partial | namelist parsing |
 | FITS output (`camera.f90` `kwrite_raytrace_camera`, cflag=1) | `grtrans::fits::write_fits` | done | dependency-free writer (2880-byte blocks, big-endian f32); primary + one IMAGE extension per frequency, NX/NY/NU at positional cards 6/7/8 as the upstream Python reader assumes. Validated with astropy + the upstream reader logic on THINDISK (1.14e-7, ab exact) and a structural round-trip test |
 | plain binary output | `grtrans::run::write_binary` | tested | Four-byte little-endian record markers. The CLI writes NX, NY and observing frequency as three single-precision key records per camera. The THINDISK regression reads all 25 frequencies. |
@@ -174,3 +175,15 @@ The original header writes `fac` before it is calculated. Rust records the compu
 The [CLI regression](../crates/grtrans/tests/geodebug.rs) checks all 64 records against a SARIAF ray with 39 samples. For the temporal component of the comoving magnetic field, a near-zero projection, the maximum absolute difference was 4.8e-7 gauss. For the other sampled rows the largest sum of absolute differences divided by the sum of absolute reference values was 1.7e-7, with exact equality on zero rows. The upstream Python reader also opened an FFJET dump with 454 samples. With the earlier exponential substitute the Stokes histories differed by up to 8.3e-4 on that ray.
 
 To reproduce the SARIAF fixture, apply the debug reference patch to `c76cb11`, rebuild, run one OpenMP thread, and use `reference/fixtures/sariaf/inputs.in` with `nn=3,3,35`, `i1=i2=3`, `nvals=4`, `iname='delo'` and `debug=1`. The checked-in fixture stores 12 significant digits.
+
+### Three-dimensional KORAL
+
+The four KORAL3D model names read the upstream active short-file format. Set `fhfile` to an eleven-value formatted header and `fdfile` to a dump prefix. For `findf=40` the filename is `<prefix>0040`. Each dump repeats the header. The extra dimension after the polar size is the number of uniformly spaced azimuthal cell centers around a full circle. The 23-column cells run by azimuth, then radius, then polar angle. Rust interpolates the plasma in three spatial coordinates and uses header times for the rolling snapshot window. The 3D file stores a second thermodynamic field in column 22 (upstream `Be`). With `gmin<0` Rust uses the stored electron temperature. With `gmin>=1` the upstream `charles_e` prescription uses both fields. The inactive long-file layout and production dumps have no reference tests.
+
+The [Python regression](../tests/python/test_koral.py) generates 12×20×8 snapshots with azimuth-dependent density, temperature, and field. Its camera uses the axisymmetric test deck above with the 3D filenames. Nine comparisons cover the four model names, `RHO` and `POLSYNCHTH`, two temperature prescriptions, and a three-frame thermal camera with two dumps loaded at once. The largest normalized error by Stokes component was 3.26e-6 across the three frames, 1.87e-6 for the disk, 1.50e-7 for the top jet, and 3.98e-7 for the bottom jet. Density-emission errors were below 3.3e-8.
+
+An additional single-frame comparison against the original executable, without the reference patch, gave density error 2.86e-8 and maximum thermal Stokes errors 2.35e-6 with stored temperatures and 9.08e-7 with the temperature prescription.
+
+To reproduce the series and mask results use `patch -p1` to apply the [3D reference patch](../reference/upstream/koral3d-series.patch) to c76cb11 before building the executable. It defines the magnetization used by the jet cut, avoids an out-of-bounds azimuth lookup and an uninitialized diagnostic column, and moves each full snapshot with its time component of velocity. In the short file the metric determinant is unused. Rust computes magnetization before applying the source cut.
+
+In masked thermal cells the physical source and opacity vanish. Evaluating the polarization basis or normalizing the DELO coefficients there can introduce NaNs. When a thick DELO interval has a vacuum endpoint, the ratios of linearly interpolated emission and opacity to absorption tend to their values at the material endpoint. Both solvers use that limit. An independent constant-source slab test checks both endpoint orders. Before using the DELO endpoint limit, the test camera had undefined polarized intensities in all 16 disk pixels, 12 top-jet pixels, and all 16 bottom-jet pixels.

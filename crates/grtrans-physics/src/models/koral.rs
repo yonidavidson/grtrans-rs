@@ -1,7 +1,7 @@
-//! Axisymmetric KORAL and KORALNTH formatted snapshots (fluid_model_koral.f90).
+//! KORAL formatted axisymmetric and three-dimensional simulation snapshots.
 use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
-use crate::fluid::{Fluid, FluidArgs, SourceParams};
-use grtrans_core::constants::{MP, PI};
+use crate::fluid::{model, Fluid, FluidArgs, SourceParams};
+use grtrans_core::constants::{K, MP, PI};
 use grtrans_core::four_vector::FourVector;
 use grtrans_core::kerr::{blmetric_cov_f32, lnrf_frame_f32, lnrf_frame_inv_f32};
 use std::fs::File;
@@ -9,6 +9,7 @@ use std::io::{BufRead, BufReader};
 
 #[derive(Clone, Debug, PartialEq)]
 struct Grid {
+    nphi: usize,
     nr: usize,
     nth: usize,
     spin: f32,
@@ -42,9 +43,11 @@ fn next_line(lines: &mut impl Iterator<Item = std::io::Result<String>>) -> Resul
 fn header(
     lines: &mut impl Iterator<Item = std::io::Result<String>>,
     binned: bool,
+    volume: bool,
 ) -> Result<(Grid, f64), String> {
     let head = numbers(&next_line(lines)?)?;
-    if head.len() < 10 || head[..10].iter().any(|v| !v.is_finite()) {
+    let shift = usize::from(volume);
+    if head.len() < 10 + shift || head[..10 + shift].iter().any(|v| !v.is_finite()) {
         return Err("invalid KORAL header".into());
     }
     let size = |x: f64, min| {
@@ -66,14 +69,15 @@ fn header(
         (0, 1.0, 1.0)
     };
     let g = Grid {
+        nphi: if volume { size(head[3], 2.0)? } else { 1 },
         nr: size(head[1], 2.0)?,
         nth: size(head[2], 4.0)?,
-        spin: head[3] as f32,
-        offset: head[5] as f32,
-        h: head[6] as f32,
-        a: head[7] as f32,
-        b: head[8] as f32,
-        p: head[9] as f32,
+        spin: head[3 + shift] as f32,
+        offset: head[5 + shift] as f32,
+        h: head[6 + shift] as f32,
+        a: head[7 + shift] as f32,
+        b: head[8 + shift] as f32,
+        p: head[9 + shift] as f32,
         bins,
         min,
         max,
@@ -104,17 +108,21 @@ struct Snapshot {
     grid: Grid,
     x1: Vec<f32>,
     x2: Vec<f32>,
+    x3: Vec<f32>,
     // Density, electron temperature, BL u^t, three LNRF velocities, BL b^mu.
     cells: Vec<[f32; 10]>,
+    be: Vec<f32>,
     electrons: Vec<f32>,
 }
 
 impl Snapshot {
     fn read(args: &FluidArgs, grid: &Grid, index: i32) -> Result<Self, String> {
-        let path = format!("{}{:03}", args.dfile, index);
+        let volume = grid.nphi > 1;
+        let digits = if volume { 4 } else { 3 };
+        let path = format!("{}{index:0digits$}", args.dfile);
         let file = File::open(&path).map_err(|e| format!("{path}: {e}"))?;
         let mut lines = BufReader::new(file).lines();
-        let (dump_grid, time) = header(&mut lines, grid.bins > 0)?;
+        let (dump_grid, time) = header(&mut lines, grid.bins > 0, volume)?;
         if &dump_grid != grid {
             return Err(format!("incompatible KORAL header in {path}"));
         }
@@ -123,61 +131,93 @@ impl Snapshot {
             grid: dump_grid,
             x1: vec![],
             x2: vec![],
+            x3: vec![],
+            be: vec![],
             cells: vec![],
             electrons: vec![],
         };
         let scale_b = args.scalefac.sqrt();
-        for i in 0..grid.nr {
-            for j in 0..grid.nth {
-                let v = numbers(&next_line(&mut lines)?)?;
-                let columns = if grid.bins > 0 { 42 + grid.bins } else { 38 };
-                if v.len() != columns {
-                    return Err(format!(
-                        "{path} cell ({i},{j}): expected {columns} columns, got {}",
-                        v.len()
-                    ));
-                }
-                let (x1, x2) = (v[3] as f32, v[4] as f32);
-                if j == 0 {
-                    s.x1.push(x1);
-                }
-                if i == 0 {
-                    s.x2.push(x2);
-                }
-                if x1 != s.x1[i] || x2 != s.x2[j] {
-                    return Err(format!("non-rectangular KORAL grid in {path}"));
-                }
-                let (vr, vt, vp) = lnrf_frame_f32(
-                    (v[12] / v[11]) as f32,
-                    (v[13] / v[11]) as f32,
-                    (v[14] / v[11]) as f32,
-                    v[5] as f32,
-                    grid.spin,
-                    v[6] as f32,
-                );
-                s.cells.push([
-                    (v[9] * args.scalefac) as f32,
-                    v[32] as f32,
-                    v[11] as f32,
-                    vr,
-                    vt,
-                    vp,
-                    (v[24] * scale_b) as f32,
-                    (v[25] * scale_b) as f32,
-                    (v[26] * scale_b) as f32,
-                    (v[27] * scale_b) as f32,
-                ]);
-                if grid.bins > 0 {
-                    s.electrons
-                        .extend(v[42..].iter().map(|n| (n * args.scalefac) as f32));
+        let mag_col = if volume { 15 } else { 24 };
+        let temp_col = if volume { 20 } else { 32 };
+        for plane in 0..grid.nphi {
+            for i in 0..grid.nr {
+                for j in 0..grid.nth {
+                    let v = numbers(&next_line(&mut lines)?)?;
+                    let columns = if volume {
+                        23
+                    } else if grid.bins > 0 {
+                        42 + grid.bins
+                    } else {
+                        38
+                    };
+                    if v.len() != columns {
+                        return Err(format!(
+                            "{path} cell ({i},{j}): expected {columns} columns, got {}",
+                            v.len()
+                        ));
+                    }
+                    let (x1, x2) = (v[3] as f32, v[4] as f32);
+                    if j == 0 && plane == 0 {
+                        s.x1.push(x1);
+                    }
+                    if i == 0 && plane == 0 {
+                        s.x2.push(x2);
+                    }
+                    if x1 != s.x1[i] || x2 != s.x2[j] {
+                        return Err(format!("non-rectangular KORAL grid in {path}"));
+                    }
+                    if volume {
+                        if i == 0 && j == 0 {
+                            s.x3.push(v[5] as f32);
+                        }
+                        if s.x3[plane] != v[5] as f32 {
+                            return Err(format!("non-rectangular KORAL azimuths in {path}"));
+                        }
+                        s.be.push(v[21] as f32);
+                    }
+                    let (vr, vt, vp) = lnrf_frame_f32(
+                        (v[12] / v[11]) as f32,
+                        (v[13] / v[11]) as f32,
+                        (v[14] / v[11]) as f32,
+                        v[5 + usize::from(volume)] as f32,
+                        grid.spin,
+                        v[6 + usize::from(volume)] as f32,
+                    );
+                    s.cells.push([
+                        (v[9] * args.scalefac) as f32,
+                        v[temp_col] as f32,
+                        v[11] as f32,
+                        vr,
+                        vt,
+                        vp,
+                        (v[mag_col] * scale_b) as f32,
+                        (v[mag_col + 1] * scale_b) as f32,
+                        (v[mag_col + 2] * scale_b) as f32,
+                        (v[mag_col + 3] * scale_b) as f32,
+                    ]);
+                    if grid.bins > 0 {
+                        s.electrons
+                            .extend(v[42..].iter().map(|n| (n * args.scalefac) as f32));
+                    }
                 }
             }
         }
-        if ![&s.x1, &s.x2].iter().all(|axis| {
+        if ![&s.x1, &s.x2, &s.x3].iter().all(|axis| {
             axis.windows(2)
                 .all(|v| v[0].is_finite() && v[1].is_finite() && v[1] > v[0])
         }) {
             return Err(format!("KORAL axes must increase in {path}"));
+        }
+        if volume {
+            let dx = 2.0 * PI / grid.nphi as f64;
+            if s.x3
+                .windows(2)
+                .any(|v| (f64::from(v[1] - v[0]) - dx).abs() > 1e-4 * dx)
+            {
+                return Err(format!(
+                    "KORAL azimuths must span one uniform periodic grid in {path}"
+                ));
+            }
         }
         Ok(s)
     }
@@ -189,7 +229,7 @@ impl TimedSnapshot for Snapshot {
         Some(self.time)
     }
     fn same_grid(&self, other: &Self) -> bool {
-        self.grid == other.grid && self.x1 == other.x1 && self.x2 == other.x2
+        self.grid == other.grid && self.x1 == other.x1 && self.x2 == other.x2 && self.x3 == other.x3
     }
 }
 
@@ -202,8 +242,14 @@ pub struct Series {
 
 impl Series {
     pub fn load(args: &FluidArgs, spin: f64, binned: bool) -> Result<Self, String> {
+        Self::load_grid(args, spin, binned, false)
+    }
+    pub fn load_volume(args: &FluidArgs, spin: f64) -> Result<Self, String> {
+        Self::load_grid(args, spin, false, true)
+    }
+    fn load_grid(args: &FluidArgs, spin: f64, binned: bool, volume: bool) -> Result<Self, String> {
         let file = File::open(&args.hfile).map_err(|e| format!("{}: {e}", args.hfile))?;
-        let (grid, _) = header(&mut BufReader::new(file).lines(), binned)?;
+        let (grid, _) = header(&mut BufReader::new(file).lines(), binned, volume)?;
         if (f64::from(grid.spin) - spin).abs() > 1e-4 {
             return Err("KORAL header spin does not match camera spin".into());
         }
@@ -264,8 +310,28 @@ impl Series {
             let bilinear = |v: [f32; 4]| {
                 (1.0 - rd) * ((1.0 - td) * v[0] + td * v[1]) + rd * ((1.0 - td) * v[2] + td * v[3])
             };
-            let value = |column: usize| bilinear(indices.map(|index| s.cells[index][column]));
-            let inside = x1 > s.x1[0] && x2 > s.x2[3];
+            let volume = g.nphi > 1;
+            let (plane, next, pd) = if volume {
+                let azimuth = f64::from(point.data[3] as f32);
+                let offset = (azimuth - f64::from(s.x3[0])).rem_euclid(2.0 * PI);
+                let coord = offset / (2.0 * PI) * g.nphi as f64;
+                let plane = coord.floor() as usize % g.nphi;
+                (plane, (plane + 1) % g.nphi, coord.fract() as f32)
+            } else {
+                (0, 0, 0.0)
+            };
+            let stride = g.nr * g.nth;
+            let interpolate = |field: &dyn Fn(usize) -> f32| {
+                let low = bilinear(indices.map(|idx| field(idx + plane * stride)));
+                if volume {
+                    (1.0 - pd) * low + pd * bilinear(indices.map(|idx| field(idx + next * stride)))
+                } else {
+                    low
+                }
+            };
+            let value = |column: usize| interpolate(&|idx| s.cells[idx][column]);
+            let pole = if volume { 1 } else { 3 };
+            let inside = x1 > s.x1[0] && x2 > s.x2[pole];
             // Upstream masks electron bins only on the lower polar boundary.
             if inside {
                 for bin in 0..g.bins {
@@ -273,9 +339,27 @@ impl Series {
                         bilinear(indices.map(|index| s.electrons[index * g.bins + bin]));
                 }
             }
-            let trusted = inside && x2 < s.x2[g.nth - 4];
-            f.rho[i] = if trusted { value(0) } else { 0.0 };
-            f.p[i] = if trusted { value(1) } else { 1.0 };
+            let region = match f.model {
+                model::KORAL3D_DISK => th > 0.25 && f64::from(th) < PI - 0.25,
+                model::KORAL3D_TOPJET => th > 0.0 && f64::from(th) < PI / 2.0,
+                model::KORAL3D_BOTJET => f64::from(th) > PI / 2.0 && f64::from(th) < PI,
+                _ => true,
+            };
+            let trusted = inside && x2 < s.x2[g.nth - 1 - pole] && region;
+            let taper = if volume && (l == 0 || rl <= 1.0 + (1.0 - a * a).sqrt()) {
+                0.001
+            } else {
+                1.0
+            };
+            if volume {
+                f.be[i] = if trusted {
+                    interpolate(&|idx| s.be[idx])
+                } else {
+                    0.0
+                };
+            }
+            f.rho[i] = if trusted { value(0) * taper } else { 0.0 };
+            f.p[i] = if trusted { value(1) * taper } else { 1.0 };
             let ut = if trusted { f64::from(value(2)) } else { 1.0 };
             let [vr, vt, vp] = if trusted {
                 [value(3), value(4), value(5)]
@@ -311,10 +395,38 @@ pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, V
     for i in 0..f.npts {
         let rho = f64::from(f.rho[i]) * sp.nfac;
         let b = f64::from(f.bmag[i]) * (4.0 * PI).sqrt() * sp.nfac.sqrt();
-        let cut = b * b / (rho * 8.988e20 * 4.0 * PI) >= sp.sigcut;
+        let sigma = b * b / (rho * 8.988e20 * 4.0 * PI);
+        let cut = sigma >= sp.sigcut;
+        let te = if sp.gminval >= 1.0 && !f.be.is_empty() {
+            let beta2 = (2.0 * f64::from(f.rho[i]) * K * f64::from(f.p[i] + f.be[i])
+                / MP
+                / f64::from(f.bmag[i] * f.bmag[i]))
+            .powi(2);
+            let ratio = if f.bmag[i] > 0.0 {
+                sp.gminval * beta2 / (1.0 + beta2) + 1.0 / (1.0 + beta2)
+            } else {
+                sp.gminval
+            };
+            f64::from(2.0 * f.p[i] + f.be[i]) / (2.0 + ratio)
+        } else {
+            f64::from(f.p[i])
+        };
+        // The jet branch reads an unassigned sigmacgs in c76cb11. Use
+        // the magnetization already computed for andrew_sigcut above.
+        let excluded = match f.model {
+            model::KORAL3D_DISK => f.be[i] >= 0.05,
+            model::KORAL3D_TOPJET | model::KORAL3D_BOTJET => f.be[i] <= 0.05 && sigma <= 1.0,
+            _ => false,
+        };
         density.push(if cut { 0.0 } else { rho / MP });
-        field.push(b);
-        temp.push(if cut { 1e9 } else { f64::from(f.p[i]) });
+        field.push(if excluded { 0.0 } else { b });
+        temp.push(if excluded {
+            10.0
+        } else if cut {
+            1e9
+        } else {
+            te
+        });
     }
     (density, vec![0.0; f.npts], field, temp)
 }

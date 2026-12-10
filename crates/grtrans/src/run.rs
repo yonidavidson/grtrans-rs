@@ -54,7 +54,19 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     {
         return Err("2D KORAL requires gmin < 0 for its stored electron temperature and finite, nonnegative ftscl".into());
     }
-    if matches!(inp.fname.as_str(), "HARM" | "HARM3D" | "KORAL" | "KORALNTH")
+    let volume = matches!(
+        inp.fname.as_str(),
+        "KORAL3D" | "KORAL3D_DISK" | "KORAL3D_TOPJET" | "KORAL3D_BOTJET"
+    );
+    if volume
+        && (!(inp.gmin < 0.0 || inp.gmin >= 1.0)
+            || !inp.gmin.is_finite()
+            || !inp.ftscl.is_finite()
+            || inp.ftscl < 0.0)
+    {
+        return Err("KORAL3D requires gmin < 0 or gmin >= 1 and finite nonnegative ftscl".into());
+    }
+    if (volume || matches!(inp.fname.as_str(), "HARM" | "HARM3D" | "KORAL" | "KORALNTH"))
         && (i32::try_from(inp.findf).is_err() || i32::try_from(inp.fnt).is_err())
     {
         return Err(format!(
