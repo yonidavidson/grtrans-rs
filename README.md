@@ -97,7 +97,7 @@ DLSODPK and DLSODKR also report required work-array lengths for all six correcto
 
 DLSODES and DLSODIS report the required real and integer work-array lengths, history position and active matrix structure. All 4,706 integer outputs matched the original on 188 solver returns, including scalar and diagonal systems. [Sparse workspace outputs](docs/PORTING_MATRIX.md#sparse-workspace-outputs)
 
-Both sparse drivers accept the original packed integer matrix descriptions. Across 1,476 calls, Rust and Fortran agreed on which inputs fit, the integer length required and all 568 short-array rejections. The largest state difference was `8.0e-15`. Short **real** work arrays during sparse preprocessing remain open. [Integer inputs and callback differences](docs/PORTING_MATRIX.md#sparse-integer-work-array-inputs)
+Both sparse drivers accept the original packed integer matrix descriptions. Across 1,476 calls, Rust and Fortran agreed on which inputs fit, the integer length required and all 568 short-array rejections. The largest state difference was `8.0e-15`. The matrix preprocessing routines also match the original stage and real-word count for all 115,392 tested capacities. Checks of the full driver’s real work array and retry behavior remain open. [Matrix capacity comparison](docs/PORTING_MATRIX.md#sparse-matrix-preprocessing-with-limited-storage) [Integer inputs and callback differences](docs/PORTING_MATRIX.md#sparse-integer-work-array-inputs)
 
 All nine drivers expose the per-equation local error estimate from the last accepted step. All 896 components matched Fortran on 224 returns on Linux, including returns at an event and interpolation to an earlier point within the step. [Local error estimates](docs/PORTING_MATRIX.md#local-error-on-an-accepted-step)
 
@@ -107,14 +107,14 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 
 | Area | Evidence still needed for parity |
 | --- | --- |
-| Solver diagnostics and work arrays | Compare how the two sparse drivers handle a short real work array during preprocessing, including the reported size and failure status. Other high-level failure diagnostics still need comparisons. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
+| Solver diagnostics and work arrays | Check the full sparse driver’s real-workspace limits during initialization and continuation, including retry after a short allocation. The matrix preprocessing stages have separate capacity comparisons. Other high-level failure diagnostics still need comparisons. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | Simulation inputs | Compare the remaining standalone reader routines. For readers tested on generated snapshots, independent comparisons on production exports are still open. Each model row identifies its data source. [Fluid models and snapshots](#fluid-models-and-snapshots) |
 | Original source coverage | Review the remaining definitions file by file. Link a reproducible comparison for each newly verified behavior and record any input or numerical limit in its workflow row. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) |
 
 The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 305 definitions have individual reference checks linked in the inventory.
+The source audit covers 727 definitions in 59 Fortran files. 306 definitions have individual reference checks linked in the inventory.
 <!-- fortran-inventory:end -->
 
 A camera test exercises several routines together. The count above tracks individual comparisons. Use the feature tables for the models, file formats and observables tested on each workflow. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)

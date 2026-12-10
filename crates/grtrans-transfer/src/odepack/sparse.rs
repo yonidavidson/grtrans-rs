@@ -10,8 +10,10 @@ pub use order::{nroc, odrv, OrderingError};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 mod input;
+mod preprocess;
 mod workspace;
 pub use input::SparseInputError;
+pub use preprocess::SparsePreprocessStorage;
 pub use symbolic::{nsfc, YaleIndices};
 pub use workspace::{SparseStructure, SparseWorkspace};
 
