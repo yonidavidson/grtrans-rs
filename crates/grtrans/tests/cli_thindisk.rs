@@ -51,6 +51,11 @@ fn cli_thindisk_binary_output_matches_reference() {
         .chunks_exact(8)
         .map(|c| f64::from_le_bytes(c.try_into().unwrap()))
         .collect();
+    let reference_freqs: Vec<_> = std::fs::read(fixture_dir.join("nu.f64.bin"))
+        .unwrap()
+        .chunks_exact(8)
+        .map(|c| f64::from_le_bytes(c.try_into().unwrap()) as f32)
+        .collect();
     let npix = 10000usize;
     let nvals = 4usize;
     let nfreq = 25usize;
@@ -65,8 +70,13 @@ fn cli_thindisk_binary_output_matches_reference() {
         assert_eq!(dims, vec![100, 100, 4]);
         let nkey_rec = read_record(&mut f);
         let nkey = i32::from_le_bytes(nkey_rec[..4].try_into().unwrap());
-        for _ in 0..nkey {
-            let _ = read_record(&mut f);
+        assert_eq!(nkey, 3);
+        for expected in [100.0, 100.0, reference_freqs[seen]] {
+            let value = f32::from_le_bytes(read_record(&mut f).try_into().unwrap());
+            assert!(
+                (value - expected).abs() <= 1e-6 * expected,
+                "camera {seen}: {value} vs {expected}"
+            );
         }
         let ab = read_record(&mut f);
         assert_eq!(ab.len(), 2 * npix * 4);

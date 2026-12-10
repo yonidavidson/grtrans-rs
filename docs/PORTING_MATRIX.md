@@ -90,11 +90,11 @@ Documented upstream quirks reproduced or resolved:
 
 | Upstream | Rust item | Status | Notes |
 | --- | --- | --- | --- |
-| `grtrans_driver.f90` | `grtrans::driver` | partial (extra diagnostics outstanding) | single-point and integrated paths validated (THINDISK, FFJET ray chain) |
+| `grtrans_driver.f90` | `grtrans::driver` | partial | Single-point and integrated paths include the seven and nineteen optional camera channels, respectively. The upstream `debug=1` geodesic dump remains outstanding. |
 | `pgrtrans.f90` time loop and `initialize_geo_tabs` | `grtrans::run` | partial | `nt`, `dt` and `nload` tested on both analytic hotspots. HARM rolls a window of formatted dumps with upstream temporal weighting. Other file-backed time evolutions remain outstanding. |
 | `read_inputs.f90` | `grtrans::cli` (in progress) | partial | namelist parsing |
 | FITS output (`camera.f90` `kwrite_raytrace_camera`, cflag=1) | `grtrans::fits::write_fits` | done | dependency-free writer (2880-byte blocks, big-endian f32); primary + one IMAGE extension per frequency, NX/NY/NU at positional cards 6/7/8 as the upstream Python reader assumes. Validated with astropy + the upstream reader logic on THINDISK (1.14e-7, ab exact) and a structural round-trip test |
-| plain binary output | `grtrans::run::write_binary` | partial | CLI THINDISK binary regression. Full upstream key/header coverage remains outstanding. |
+| plain binary output | `grtrans::run::write_binary` | tested | Four-byte little-endian record markers. The CLI writes NX, NY and observing frequency as three single-precision key records per camera. The THINDISK regression reads all 25 frequencies. |
 | `grtrans.f90`/`grtrans_program.f90` | `grtrans` CLI | partial | tested `files.in` entry, FITS and binary output |
 | `pgrtrans.f90` | `grtrans-python` | partial | PyO3 image and single-ray entry points tested; full argument coverage outstanding |
 
@@ -105,3 +105,18 @@ Documented upstream quirks reproduced or resolved:
 | `pgriter.py`, `pgrface.py`, `ppslave.py`, `commit_grtrans.py` | cluster/local workflow scripts |
 | `fits_prealwin_07102014.f90`, `emis_old.f90` | historical variants, unreferenced by the build |
 | development Python scripts | superseded by the Rust test harness |
+
+### Ray diagnostic channels
+
+With `extra=1`, each frequency and pixel contains the requested Stokes values followed by the quantities below. The Python array's second dimension and the binary record's channel count include the extras. The FITS header keeps the requested `NVALS` and sets `EXTRA=1`.
+
+| Extra channels (one-based) | Quantity, in output order |
+|---|---|
+| Single point, 1–7 | sin(2ξ), sin(2ψ), emission-angle cosine from polarization transport, magnetic-field pitch angle (radians), comoving emission-angle cosine, cos(2ξ), cos(2ψ) |
+| Integrated, 1–6 | Optical depths for absorption I, Q, U, V and Faraday coefficients Q, V. Fortran integrates the absolute coefficient in each case. |
+| Integrated, 7–14 | Emissivity-weighted radius, polar angle, azimuth, electron density, temperature, magnetic field, pressure ratio `2p/B²` and hemisphere sign. Weights include attenuation. |
+| Integrated, 15–19 | Radius, polar angle, Faraday Q and V depths, and hemisphere sign weighted by the stepwise change in √(I²+Q²), as in the upstream driver. |
+
+A ray with no emission returns zeros. For an emitting ray, a zero weight denominator or a missing plasma quantity gives NaN. Scalar transfer has zero polarized depths where the Fortran diagnostic indexes outside the coefficient array.
+
+The reference CLI cases use the shipped THINDISK deck (2×2 single-point rays, two frequencies) and SARIAF deck (3×3 rays, 200 steps, four Stokes values and DELO). The largest normalized absolute error across the extra channels was 2.8e-8 and 4.2e-8 respectively. Each channel is compared across all pixels in [the regression test](../crates/grtrans/tests/ray_diagnostics.rs).

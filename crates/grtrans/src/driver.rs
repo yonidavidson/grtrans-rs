@@ -67,8 +67,8 @@ impl Default for TraceOptions {
     }
 }
 
-/// Trace one ray and return the Stokes vector (length `nvals`) per
-/// frequency, flattened as `[freq][stokes]`.
+/// Return each frequency’s Stokes vector followed by the optional upstream
+/// diagnostics (seven for a single point, nineteen for an integrated ray).
 pub fn trace_ray(
     loaded: &mut LoadedFluid,
     ray: &Ray,
@@ -77,9 +77,28 @@ pub fn trace_ray(
     opts: &TraceOptions,
     extra: bool,
 ) -> Vec<f64> {
+    trace_ray_with_diagnostics(
+        loaded,
+        ray,
+        status,
+        sp,
+        opts,
+        crate::diagnostics::count(extra, ray.npts),
+    )
+}
+
+pub(crate) fn trace_ray_with_diagnostics(
+    loaded: &mut LoadedFluid,
+    ray: &Ray,
+    status: i32,
+    sp: &SourceParams,
+    opts: &TraceOptions,
+    nextra: usize,
+) -> Vec<f64> {
     let nfreq = opts.freqs.len();
     let nvals = opts.nvals;
-    let mut out = vec![0.0f64; nfreq * nvals];
+    let channels = nvals + nextra;
+    let mut out = vec![0.0f64; nfreq * channels];
     if status != 1 || ray.npts == 0 {
         return out;
     }
@@ -117,7 +136,6 @@ pub fn trace_ray(
         cosne[i] = co.cosne;
     }
     let mut r = RadTrans::new(&opts.iname, npts, nvals);
-    let _ = extra;
     e.initialize(npts, &rshift, &ang, &cosne);
     let (ncgs, mut ncgsnth, bcgs, tcgs) = convert_fluid_vars(&f, sp);
     let tail_gmin = (sp.type_ == grtrans_physics::fluid::TAIL_SOURCE)
@@ -234,17 +252,45 @@ pub fn trace_ray(
                         r.i[i] = intensity[i] * fac * lbh;
                     }
                 }
+                if nextra == 19 {
+                    let values = crate::diagnostics::integrated(ray, &f, &e, &r, &tau);
+                    out[k * channels + nvals..(k + 1) * channels].copy_from_slice(&values);
+                }
             } else {
                 invariant_emis(&mut e, &rshift, 3);
+                if nextra >= 7 {
+                    let x = ray.x[0].data;
+                    let (s2psi, c2psi, emission_cosine) = grtrans_core::kerr::calc_polar_psi(
+                        x[1],
+                        x[2].cos(),
+                        ray.q2,
+                        a,
+                        ray.alpha,
+                        ray.beta,
+                        rshift[0],
+                        ray.mu0,
+                        &ray.k[0],
+                    );
+                    let start = k * channels + nvals;
+                    out[start..start + 7].copy_from_slice(&[
+                        s2xi[0],
+                        s2psi,
+                        emission_cosine,
+                        ang[0],
+                        cosne[0],
+                        c2xi[0],
+                        c2psi,
+                    ]);
+                }
                 // grtrans_compute_intensity: r%I = transpose(e%j)
                 for i in 0..npts {
-                    for q in 0..e.neq {
+                    for q in 0..nvals.min(e.neq) {
                         r.i[q * npts + i] = e.j[i * e.neq + q];
                     }
                 }
             }
             for q in 0..nvals.min(e.neq) {
-                out[k * nvals + q] = r.i[q * npts + r.npts - 1];
+                out[k * channels + q] = r.i[q * npts + r.npts - 1];
             }
         }
     }
