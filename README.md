@@ -69,7 +69,7 @@ transfer code by [Jason Dexter](https://github.com/jadexter/grtrans)
 | Fortran driver | Rust support verified against the original | Reference coverage |
 | --- | --- | --- |
 | DLSODA | Automatic Adams/BDF switching, dense and banded Jacobians | 104 returns across output tasks, directions and band layouts |
-| DLSODE | Fixed Adams/BDF, all 12 method flags | 96 returns |
+| DLSODE | Fixed Adams/BDF, all 12 method flags | 96 fixed-configuration returns and 108 continuation returns. Tests switch methods and Jacobian layouts, change order limits and reduce the number of equations on the same integration history. |
 | DLSODAR | Event detection and continuation, including simultaneous events | 204 returns with event flags and evaluation counts |
 | DLSODI | Dense and banded linearly implicit systems, including a singular mass matrix | 160 returns |
 | DLSOIBT | Block-tridiagonal implicit systems with both boundary couplings | 144 returns across three block sizes |
@@ -82,7 +82,7 @@ The [porting matrix](docs/PORTING_MATRIX.md#standalone-dlsoda) gives the public 
 
 ### Remaining parity work
 
-Open comparisons include the high-level ODEPACK drivers’ workspace and error reporting, changes to solver structure during continuation, and standalone simulation-reader helpers. The original `COSMOS` and `MB` model initializers are commented out at the pinned revision.
+Open comparisons include the high-level ODEPACK drivers’ workspace and error reporting, structural changes during continuation for the other drivers, and standalone simulation-reader helpers. The original `COSMOS` and `MB` model initializers are commented out at the pinned revision.
 
 Several simulation readers have been compared using generated snapshots. The model rows identify the comparisons that also use a distributed data file. Researchers evaluating a different simulation export can use those rows to check the format and the observables covered.
 
