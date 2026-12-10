@@ -35,7 +35,7 @@ META = {
     "polyvl.f": ("Polynomial value/derivative evaluation", "Horner scheme", "grtrans-core::bessel", "-"),
     # ---- radiative transfer --------------------------------------------------
     "rad_trans.f90": ("Radiation-transfer object and integrator dispatch", "iname -> iflag mapping", "grtrans-transfer::rad_trans", "grtrans_inputs"),
-    "radtrans_integrate.f90": ("Polarized transfer equation integration", "Del Zanna & Bucciantini (2002) scheme; formal solution; RHS/Jacobian for LSODA; optical-depth quadrature; 4x4 matrix inversion", "grtrans-transfer::integrate", "odepack, interpolate, math"),
+    "radtrans_integrate.f90": ("Polarized transfer equation integration", "Del Zanna & Bucciantini (2002) scheme; formal solution; RHS/Jacobian for LSODA; optical-depth quadrature; 4x4 matrix inversion", "grtrans-transfer and Python radtrans_integrate.radtrans_integrate", "odepack, interpolate, math"),
     "odepack.f90": ("LSODA wrapper", "calls ODEPACK LSODA (F77)", "grtrans-transfer::lsoda", "opkda1.f, opkda2.f, opkdmain.f"),
     "odepack_aux.f": ("LSODA auxiliary glue (F77)", "legacy interface", "grtrans-transfer::lsoda", "-"),
     "opkda1.f": ("ODEPACK driver/stepper (F77)", "ODEPACK step, Jacobian, interpolation, linear algebra and sparse-solver support", "grtrans-transfer::odepack (DSTODE, DSTODA, DSTODI, DAINVG, DPREPJI, DAIGBT, DPJIBT, DDECBT, DSOLBT, DINTDY, DRCHEK, DROOTS, DSTODPK and preconditioned Krylov solvers, implicit sparse preprocessing and Jacobians, sparse grouping, minimum-degree ordering and LDU subset)", "-"),

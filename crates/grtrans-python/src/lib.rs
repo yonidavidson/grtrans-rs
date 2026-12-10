@@ -11,6 +11,7 @@
 mod electrons;
 mod geokerr;
 mod synchrotron;
+mod transfer;
 use geokerr::{_geokerr_path, _geokerr_pixel, _geokerr_prompt};
 use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray3, PyArrayMethods};
 use pyo3::exceptions::PyValueError;
@@ -418,6 +419,7 @@ fn mb09_jet_wind_power(
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     electrons::register(m)?;
     synchrotron::register(m)?;
+    transfer::register(m)?;
     m.add_function(wrap_pyfunction!(_geokerr_prompt, m)?)?;
     m.add_function(wrap_pyfunction!(_geokerr_pixel, m)?)?;
     m.add_function(wrap_pyfunction!(_geokerr_path, m)?)?;

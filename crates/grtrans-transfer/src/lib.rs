@@ -30,6 +30,7 @@
 #![allow(clippy::assign_op_pattern)]
 #![allow(unused_assignments)] // Fortran re-assignment patterns are preserved
 
+pub mod delo;
 pub mod lsoda;
 pub mod odepack;
 
@@ -222,7 +223,23 @@ pub fn radtrans_integrate_delo(
     rho: &[[f64; 3]],
     thin: f64,
 ) -> Vec<[f64; 4]> {
+    radtrans_integrate_delo_with_steps(x, tau, j, a, rho, thin, |_, _, _, _| {})
+}
+
+/// Also report the source vector, propagation matrix and inverse at each interval.
+pub fn radtrans_integrate_delo_with_steps(
+    x: &[f64],
+    tau: &[f64],
+    j: &[[f64; 4]],
+    a: &[[f64; 4]],
+    rho: &[[f64; 3]],
+    thin: f64,
+    mut step: impl FnMut(usize, delo::Stokes, delo::Matrix, delo::Matrix),
+) -> Vec<[f64; 4]> {
     let npts = x.len();
+    if npts == 0 {
+        return Vec::new();
+    }
     let identity = identity4();
     let mut intensity = vec![[0.0f64; 4]; npts];
     let delta: Vec<f64> = (1..npts).map(|k| tau[k] - tau[k - 1]).collect();
@@ -233,7 +250,7 @@ pub fn radtrans_integrate_delo(
     for k in (0..npts - 1).rev() {
         let k0 = karr[k];
         let k1 = karr[k + 1];
-        let (pt, qt);
+        let (pt, qt, inverse);
         if delta[k] > thin {
             let e = (-delta[k]).exp();
             let f = 1.0 - e;
@@ -256,52 +273,16 @@ pub fn radtrans_integrate_delo(
                 kp[i][i] -= 1.0;
                 kp1[i][i] -= 1.0;
             }
-            let mut matrix = identity;
-            for i in 0..4 {
-                for q in 0..4 {
-                    matrix[i][q] += (f - g) * kp[i][q];
-                }
-            }
-            let imatrix = imatrix_4(&matrix);
-            let mut pv = [0.0f64; 4];
-            for i in 0..4 {
-                pv[i] = (f - g) * sp[i] + g * sp1[i];
-            }
-            pt = matvec(&imatrix, &pv);
-            let mut qm = identity;
-            for i in 0..4 {
-                for q in 0..4 {
-                    qm[i][q] = e * identity[i][q] - g * kp1[i][q];
-                }
-            }
-            qt = matmul(&imatrix, &qm);
+            (_, inverse) = delo::invert_thick(f, g, &kp, &identity);
+            pt = delo::source_thick(&inverse, f, g, &sp, &sp1);
+            qt = delo::propagation_thick(&inverse, e, g, &kp1, &identity);
         } else {
             let ki = a[k][0];
-            let d = delta[k];
-            let mut matrix = identity;
-            for i in 0..4 {
-                for q in 0..4 {
-                    matrix[i][q] = (1.0 - d / 2.0 + d * d / 6.0) * identity[i][q]
-                        + (0.5 * dx[k] - dx[k] * dx[k] / 6.0 * ki) * k0[i][q];
-                }
-            }
-            let imatrix = imatrix_4(&matrix);
-            let mut pv = [0.0f64; 4];
-            for i in 0..4 {
-                pv[i] = (0.5 * dx[k] * j[k][i] - dx[k] * dx[k] / 6.0 * ki * j[k][i])
-                    + (0.5 * j[k + 1][i] * dx[k] - dx[k] * dx[k] / 3.0 * ki * j[k + 1][i]);
-            }
-            pt = matvec(&imatrix, &pv);
-            let mut qm = identity;
-            for i in 0..4 {
-                for q in 0..4 {
-                    qm[i][q] = identity[i][q]
-                        * (1.0 - 0.5 * dx[k] * ki + dx[k] * dx[k] / 6.0 * ki * ki)
-                        - (0.5 * dx[k] - dx[k] * dx[k] / 3.0) * k1[i][q];
-                }
-            }
-            qt = matmul(&imatrix, &qm);
+            (_, inverse) = delo::invert_thin(dx[k], &k0, ki, delta[k], &identity);
+            pt = delo::source_thin(&inverse, dx[k], &j[k], &j[k + 1], ki);
+            qt = delo::propagation_thin(&inverse, dx[k], ki, &k1, &identity);
         }
+        step(k, pt, qt, inverse);
         let mut newi = [0.0f64; 4];
         let tmp = matvec(&qt, &iprev);
         for i in 0..4 {

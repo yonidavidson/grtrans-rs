@@ -193,6 +193,12 @@
     "python_polsynchemis.txt": {
       "sha256": "9abb600852456b7e2c4aaf72dbe1ed07d97dee7ea0f06ff69a79928738029381"
     },
+    "python_transfer_operators.txt": {
+      "sha256": "2b4c199db2e5b6797749bf9cb536d4b064078261223a4e91922529b941429b0b"
+    },
+    "python_transfer_session.txt": {
+      "sha256": "b7bfe16d2e9e65fa546df92037ce87159e8beafd20d0741d97ec7427c288876f"
+    },
     "sariaf_scalar_solvers.txt": {
       "sha256": "89f0e778af87a2cc21d15fd1a8dafd086fc0bf58435601638fd79aaa36abdef5"
     },
