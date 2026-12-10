@@ -18,21 +18,8 @@ use std::{
     sync::Arc,
 };
 
-/// Modified polar coordinate (upstream calcthmks6_8).
-pub(super) fn theta(y: f64, r: f64) -> f64 {
-    let slope = f64::from(0.3_f32) + r / 20.;
-    let outer = 0.5 * PI * (1. + (slope * (y - 0.5)).atan() / (slope * 0.5).atan());
-    let h = 2.
-        - f64::from(1.3_f32)
-            * (r / f64::from(2.8_f32)).powf(-(0.5 + (r / 15. - 40. / 15.).atan() / PI));
-    let inner = PI * y + 0.5 * (1. - h) * (TAU * y).sin();
-    let switch = ((r - 40.) / 20.).atan() / PI;
-    let blended = inner * (0.5 - switch) + outer * (0.5 + switch);
-    let angle = 2. * y - 1.;
-    let weight = f64::from(0.15_f32);
-    let mid = PI * 0.5 * (weight * angle + (1. - weight) * angle.powi(5) + 1.);
-    mid + (0.5 + ((r - 5.) / 2.).atan() / PI) * (blended - mid)
-}
+pub mod coordinates;
+use coordinates::theta;
 /// The 30-field formatted header used by THICKDISK field-line and grid files.
 #[derive(Clone, Debug)]
 pub struct Header {
@@ -270,18 +257,6 @@ impl Geometry {
             .unwrap_or_else(|| [radius, TAU * zs[i / xs.len() / ys.len()]]);
         (x, y, physical, theta(y, radius), phi)
     }
-    fn jacobian(&self, x: f64, y: f64) -> [f64; 3] {
-        let r = self.map.radius(x);
-        let dx = if x == 0. { 1e-4 } else { 1e-4 * x };
-        let dr = 1e-4 * r;
-        let dy = if y == 0. { 1e-6 } else { 1e-6 * y };
-        let drdx = (self.map.radius(x + 0.5 * dx) - self.map.radius(x - 0.5 * dx)) / dx;
-        [
-            drdx,
-            drdx * (theta(y, r + 0.5 * dr) - theta(y, r - 0.5 * dr)) / dr,
-            (theta(y + 0.5 * dy, r) - theta(y - 0.5 * dy, r)) / dy,
-        ]
-    }
 }
 
 #[derive(Clone, Debug)]
@@ -313,7 +288,7 @@ impl Snapshot {
             let v = |j: usize| f64::from(f32::from_le_bytes(row[j]));
             let (x, y, r, th, ph) = geo.point(i);
             let radius = geo.map.radius(x);
-            let [dr, tx, ty] = geo.jacobian(x, y);
+            let [dr, tx, ty] = coordinates::jacobian(geo.map, x, y);
             let ks = ksmetric_cov(r, th, ph, spin);
             let transform =
                 |t, vr, vt, vp| FourVector::new([t, dr * vr, tx * vr + ty * vt, TAU * vp], ks);

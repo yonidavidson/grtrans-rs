@@ -26,8 +26,34 @@ impl Map {
     fn theta(self, x: f64, r: f64) -> f64 {
         match self {
             Self::Mb09 => super::mb09::theta(x, r),
-            Self::Thickdisk(_) => super::thickdisk::theta(x, r),
+            Self::Thickdisk(_) => super::thickdisk::coordinates::theta(x, r),
         }
+    }
+    fn grid_coordinates(self, r: f32, th: f32, ph: f32) -> [f32; 3] {
+        if let Self::Thickdisk(radial_break) = self {
+            if let Some(point) =
+                super::thickdisk::coordinates::grid_coordinates(r, th, ph, radial_break)
+            {
+                return point;
+            }
+        }
+        let r = f64::from(r);
+        let radial_break = self.radial_break();
+        let log_r = r.ln();
+        let x = if log_r <= radial_break {
+            log_r
+        } else {
+            zbrent(|x| log_r - self.log_radius(x), radial_break, log_r, 1e-6)
+        };
+        let target = f64::from(th);
+        let y = if target <= self.theta(0., r) {
+            0.
+        } else if target >= self.theta(1., r) {
+            1.
+        } else {
+            zbrent(|y| target - self.theta(y, r), 0., 1., 1e-6)
+        };
+        [x as f32, y as f32, (f64::from(ph) / TAU) as f32]
     }
 }
 
@@ -169,7 +195,6 @@ impl Grid {
         let [_, r, th, ph] = point.data.map(|v| v as f32);
         let r64 = f64::from(r);
         let grid = self;
-        let radial_break = self.map.radial_break();
         let theta = |x, r| self.map.theta(x, r);
         let mut fields = [0., 1., 0., 1., 0., 1., 1., 1., 1., 1.];
         if r64 > grid.radii[0] && r64 <= *grid.radii.last().unwrap() {
@@ -178,24 +203,14 @@ impl Grid {
                     as isize
             };
             let [xs, ys, zs] = &grid.axes;
-            let x = if r64.ln() <= radial_break {
-                r64.ln()
-            } else {
-                zbrent(
-                    |x| r64.ln() - self.map.log_radius(x),
-                    radial_break,
-                    r64.ln(),
-                    1e-6,
-                )
-            };
-            let y = zbrent(|y| f64::from(th) - theta(y, r64), 0., 1., 1e-6) as f32;
             let ph = (bl2ks_phi(r64, f64::from(ph), f64::from(a)) as f32)
                 .rem_euclid(std::f32::consts::TAU);
-            let ix = axis_index(xs, f64::from(x as f32)).clamp(0, xs.len() as isize - 2) as usize;
+            let [x, y, z_coord] = self.map.grid_coordinates(r, th, ph);
+            let ix = axis_index(xs, f64::from(x)).clamp(0, xs.len() as isize - 2) as usize;
             let iy = axis_index(ys, f64::from(y));
             let lower = iy.clamp(0, ys.len() as isize - 1) as usize;
             let upper = (iy + 1).clamp(0, ys.len() as isize - 1) as usize;
-            let iz = axis_index(zs, f64::from((f64::from(ph) / TAU) as f32));
+            let iz = axis_index(zs, f64::from(z_coord));
             let (z, next_z, wrap) = match self.map {
                 Map::Mb09 => {
                     let z = iz.rem_euclid(zs.len() as isize) as usize;
