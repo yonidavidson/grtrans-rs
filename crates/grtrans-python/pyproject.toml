@@ -10,4 +10,4 @@ dependencies = ["numpy"]
 [tool.maturin]
 python-source = "python"
 module-name = "grtrans_python._native"
-python-packages = ["grtrans_python", "pgrtrans", "geokerr"]
+python-packages = ["grtrans_python", "pgrtrans", "geokerr", "calcgmin", "calc_maxjutt", "calc_maxcomp", "sariaf"]

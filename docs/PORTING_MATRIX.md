@@ -259,6 +259,19 @@ To reproduce the series and mask results use `patch -p1` to apply the [3D refere
 
 In masked thermal cells the physical source and opacity vanish. Evaluating the polarization basis or normalizing the DELO coefficients there can introduce NaNs. When a thick DELO interval has a vacuum endpoint, the ratios of linearly interpolated emission and opacity to absorption tend to their values at the material endpoint. Both solvers use that limit. An independent constant-source slab test checks both endpoint orders. Before using the DELO endpoint limit, the test camera had undefined polarized intensities in all 16 disk pixels, 12 top-jet pixels, and all 16 bottom-jet pixels.
 
+### Standalone Python plasma modules
+
+The original Makefile builds four extensions for the electron cutoff, Maxwellian decomposition and SARIAF profiles. The wheel accepts the same import paths and argument names.
+
+| Import | Callable | Reference comparison |
+| --- | --- | --- |
+| `from calcgmin import calc_gmin` | `calc_gmin_subroutine(p, theta, etas)` | Eight cutoff and normalization values at p=3. Largest relative difference 2.7×10⁻¹⁶. The documented p=3.5 undefined-coefficient convention also applies here. |
+| `from calc_maxjutt import calc_maxjutt` | `calc_maxjutt_subroutine(...)` | All eleven emission, absorption and rotation coefficients at four plasma samples. |
+| `from calc_maxcomp import calc_maxcomp` | `calc_maxcomp_subroutine(...)` | Five selections include an out-of-range component. The largest relative difference across both Maxwellian modules was 2.5×10⁻⁹. |
+| `from sariaf import fluid_model_sariaf` | `init_sariaf`, `sariaf_vals`, `del_sariaf`, plus writable `riaf_*` module variables | Both density prescriptions, seven output fields, single-precision arrays and optional-argument behavior. Largest relative difference 1.3×10⁻⁷. |
+
+These tests include scalar and strided inputs, Fortran array order and mutation of module state. The generated SARIAF extension passes zero for omitted optional arguments. To regenerate the 328 values, build the four original extension targets at c76cb11, put their directory on `PYTHONPATH` and run `python tests/python/test_electron_modules.py --record reference/fixtures/fortran/python_electrons.txt`. Run the same script against the installed Rust wheel without arguments for the comparison. [Test and reference generator](../tests/python/test_electron_modules.py)
+
 ### Standalone FITS image I/O
 
 Enable `cfitsio` on `grtrans-io` to use `fits::FitsFile`. This interface uses the same C library as the upstream Fortran modules. It supports creating, reopening, closing and deleting a file, selecting and creating HDUs, reading and writing image headers, and writing integer, floating-point and text keywords. The typed pixel methods accept one-dimensional slices for arrays or multidimensional images in FITS storage order. Groups and starting pixels use one-based numbering. Floating-point null replacements use the corresponding real type. The original declares its null replacement argument as an integer even in the floating-point wrappers.

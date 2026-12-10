@@ -17,6 +17,7 @@ import numpy as np
 
 import grtrans_python as gt
 from test_harm3d import check_harm3d
+from test_electron_modules import check_electron_modules
 from test_geokerr_api import check_geokerr_api
 from test_iharm import check_iharm
 from test_thickdisk import check_thickdisk
@@ -97,6 +98,7 @@ def check_numdisk(camera):
 
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
+    check_electron_modules(root)
     print("grtrans_python version:", gt.version())
 
     try:
