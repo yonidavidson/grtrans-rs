@@ -136,6 +136,10 @@ def read_sources(up: Path, commit: str) -> dict[str, str]:
 # These names have individual comparisons against the original procedures.
 # Add entries with their evidence when an individual check is reconciled.
 DIRECT_CHECKS = {
+    "fluid.f90": [
+        ("charles_e monika_e_orig monika_e ressler_e werner_e nonthermale_b2 convert_fluidvars_thickdisk convert_fluidvars_mb09",
+         "crates/grtrans-physics/tests/electron_heating.rs"),
+    ],
     "fluid_model_iharm.f90": [
         ("read_iharm_data_header read_iharm_grid_file calcthmmks calcthmksh", "crates/grtrans-physics/tests/iharm_grid.rs"),
         ("read_iharm_data_file", "crates/grtrans-physics/tests/iharm_snapshot.rs"),

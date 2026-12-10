@@ -52,6 +52,9 @@
     "dlsoibt.txt": {
       "sha256": "fe3258d00cd6a7cd9b863c11103acaf943d02afab1ae975916bcb2ba2b45a474"
     },
+    "electron_heating.txt": {
+      "sha256": "9cd714272e9222d5b4cafba6ebc52b25c44aa3d6e5aedaea1210a5b2a2410907"
+    },
     "emis_historical.txt": {
       "sha256": "61ffc07a5f7b5497ec921d13c447ce14da5f6fa324b76d274340ae7d4723f735"
     },
@@ -567,6 +570,9 @@
     },
     "thickdisk_headers.txt": {
       "sha256": "a1df4226c4a3bfde179bbd363b71c870ce7ee803747cb965895db02aca6509d2"
+    },
+    "thickdisk_mb09_conversion.txt": {
+      "sha256": "bca379e2819580af2a89f80b6b8a791c3ead2cb020f9e655f5171a11930b6b07"
     },
     "thickdisk_mb09_series.txt": {
       "sha256": "29fcd163994a7d1faf35284b7b320c9a51d3b6ed19be0c3eeed235fefc4a7c63"

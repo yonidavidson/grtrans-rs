@@ -127,20 +127,9 @@ pub fn powerlaw_vals(
 /// Upstream `monika_e`: Moscibrodzka+2016 e- model (`rlow`/`rhigh` are
 /// T_p/T_e bounds).
 pub fn monika_e(rho: &[f32], p: &[f32], b: &[f32], rlow: f64, rhigh: f64) -> Vec<f64> {
-    let n = rho.len();
-    let mut trat = vec![0.0f64; n];
-    for i in 0..n {
-        // beta = p/(b*b)/0.5d0: p/(b*b) in f32, then f64 division
-        let beta = (p[i] / (b[i] * b[i])) as f64 / 0.5;
-        let b2 = beta * beta;
-        trat[i] = if b[i] > 0.0 {
-            rhigh * b2 / (1.0 + b2) + rlow / (1.0 + b2)
-        } else {
-            rhigh
-        };
-    }
-    let _ = rho;
-    trat
+    (0..rho.len())
+        .map(|i| crate::electron_heating::monika_e(p[i], b[i], rlow, rhigh))
+        .collect()
 }
 
 /// Upstream `get_powerlaw_fluidvars`.

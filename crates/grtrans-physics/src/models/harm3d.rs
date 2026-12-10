@@ -364,14 +364,9 @@ pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, V
             } else {
                 &f.kel_extra[2]
             };
-            let theta_e = MP / grtrans_core::constants::M
-                * f64::from(entropy[i])
-                * f64::from(f.rho[i]).powf(4. / 3. - 1.);
-            t[i] = theta_e * grtrans_core::constants::M * grtrans_core::constants::C2
-                / grtrans_core::constants::K;
+            t[i] = crate::electron_heating::ressler_e(f.rho[i], entropy[i]);
         } else if harmpi && gmin < 1. {
-            let sigma = f64::from(f.bmag[i]).powi(2) / f64::from(f.rho[i]) / 5.;
-            t[i] *= sp.muval * (0.25 + 0.25 * (sigma / (2. + sigma)).sqrt());
+            t[i] *= sp.muval * crate::electron_heating::werner_e(f.rho[i], f.bmag[i]);
         } else if iharm {
             if gmin >= 1. {
                 t[i] = 2. * t[i] / 3. / (2. + trat[i]);
@@ -379,11 +374,14 @@ pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, V
         } else {
             t[i] /= 1. + trat[i];
         }
-        if f64::from(f.bmag[i]).powi(2) / f64::from(f.rho[i]) > 1.0 {
-            nth[i] = sp.jetalphaval * b[i].powi(2) / (8.0 * PI * sp.gminval) * (sp.p1 - 2.0)
-                / (sp.p1 - 1.0)
-                / 8.2e-7;
-        }
+        let magnetization = f64::from(f.bmag[i]).powi(2) / f64::from(f.rho[i]);
+        nth[i] = crate::electron_heating::nonthermale_b2(
+            sp.jetalphaval,
+            sp.gminval,
+            sp.p1,
+            magnetization,
+            b[i],
+        );
         if b[i].powi(2) / (n[i] * MP * 8.988e20 * 4.0 * PI) >= sp.sigcut {
             n[i] = 0.0;
             t[i] = 1e9;

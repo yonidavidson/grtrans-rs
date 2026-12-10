@@ -896,6 +896,23 @@ The unmodified native drivers supplied 2,464 reference returns on 8 and 12 equat
 
 Link the driver below with unmodified `odepack_aux.o` and OpenMP, then run it in the fixture directory to regenerate both fixtures. [Fortran driver](../reference/upstream/implicit_initial_mass.f90) · [Failure outputs](../reference/fixtures/fortran/implicit_initial_mass.txt) · [Successful solves](../reference/fixtures/fortran/implicit_initial_solutions.txt) · [Rust regression](../crates/grtrans-transfer/tests/fixed_initial_derivative.rs)
 
+### Electron heating and snapshot unit conversion
+
+The Rust `electron_heating` module exposes six single-cell prescriptions from `fluid.f90`. The camera paths for HARM-family and KORAL-family snapshots use the same functions. The native driver evaluates arrays of cells.
+
+| Routine | Inputs and result |
+| --- | --- |
+| `monika_e` | Uses gas pressure and field in simulation units to obtain the proton-to-electron temperature ratio. |
+| `monika_e_orig` | Uses mass density, the temperature input and the Heaviside–Lorentz field for the CGS ratio. |
+| `charles_e` | Uses the CGS prescription and the two temperature sums Tp + Te and Tp + 2Te to return electron temperature in kelvin. |
+| `ressler_e` | Converts electron entropy and density to electron temperature in kelvin. |
+| `werner_e` | Returns the electron heating fraction from the field and density. |
+| `nonthermale_b2` | Computes nonthermal electron density where B²/rho strictly exceeds one. |
+
+The original `beta_trans` and nonthermal `p2` arguments have no effect at c76cb11. Rust takes the inputs that enter each formula. Reference cases cover both sides of the magnetic cutoff, signed and zero fields, low and high plasma beta, and invalid thermodynamic inputs. Across 432 values the maximum absolute difference divided by max(1, |reference|) was 4.34×10⁻¹⁶. All 32 nonfinite outputs had matching classifications. [Fortran driver](../reference/upstream/electron_heating.f90) · [Heating values](../reference/fixtures/fortran/electron_heating.txt)
+
+`mb09::convert_fluidvars` and `thickdisk::convert_fluidvars` return thermal electron density, nonthermal electron density, magnetic field and temperature in CGS units. All 532 finite outputs matched exactly on Linux, and all 44 nonfinite outputs agreed in classification. At zero density the native unit conversion divides by zero. These standalone functions preserve the resulting undefined values. The camera conversion sets exterior vacuum field, temperature and nonthermal density to zero. The test exercises both interfaces. Regenerate both fixtures by linking the driver above with the unmodified GRTRANS library and running it in an empty output directory. [Conversion values](../reference/fixtures/fortran/thickdisk_mb09_conversion.txt) · [Rust regression](../crates/grtrans-physics/tests/electron_heating.rs)
+
 ### Standalone 2D HARM coordinates
 
 `harm::grid_coordinates` converts Boyer–Lindquist radius and polar angle to the radial and polar simulation coordinates. Supply a positive radius, a physical polar angle in [0, π], and the slope `h` from the dump. `harm::polar_residual` exposes the original inverse-map equation. `harm::grid_vector_to_ks` converts the radial and polar components of a contravariant four-vector, preserving its time component, azimuthal component and assigned metric. Pass `None` for the original default slope of 0.3. The camera and standalone reader use the same transforms.

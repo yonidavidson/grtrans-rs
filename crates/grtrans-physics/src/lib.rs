@@ -30,6 +30,7 @@
 #![allow(unused_assignments)] // Fortran re-assignment patterns are preserved
 
 pub mod binned;
+pub mod electron_heating;
 pub mod emissivity;
 pub mod fluid;
 pub mod maxwell;

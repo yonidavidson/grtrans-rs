@@ -13,7 +13,7 @@ pub use grid::{read_grid_dump, DumpFormat, GridDump};
 use grtrans_core::{four_vector::FourVector, kerr::lnrf_frame_f32};
 use std::{
     borrow::Cow,
-    f64::consts::{PI, TAU},
+    f64::consts::TAU,
     fs,
     io::{BufRead, Cursor, Read},
     sync::Arc,
@@ -395,16 +395,25 @@ impl Series {
         }
     }
 }
-pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
-    let (n, mut nth, b, t) = super::mb09::convert(f, sp);
+/// Original convert_fluidvars_thickdisk. Returns thermal density, nonthermal
+/// density, magnetic field and temperature, including undefined vacuum values.
+pub fn convert_fluidvars(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
+    let (n, mut nth, b, t) = super::mb09::convert_fluidvars(f, sp);
     for (i, v) in nth.iter_mut().enumerate() {
-        *v = if f.rho[i] > 0. && f64::from(f.bmag[i]).powi(2) / f64::from(f.rho[i]) > 1. {
-            sp.jetalphaval * b[i].powi(2) / (8. * PI * sp.gminval) * (sp.p1 - 2.)
-                / (sp.p1 - 1.)
-                / 8.2e-7
-        } else {
-            0.
-        };
+        let magnetization = f64::from(f.bmag[i]).powi(2) / f64::from(f.rho[i]);
+        *v = crate::electron_heating::nonthermale_b2(
+            sp.jetalphaval,
+            sp.gminval,
+            sp.p1,
+            magnetization,
+            b[i],
+        );
     }
+    (n, nth, b, t)
+}
+
+pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
+    let (n, mut nth, mut b, mut t) = convert_fluidvars(f, sp);
+    super::mb09::zero_exterior_vacuum(f, &mut nth, &mut b, &mut t);
     (n, nth, b, t)
 }

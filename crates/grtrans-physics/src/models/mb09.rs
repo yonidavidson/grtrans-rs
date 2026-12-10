@@ -171,8 +171,10 @@ pub fn jet_wind_power(
     Ok((jet, wind))
 }
 
-pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
-    let (n, mut b, mut t) = scale_sim_units(
+/// Original convert_fluidvars_mb09. Returns thermal density, nonthermal
+/// density, magnetic field and temperature, including undefined vacuum values.
+pub fn convert_fluidvars(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
+    let (n, b, mut t) = scale_sim_units(
         sp.mbh,
         sp.mdot,
         f64::from(0.0013_f32),
@@ -185,14 +187,24 @@ pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, V
         .into_iter()
         .enumerate()
     {
-        if f.rho[i] == 0. {
-            // Unit conversion divides by the simulation density. Treat the
-            // exterior vacuum as zero field and temperature in physical units.
-            b[i] = 0.;
-            t[i] = 0.;
-        } else {
-            t[i] /= 1. + ratio;
-        }
+        t[i] /= 1. + ratio;
     }
     (n.clone(), n, b, t)
+}
+
+/// The camera assigns zero emissivity inputs to exterior vacuum cells.
+pub(super) fn zero_exterior_vacuum(f: &Fluid, nth: &mut [f64], b: &mut [f64], t: &mut [f64]) {
+    for (i, &rho) in f.rho.iter().enumerate() {
+        if rho == 0. {
+            nth[i] = 0.;
+            b[i] = 0.;
+            t[i] = 0.;
+        }
+    }
+}
+
+pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
+    let (n, mut nth, mut b, mut t) = convert_fluidvars(f, sp);
+    zero_exterior_vacuum(f, &mut nth, &mut b, &mut t);
+    (n, nth, b, t)
 }
