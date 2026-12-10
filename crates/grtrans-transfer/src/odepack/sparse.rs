@@ -9,7 +9,9 @@ pub use driver::{dlsodes, SparseCorrector, SparseSource, SparseStats};
 pub use order::{nroc, odrv, OrderingError};
 use std::collections::BTreeSet;
 use std::sync::Arc;
+mod input;
 mod workspace;
+pub use input::SparseInputError;
 pub use symbolic::{nsfc, YaleIndices};
 pub use workspace::{SparseStructure, SparseWorkspace};
 

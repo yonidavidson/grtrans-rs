@@ -94,7 +94,9 @@ Both drivers can reduce the active equations from four to three and then one. Al
 
 DLSODPK and DLSODKR also report required work-array lengths for all six correctors, including preconditioner storage and event history. Across 192 Fortran returns, both lengths, all 96 short-workspace rejections and all accepted states matched on Linux. [Krylov workspace cases](docs/PORTING_MATRIX.md#krylov-workspace-limits)
 
-DLSODES and DLSODIS report the required real and integer work-array lengths, history position and active matrix structure. All 4,706 integer outputs matched the original on 188 solver returns, including scalar and diagonal systems. Checks on insufficient sparse workspace remain open. [Sparse workspace outputs](docs/PORTING_MATRIX.md#sparse-workspace-outputs)
+DLSODES and DLSODIS report the required real and integer work-array lengths, history position and active matrix structure. All 4,706 integer outputs matched the original on 188 solver returns, including scalar and diagonal systems. [Sparse workspace outputs](docs/PORTING_MATRIX.md#sparse-workspace-outputs)
+
+Both sparse drivers accept the original packed integer matrix descriptions. Across 1,476 calls, Rust and Fortran agreed on which inputs fit, the integer length required and all 568 short-array rejections. The largest state difference was `8.0e-15`. Short **real** work arrays during sparse preprocessing remain open. [Integer inputs and callback differences](docs/PORTING_MATRIX.md#sparse-integer-work-array-inputs)
 
 All nine drivers expose the per-equation local error estimate from the last accepted step. All 896 components matched Fortran on 224 returns on Linux, including returns at an event and interpolation to an earlier point within the step. [Local error estimates](docs/PORTING_MATRIX.md#local-error-on-an-accepted-step)
 
@@ -104,7 +106,7 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 
 | Area | Evidence still needed for parity |
 | --- | --- |
-| Solver diagnostics and work arrays | Compare how the two sparse drivers handle a short work array during preprocessing, including the reported size and failure status. Other high-level failure diagnostics still need comparisons. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
+| Solver diagnostics and work arrays | Compare how the two sparse drivers handle a short real work array during preprocessing, including the reported size and failure status. Other high-level failure diagnostics still need comparisons. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | Simulation inputs | Compare the remaining standalone reader routines. For readers tested on generated snapshots, independent comparisons on production exports are still open. Each model row identifies its data source. [Fluid models and snapshots](#fluid-models-and-snapshots) |
 | Original source coverage | Review the remaining definitions file by file. Link a reproducible comparison for each newly verified behavior and record any input or numerical limit in its workflow row. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) |
 
