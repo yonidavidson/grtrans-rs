@@ -304,7 +304,11 @@ DIRECT_CHECKS = {
          "initialize_polsynchpl polsynchpl synchpl polsynchth synchemis synchemisnoabs "
          "sympolemisth bnu synchbinemis","tests/python/test_polsynchemis.py"),
     ],
-    "geodesics.f90": [("load_geodesic interp_geo_point get_geo_tabs","crates/grtrans-geodesics/tests/tabulated_ray.rs")],
+    "geodesics.f90": [
+        ("load_geodesic interp_geo_point get_geo_tabs", "crates/grtrans-geodesics/tests/tabulated_ray.rs"),
+        ("initialize_pixels initialize_geo_tabs construct_geodesic initialize_geokerr_args initialize_geodesic "
+         "geokerr_wrapper del_geodesic del_geokerr_args", "crates/grtrans/tests/geodesic_camera.rs"),
+    ],
     "emis.f90": [
         ("calc_emissivity polsynchemis_wrapper lambda", "crates/grtrans-physics/tests/emis_dispatch.rs"),
         ("brememisgray select_emissivity_values", "crates/grtrans-physics/tests/emis_historical.rs"),

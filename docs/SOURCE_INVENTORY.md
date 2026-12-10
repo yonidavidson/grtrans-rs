@@ -648,7 +648,7 @@ Compared by [tabulated_ray.rs](../crates/grtrans-geodesics/tests/tabulated_ray.r
 
 [`load_geodesic`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geodesics.f90#L155), [`interp_geo_point`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geodesics.f90#L259), [`get_geo_tabs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geodesics.f90#L130)
 
-Individual evidence under review
+Compared by [geodesic_camera.rs](../crates/grtrans/tests/geodesic_camera.rs)
 
 [`initialize_pixels`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geodesics.f90#L64), [`initialize_geo_tabs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geodesics.f90#L113), [`construct_geodesic`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geodesics.f90#L146), [`initialize_geokerr_args`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geodesics.f90#L189), [`initialize_geodesic`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geodesics.f90#L206), [`geokerr_wrapper`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geodesics.f90#L271), [`del_geodesic`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geodesics.f90#L379), [`del_geokerr_args`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geodesics.f90#L391)
 
@@ -1010,5 +1010,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 555 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 563 of 727 definitions. The README lists scientific feature coverage.
 

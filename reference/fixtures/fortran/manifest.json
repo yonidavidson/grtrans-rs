@@ -112,6 +112,9 @@
     "geodebug_sariaf_delo.txt": {
       "sha256": "6aa4585a67e0a3541089fa87866bf60d7ba81e00e60344f0bff16efe32a39101"
     },
+    "geodesic_camera.txt": {
+      "sha256": "939956c77b322acc9141f6d97cf5573428dcc812b94da330c8778aa654af231f"
+    },
     "geodesic_records.txt": {
       "sha256": "77fa8a37763845f29ced4ab05616fc37d429ac6c40ffa75d96198580cd80b257"
     },

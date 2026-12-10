@@ -12,6 +12,22 @@ use rayon::prelude::*;
 use std::io::Write;
 use std::path::Path;
 
+/// Run the native geodesic timing pass over the selected zero-based pixel range.
+pub fn initialize_geo_tabs(args: &mut GeokerrArgs, pixels: std::ops::Range<usize>) {
+    args.kext = 0;
+    args.next = 0;
+    args.mufill = 0;
+    let times: Vec<_> = pixels
+        .clone()
+        .into_par_iter()
+        .map(|i| {
+            let (ray, _) = initialize_geodesic(args, i);
+            ray.initial_time(false)
+        })
+        .collect();
+    args.t0[pixels].copy_from_slice(&times);
+}
+
 /// Load the fluid model and snapshot window specified by a main input deck.
 pub fn load_input_fluid(inp: &Inputs) -> Result<grtrans_physics::fluid::LoadedFluid, String> {
     let fargs = FluidArgs {
@@ -264,18 +280,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
             // initialize_geo_tabs disables extra turning-point samples for the
             // timing pass and leaves them disabled for the subsequent trace.
             args.nup = 1;
-            args.kext = 0;
-            args.next = 0;
-            args.mufill = 0;
-            let arrival_times: Vec<f64> = pixels
-                .clone()
-                .into_par_iter()
-                .map(|pixel| {
-                    let (ray, _) = initialize_geodesic(&args, pixel);
-                    ray.initial_time(false)
-                })
-                .collect();
-            args.t0[pixels.clone()].copy_from_slice(&arrival_times);
+            initialize_geo_tabs(&mut args, pixels.clone());
             let latest = args.t0.iter().copied().fold(0.0, f64::max);
             for t in &mut args.t0 {
                 *t = if *t > 0.0 { *t - latest } else { 0.0 };

@@ -343,7 +343,9 @@ pub fn geokerr(
             out.tpri[k - 1] = 0;
             out.lambdai[k - 1] = lambda;
         }
-        if tpr == 1 && kmax > kext {
+        // Filling around the turn needs a preceding sample. Ordinary rays can
+        // start on the returning leg, including a camera with only one sample.
+        if tpr == 1 && (kmax > kext || (!mufill && kext == 0 && npts == 0)) {
             if nup == 1 {
                 firstpt = true;
             }

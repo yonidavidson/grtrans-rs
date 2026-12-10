@@ -50,6 +50,7 @@ pub struct Ray {
     pub sm: f64,
     pub a: f64,
     pub mu0: f64,
+    /// Per-ray observer azimuth in radians. Camera input uses units of pi.
     pub phi0: f64,
     pub t0: f64,
 }
@@ -140,6 +141,9 @@ pub fn initialize_pixels(
         args.u0 = u0;
         args.offset = offset;
         args.pixels = pixels;
+    } else {
+        // The standalone API also permits the caller to supply its own pixel data.
+        args.pixels.resize(nro * nphi, CameraPixel::default());
     }
     args
 }
@@ -216,7 +220,8 @@ pub fn initialize_geodesic(args: &GeokerrArgs, i: usize) -> (Ray, i32) {
         sm: px.sm,
         a: args.a,
         mu0: args.mu0,
-        phi0: args.phi0,
+        // The native initializer evaluates acos(-1.) in single precision.
+        phi0: f64::from(std::f32::consts::PI) * args.phi0,
         t0: args.t0[i],
         ..Default::default()
     };
@@ -226,15 +231,11 @@ pub fn initialize_geodesic(args: &GeokerrArgs, i: usize) -> (Ray, i32) {
     ray.tpmarr = vec![0; npts];
     ray.tprarr = vec![0; npts];
 
-    // upstream (geodesics.f90 line 218) computes acos(-1.) with a
-    // single-precision literal, so phi0 is multiplied by the f32 value of
-    // pi; reproduce that exactly.
-    let phi0_pi = (std::f32::consts::PI) as f64 * args.phi0;
     for j in 0..npts {
         let idx = i1 + j;
         let r = 1.0 / res.ufi[idx];
         let theta = res.mufi[idx].acos();
-        let mut phi = phi0_pi - res.dphi[idx];
+        let mut phi = ray.phi0 - res.dphi[idx];
         // pole-on viewing fix from upstream
         if args.mu0.abs() == 1.0 {
             let s = if args.mu0 >= 0.0 { 1.0 } else { -1.0 };

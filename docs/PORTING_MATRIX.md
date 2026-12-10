@@ -1181,3 +1181,22 @@ gfortran -O0 -fcheck=bounds -std=legacy -ffixed-line-length-132 "$upstream/geoke
 grep -E '^(ray|sample|history|radial|point) ' /tmp/geokerr_inverse.log > /tmp/geokerr_inverse.txt
 cmp /tmp/geokerr_inverse.txt reference/fixtures/fortran/geokerr_inverse.txt
 ```
+
+### Pixel-to-geodesic interface
+
+The native driver allocates a camera, initializes its pixels, runs the time pass on single-sample cameras, constructs each geodesic and releases the per-ray and camera storage. The Rust test repeats the same lifecycle with owned arrays. The six configurations cover both camera modes, rectangular and circular grids, and rays with one or twelve requested samples. The Rust camera runner and the standalone timing interface share the same parallel implementation. The selected pixels retain their arrival times and the timing pass disables extra samples around radial turns.
+
+A single-sample radial ray can start on the returning side of the turn. Rust previously skipped that sample and left zeros in its output. It now follows the returning branch even with zero preceding samples and no requested turn refinement. The ray structure also exposes the per-ray observer azimuth in radians, using the original single-precision value of π to convert the camera input.
+
+The regression compares 9,738 fields from 36 rays and 300 samples, including each sampled position, wave vector, both covariant metrics, affine parameter and both turn markers. With the optimized x86-64 Linux reference the largest difference divided by max(1, |reference|) was 7.28×10⁻¹². The test limit is 3×10⁻⁸. Recompiling the native geodesic routines with bounds checking and uninitialized reals initialized to signaling NaN kept all results finite. The largest scaled difference between the two native builds was 3.96×10⁻¹⁵.
+
+Two additional file-backed rays check the defined data from the original optional-file-unit entry point. They cover successful and negative-radius status, fractional turn markers, sky coordinates from the file header, and reading consecutive records. The original file loader leaves wave vectors and metrics unassigned. The Rust `TabulatedRay` type exposes its recorded quantities and the original radius-sum status. [Native driver](../reference/upstream/geodesic_camera.f90) · [Rust comparison](../crates/grtrans/tests/geodesic_camera.rs)
+
+To regenerate, build the [upstream archive](#emission-frame-and-optical-depth) and run the following from the Rust checkout:
+
+```sh
+gfortran -fopenmp -I"$upstream" reference/upstream/geodesic_camera.f90 "$upstream/libgrtrans.a" -o /tmp/grtrans-geodesic-camera
+work=$(mktemp -d)
+(cd "$work" && /tmp/grtrans-geodesic-camera)
+cmp "$work/geodesic_camera.txt" reference/fixtures/fortran/geodesic_camera.txt
+```
