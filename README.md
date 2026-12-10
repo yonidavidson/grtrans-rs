@@ -11,7 +11,27 @@ transfer code by [Jason Dexter](https://github.com/jadexter/grtrans)
 
 For a first comparison, the student lab reproduces a THINDISK image and changes the camera inclination. For a research input, start with its model row and check the snapshot format, physical quantities and validation data. [Thin-disk lab](docs/THINDISK_LAB.md)
 
-[Geometry and cameras](#geometry-rays-and-cameras) · [Fluid models and snapshots](#fluid-models-and-snapshots) · [Emission and transfer](#emission-and-transfer) · [I/O and Python](#input-output-and-python-interfaces) · [Standalone ODEPACK drivers](#standalone-odepack-drivers) · [Camera errors](#validation) · [Remaining work](#remaining-parity-work)
+[Source coverage](#source-coverage) · [Geometry and cameras](#geometry-rays-and-cameras) · [Fluid models and snapshots](#fluid-models-and-snapshots) · [Emission and transfer](#emission-and-transfer) · [I/O and Python](#input-output-and-python-interfaces) · [Standalone ODEPACK drivers](#standalone-odepack-drivers) · [Camera errors](#validation) · [Remaining work](#remaining-parity-work)
+
+### Source coverage
+
+<!-- fortran-inventory:start -->
+The source audit covers 727 definitions in 59 Fortran files. 604 have individual reference checks linked in the inventory. 1 has no defined upstream result. 122 still need individual checks.
+
+| Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
+| --- | ---: | ---: | ---: | ---: |
+| Core infrastructure | 142 | 142 | 0 | 0 |
+| Geodesics | 52 | 52 | 0 | 0 |
+| Emissivity | 83 | 66 | 0 | 17 |
+| Radiative transfer | 133 | 84 | 0 | 49 |
+| Fluid models | 266 | 209 | 1 | 56 |
+| Driver, IO, program | 47 | 47 | 0 | 0 |
+| Fortran tests | 4 | 4 | 0 | 0 |
+<!-- fortran-inventory:end -->
+
+The undefined result is the unused scalar overload of IHARM’s `findx2iharm`. The original function never assigns its return value. The array overload and both coordinate mappings used for IHARM images have reference tests. [IHARM coordinate comparisons](docs/PORTING_MATRIX.md#iharm-coordinate-transforms)
+
+A camera test exercises several routines together. The count above tracks individual comparisons. Use the feature tables for the models, file formats and observables tested on each workflow. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)
 
 ### Geometry, rays and cameras
 
@@ -110,6 +130,7 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 | Polarized surface diagnostics | CLI output and both local driver routines compared | The camera saves the emitted Stokes vector before applying the Chandrasekhar polarization law for the diagnostic output. A 3×4 THINDISK run reproduced all 132 saved values on Linux, including its seven diagnostics per pixel. The Python camera and its array cleanup also have an independent native comparison. [Surface camera and driver entry points](docs/PORTING_MATRIX.md#surface-camera-and-driver-entry-points) |
 | Standalone camera storage and output | All five camera routines compared with Fortran | Rust allocates the image, saves or overwrites a pixel, and writes successive frames with custom keywords. Both writers reproduced the original binary and FITS files byte for byte on three frames with different dimensions and channel counts. [Formats and reproduction](docs/PORTING_MATRIX.md#standalone-camera-storage-and-output) |
 | Standalone FITS image I/O | Tested against both upstream FITS modules | The optional `grtrans-io/cfitsio` feature reads and writes integer, single- and double-precision images, individual pixel ranges, image extensions and header keywords. All 20 routines in the active Fortran module and all 17 in its historical version have direct reference checks, including both array ranks, null pixels, keyword cards and file deletion. [API and reproduction](docs/PORTING_MATRIX.md#standalone-fits-image-io) |
+| Camera fluid arguments and snapshot filenames | All 43 assigned fields compared | The CLI and original Python interface honor the model’s fixed filename width. NUMDISK opens the first 40 bytes. In a six-image comparison, all 864 Stokes values matched Fortran on Linux. The Rust library and Python `run_image` accept longer paths. [Fields, model limits and reproduction](docs/PORTING_MATRIX.md#camera-fluid-arguments-and-filename-widths) |
 | Standalone fluid-model inputs | Tested for all 14 Fortran readers | The Rust library reads the original model namelist files. Each field matches a readback from its Fortran module. A PHATDISK calculation that reads both disk groups agreed within 2×10⁻⁶ in flux at four radii and four frequencies. [Files, defaults and reproduction](docs/PORTING_MATRIX.md#standalone-fluid-model-inputs) |
 | Standalone geodesics in Python | Tested for standard modes 1, 2 and interactive input | The wheel provides `from geokerr import class_geokerr`. The original Python driver ran unchanged. Nine rectangular and circular camera rays agree with Fortran within 7×10⁻¹⁰ absolute across the defined outputs, with identical turning counts and radial cases. Mode 99 accepts a rectangular or circular camera and can save the chosen settings. [Interface and reproduction](docs/PORTING_MATRIX.md#standalone-geokerr-in-python) |
 | Standalone Python plasma modules | Four original imports tested | The wheel provides `calcgmin`, `calc_maxjutt`, `calc_maxcomp` and `sariaf`. The largest relative differences from the original Python extensions were 2.5×10⁻⁹ in Maxwellian coefficients and 1.3×10⁻⁷ in SARIAF profiles. [Interfaces, comparison and conventions](docs/PORTING_MATRIX.md#standalone-python-plasma-modules) |
@@ -167,24 +188,6 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 | Original source coverage | Review the remaining definitions file by file. Link a reproducible comparison for each newly verified behavior and record any input or numerical limit in its workflow row. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) |
 
 The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
-
-<!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 603 have individual reference checks linked in the inventory. 1 has no defined upstream result. 123 still need individual checks.
-
-| Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
-| --- | ---: | ---: | ---: | ---: |
-| Core infrastructure | 142 | 142 | 0 | 0 |
-| Geodesics | 52 | 52 | 0 | 0 |
-| Emissivity | 83 | 66 | 0 | 17 |
-| Radiative transfer | 133 | 84 | 0 | 49 |
-| Fluid models | 266 | 208 | 1 | 57 |
-| Driver, IO, program | 47 | 47 | 0 | 0 |
-| Fortran tests | 4 | 4 | 0 | 0 |
-<!-- fortran-inventory:end -->
-
-The undefined result is the unused scalar overload of IHARM’s `findx2iharm`. The original function never assigns its return value. The array overload and both coordinate mappings used for IHARM images have reference tests. [IHARM coordinate comparisons](docs/PORTING_MATRIX.md#iharm-coordinate-transforms)
-
-A camera test exercises several routines together. The count above tracks individual comparisons. Use the feature tables for the models, file formats and observables tested on each workflow. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)
 
 ## What GRTRANS computes
 

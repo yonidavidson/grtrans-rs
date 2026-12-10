@@ -1294,3 +1294,21 @@ gfortran -fcheck=all -fopenmp -I"$upstream" reference/upstream/analytic_fluid_di
 (cd "$work" && ./sampling)
 cargo test --release -p grtrans-physics --test analytic_fluid_dispatch
 ```
+
+## Camera fluid arguments and filename widths
+
+The GRTRANS namelist stores four strings of 250 bytes. The camera passes the first 100 bytes of each to `assign_fluid_args`. The regression checks all four strings after Fortran blank padding, all eleven signed integers and all 28 double-precision parameters. Every field matches the original assignment on Linux. It uses distinct parameter values, a filename longer than 100 bytes and the two endpoints of the 32-bit integer range. The Rust loader reports an out-of-range integer before opening a snapshot. [Input deck](../reference/upstream/fluid_arguments.in) · [Native driver](../reference/upstream/fluid_arguments.f90) · [Native values](../reference/fixtures/fortran/fluid_arguments.txt) · [Rust regression](../crates/grtrans/tests/fluid_arguments.rs)
+
+The CLI and legacy Python `pgrtrans.grtrans_main` honor the narrower model declarations. NUMDISK and FFJET take 40 bytes of the dump name. HARM takes 40 each for the dump and header. MB09 takes 20 bytes of the simulation name and THICKDISK takes 40. Filenames in the Fortran comparisons use ASCII. For UTF-8 strings, Rust keeps complete characters within the byte limit. The Rust library and Python `run_image` accept full-length paths.
+
+To repeat the camera comparison, copy the distributed NUMDISK temperature table to a name of 40 ASCII characters. Set `fdfile` to that name followed by an extra suffix, use the distributed NUMDISK input deck with `cflag=0`, and run each executable from the directory containing the table and `ch24_vals.txt`. On Linux all 42 sequential records matched byte for byte across the six images, including 864 Stokes values. [NUMDISK case](../reference/fixtures/numdisk/) · [Python interface regression](../tests/python/test_pgrtrans_api.py)
+
+To regenerate the argument fixture with a built GRTRANS c76cb11 checkout, set `repo` and `upstream` to absolute checkout paths and run in an empty directory.
+
+```sh
+cp "$repo/reference/upstream/fluid_arguments.in" .
+gfortran -fcheck=all -fopenmp -I"$upstream" "$repo/reference/upstream/fluid_arguments.f90" \
+  "$upstream/libgrtrans.a" -lcfitsio -o args
+./args
+cmp fluid_arguments.txt "$repo/reference/fixtures/fortran/fluid_arguments.txt"
+```

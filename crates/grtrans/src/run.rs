@@ -26,20 +26,24 @@ pub fn initialize_geo_tabs(args: &mut GeokerrArgs, pixels: std::ops::Range<usize
     args.t0[pixels].copy_from_slice(&times);
 }
 
-/// Load the fluid model and snapshot window specified by a main input deck.
-pub fn load_input_fluid(inp: &Inputs) -> Result<grtrans_physics::fluid::LoadedFluid, String> {
-    let fargs = FluidArgs {
+/// Assign the camera's snapshot and analytic model parameters before loading model data.
+pub fn fluid_arguments(inp: &Inputs) -> Result<FluidArgs, String> {
+    let integer = |name: &str, value: i64| {
+        i32::try_from(value)
+            .map_err(|_| format!("{name}={value} exceeds the Fortran INTEGER range"))
+    };
+    Ok(FluidArgs {
         dfile: inp.fdfile.clone(),
         hfile: inp.fhfile.clone(),
         gfile: inp.fgfile.clone(),
         sim: inp.fsim.clone(),
-        nt: inp.fnt as i32,
-        indf: inp.findf as i32,
-        nfiles: inp.fnfiles as i32,
-        jonfix: inp.fjonfix as i32,
-        offset: inp.foffset as i32,
-        dindf: inp.fdindf as i32,
-        magcrit: inp.fmagcrit as i32,
+        nt: integer("fnt", inp.fnt)?,
+        indf: integer("findf", inp.findf)?,
+        nfiles: integer("fnfiles", inp.fnfiles)?,
+        jonfix: integer("fjonfix", inp.fjonfix)?,
+        offset: integer("foffset", inp.foffset)?,
+        dindf: integer("fdindf", inp.fdindf)?,
+        magcrit: integer("fmagcrit", inp.fmagcrit)?,
         scalefac: inp.fscalefac,
         mdot: inp.fmdot,
         mbh: inp.mbh,
@@ -48,9 +52,9 @@ pub fn load_input_fluid(inp: &Inputs) -> Result<grtrans_physics::fluid::LoadedFl
         sigcut: inp.sigcut,
         tscl: inp.ftscl,
         rscl: inp.frscl,
-        nw: inp.fnw as i32,
-        nfreq_tab: inp.fnfreq_tab as i32,
-        nr: inp.fnr as i32,
+        nw: integer("fnw", inp.fnw)?,
+        nfreq_tab: integer("fnfreq_tab", inp.fnfreq_tab)?,
+        nr: integer("fnr", inp.fnr)?,
         wmin: inp.fwmin,
         wmax: inp.fwmax,
         fmin: inp.ffmin,
@@ -65,15 +69,19 @@ pub fn load_input_fluid(inp: &Inputs) -> Result<grtrans_physics::fluid::LoadedFl
         nnthscl: inp.fnnthscl,
         nnthp: inp.fnnthp,
         beta: inp.fbeta,
-        bl06: inp.fbl06 as i32,
+        bl06: integer("fbl06", inp.fbl06)?,
         np: inp.fnp,
         tp: inp.ftp,
         thin: inp.fthin,
         thout: inp.fthout,
         phiin: inp.fphiin,
         phiout: inp.fphiout,
-        ..Default::default()
-    };
+    })
+}
+
+/// Load the fluid model and snapshot window specified by a main input deck.
+pub fn load_input_fluid(inp: &Inputs) -> Result<grtrans_physics::fluid::LoadedFluid, String> {
+    let fargs = fluid_arguments(inp)?;
     if inp.fname == "HARM" && inp.nt > 1 {
         grtrans_physics::fluid::load_harm_series_for_camera(&fargs, Some(inp.spin))
     } else if inp.fname == "HARM3D" && inp.nt > 1 {

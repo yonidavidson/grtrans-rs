@@ -17,6 +17,7 @@ fn main() {
     let (ifile, ofile) = inputs::read_files_in(&files_in);
     println!("grtrans-rs: ifile={ifile} ofile={ofile}");
     let mut inp = inputs::read_inputs(&PathBuf::from(&ifile));
+    inp.apply_fortran_fluid_string_width();
     if inp.standard == 99 {
         let camera = grtrans_geodesics::geokerr::prompt::prompt_camera(
             std::io::stdin().lock(),

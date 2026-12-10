@@ -281,7 +281,10 @@ fn render<'py>(
     kw: &Bound<'py, PyDict>,
     upstream: bool,
 ) -> PyResult<CameraArrays<'py>> {
-    let inp = inputs_from_kwargs(kw)?;
+    let mut inp = inputs_from_kwargs(kw)?;
+    if upstream {
+        inp.apply_fortran_fluid_string_width();
+    }
     let output = str_kw(kw, "outfile", "")?;
     let images = py
         .detach(|| grtrans::run::try_run(&inp))

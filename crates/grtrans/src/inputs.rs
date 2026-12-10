@@ -217,6 +217,39 @@ pub struct Inputs {
     pub fphiout: f64,
 }
 
+impl Inputs {
+    /// Apply the fixed-width strings seen by the original camera and its model initializer.
+    /// The namelist itself stores 250 bytes. Modern library calls retain full paths.
+    pub fn apply_fortran_fluid_string_width(&mut self) {
+        let dump_width = match self.fname.trim_end() {
+            "HARM" | "FFJET" | "NUMDISK" => 40,
+            _ => 100,
+        };
+        let header_width = if self.fname.trim_end() == "HARM" {
+            40
+        } else {
+            100
+        };
+        let sim_width = match self.fname.trim_end() {
+            "MB09" => 20,
+            "THICKDISK" => 40,
+            _ => 100,
+        };
+        for (text, width) in [
+            (&mut self.fdfile, dump_width),
+            (&mut self.fhfile, header_width),
+            (&mut self.fgfile, 100),
+            (&mut self.fsim, sim_width),
+        ] {
+            let mut end = text.len().min(width);
+            while !text.is_char_boundary(end) {
+                end -= 1;
+            }
+            text.truncate(text[..end].trim_end_matches(' ').len());
+        }
+    }
+}
+
 impl Default for Inputs {
     fn default() -> Self {
         // defaults from grtrans_batch.py init()
