@@ -1,4 +1,4 @@
-//! Fixed-method DLSODE continuation with a changed method, workspace layout or NEQ.
+//! ODEPACK continuation with a changed method, workspace layout or NEQ.
 use super::{Iteration, Method, OdeSession, Options, SolverError, StepLimits, Stepper, Strategy};
 
 #[derive(Clone, Copy)]
@@ -58,6 +58,58 @@ impl<const N: usize> OdeSession<N> {
         {
             return Err(SolverError::InvalidInput);
         }
+        let mut reduced = self.reduced_history(options);
+        reduced.reconfigure_dlsode(method, iteration, options, limits)?;
+        Ok(reduced)
+    }
+
+    /// Change DLSODA's Jacobian layout, step bounds and per-call work limit
+    /// after an accepted step (ISTATE=3). H0 and order caps apply only at start.
+    pub fn reconfigure_lsoda(
+        &mut self,
+        options: Options,
+        min_step: f64,
+    ) -> Result<(), SolverError> {
+        if self.steps() == 0
+            || self.state.strategy != Strategy::Auto
+            || !options.valid_controls::<N>()
+            || !min_step.is_finite()
+            || min_step < 0.
+        {
+            return Err(SolverError::InvalidInput);
+        }
+        if let Some(capacity) = self.workspace_limit {
+            self.check_work_lengths_for(capacity, options.bandwidth)?;
+        }
+        self.max_steps = options.max_steps;
+        self.state.limits.min_step = min_step;
+        self.state.inverse_max_step = if options.max_step == 0. {
+            0.
+        } else {
+            options.max_step.recip()
+        };
+        self.state.bandwidth = options.bandwidth;
+        self.state.chord = None;
+        self.restart_after_parameter_change();
+        Ok(())
+    }
+
+    /// Continue DLSODA with the first M equations, retaining its original
+    /// history leading dimension, order bounds and method-switching history.
+    pub fn reduce_lsoda<const M: usize>(
+        &self,
+        options: Options,
+        min_step: f64,
+    ) -> Result<OdeSession<M>, SolverError> {
+        if M == 0 || M >= N || self.state.strategy != Strategy::Auto {
+            return Err(SolverError::InvalidInput);
+        }
+        let mut reduced = self.reduced_history(options);
+        reduced.reconfigure_lsoda(options, min_step)?;
+        Ok(reduced)
+    }
+
+    fn reduced_history<const M: usize>(&self, options: Options) -> OdeSession<M> {
         let history = std::array::from_fn(|k| {
             if k > self.state.order {
                 [0.; M]
@@ -90,7 +142,13 @@ impl<const N: usize> OdeSession<N> {
         state.coefficient_ratio = old.coefficient_ratio;
         state.convergence_rate = old.convergence_rate;
         state.last_jac = old.last_jac;
-        let mut reduced = OdeSession {
+        state.limits = old.limits;
+        state.switch_count = old.switch_count;
+        state.pdest = old.pdest;
+        state.pdlast = old.pdlast;
+        state.pdnorm = old.pdnorm;
+        state.stability_limited = old.stability_limited;
+        OdeSession {
             state,
             rtol: std::array::from_fn(|i| self.rtol[i]),
             atol: std::array::from_fn(|i| self.atol[i]),
@@ -100,9 +158,7 @@ impl<const N: usize> OdeSession<N> {
             max_steps: self.max_steps,
             tolerance_scale: self.tolerance_scale,
             time_resolution_warnings: self.time_resolution_warnings,
-        };
-        reduced.reconfigure_dlsode(method, iteration, options, limits)?;
-        Ok(reduced)
+        }
     }
 
     /// DLSODE's required (real, integer) workspace lengths (IWORK(17:18)).

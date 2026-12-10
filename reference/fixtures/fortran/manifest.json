@@ -211,6 +211,12 @@
     "koral_thermal_3.txt": {
       "sha256": "26faf05be86de39c2a81ab5a7752f3562ef15a6b424b86f0168445f1763bbf96"
     },
+    "lsoda_changes.txt": {
+      "sha256": "6d92c966a5559f486dee537224976ba226496623711e0ebf9255c8ee1c2939ce"
+    },
+    "lsoda_changes_corrected_rhs.txt": {
+      "sha256": "693c796827c1fa5f28d1037f8bf4c2b11ffbe7c39998fd9bb834a515be79f047"
+    },
     "lsoda_workspace.txt": {
       "sha256": "641fe949cc9aecea60454b35034603bcec507a37cb3f725aec849696c33b1eb4"
     },

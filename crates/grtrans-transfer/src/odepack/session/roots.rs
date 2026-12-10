@@ -123,6 +123,31 @@ impl<const N: usize, const G: usize> Lsodar<N, G> {
             .set_lsoda_work_lengths(real.saturating_sub(3 * G), integer)
     }
 
+    /// Change DLSODAR step bounds, work limit and Jacobian layout on continuation.
+    pub fn reconfigure_lsodar(
+        &mut self,
+        options: Options,
+        min_step: f64,
+    ) -> Result<(), SolverError> {
+        self.solver.reconfigure_lsoda(options, min_step)
+    }
+
+    /// Continue the root search with fewer equations and the existing event functions.
+    pub fn reduce_lsodar<const M: usize>(
+        &self,
+        options: Options,
+        min_step: f64,
+    ) -> Result<Lsodar<M, G>, SolverError> {
+        Ok(Lsodar {
+            solver: self.solver.reduce_lsoda(options, min_step)?,
+            left: self.left,
+            values: self.values,
+            found: self.found,
+            last_return: self.last_return,
+            evaluations: self.evaluations,
+        })
+    }
+
     /// Continue from the most recent root with H event functions. The next
     /// advance samples the new functions at that root and searches the
     /// remainder of the accepted step. Zero disables event detection.
