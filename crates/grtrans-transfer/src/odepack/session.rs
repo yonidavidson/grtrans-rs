@@ -2,6 +2,8 @@
 //! Fortran keeps in common blocks. Cloning it saves a continuation point.
 use super::{Iteration, Method, Stepper, Strategy, System};
 use std::fmt;
+mod roots;
+pub use roots::{Lsodar, RootOutput};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
@@ -43,10 +45,14 @@ pub enum SolverError {
     ExcessWork,
     StepFailed,
     HistoryRange,
+    InitialRoot,
+    EventFunction,
 }
 impl fmt::Display for SolverError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
+            Self::InitialRoot => "DLSODAR event remains zero near the initial time",
+            Self::EventFunction => "DLSODAR event function returned a nonfinite value",
             Self::InvalidInput => "invalid ODEPACK dimensions, time, tolerance or step option",
             Self::NonpositiveWeight => "ODEPACK error weight is not positive and finite",
             Self::ExcessAccuracy => "ODEPACK tolerances exceed machine precision",

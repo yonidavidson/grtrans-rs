@@ -7,6 +7,9 @@
     "diagnostics_thindisk.txt": {
       "sha256": "68b9dc85ab977809c274b4e317f3987fa40be349ecfb82eace12853a78f0df97"
     },
+    "dlsodar.txt": {
+      "sha256": "577ed461c354914d267719a871c545d5c7061cba9d00b001fd4461abb4f84a5d"
+    },
     "dlsode.txt": {
       "sha256": "213f576a80a1e0d0856133194c760cf7ecb8a6984700680273c7e9168e022fa4"
     },
