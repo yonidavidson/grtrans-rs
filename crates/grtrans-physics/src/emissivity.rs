@@ -52,6 +52,24 @@ pub struct EmisParams {
     pub otherargs: Option<Vec<f64>>,
 }
 
+impl EmisParams {
+    /// Start a ray with space for its cutoffs and temperature ratios. The
+    /// seven flags select polarized opacity and Faraday columns in native order.
+    pub fn initialize(&mut self, points: usize, coefficient_mask: [bool; 7]) {
+        self.gmin = vec![0.0; points];
+        self.mu = vec![0.0; points];
+        self.coefficient_mask = Some(coefficient_mask);
+    }
+
+    /// Release per-ray storage. Frequency tables and decomposition arguments
+    /// belong to the caller and can be reused for the next ray.
+    pub fn release(&mut self) {
+        self.gmin = Vec::new();
+        self.mu = Vec::new();
+        self.coefficient_mask = Some([false; 7]);
+    }
+}
+
 /// Plasma arrays supplied to the Fortran emissivity assignment routine.
 /// Spectral flux and electron density tables are point-major, with frequency
 /// or electron bin varying fastest. The selected model takes ownership of its table.

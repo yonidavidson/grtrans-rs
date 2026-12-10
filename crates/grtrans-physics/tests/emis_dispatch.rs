@@ -72,6 +72,7 @@ fn all_named_emission_models() {
                 assert!(fields.next().is_none());
             }
         };
+        let mut ep = EmisParams::default();
         for (i, mask) in [
             [true, false, true, false, true, false, true],
             [false; 7],
@@ -86,14 +87,12 @@ fn all_named_emission_models() {
             } else {
                 vec![2., 0.2, 0.5, 0.3]
             };
-            let ep = EmisParams {
-                coefficient_mask: Some(mask),
-                otherargs: Some(otherargs),
-                ..Default::default()
-            };
+            ep.initialize(e.npts, mask);
+            ep.otherargs = Some(otherargs);
             calc_emissivity(&[2e10 * k, 1e11 * k, 3e11 * k], &mut e, &ep);
             assert!(e.otherargs.is_empty());
             compare("sample", &e);
+            ep.release();
         }
         if matches!(
             name,

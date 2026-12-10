@@ -141,6 +141,14 @@ cmp "$work/old.txt" reference/fixtures/fortran/emis_plasma_old.txt
 cargo test --release -p grtrans-physics --test emis_plasma --test emis_historical
 ```
 
+### Per-ray emissivity parameters
+
+`EmisParams::initialize` sizes the minimum electron Lorentz factors and temperature ratios for a ray and copies the seven polarization transfer switches. `release` frees the ray arrays and clears the selection. The frequency table and Maxwellian decomposition arguments survive release. For the historical module, initialize with all seven switches and calculate with `Emis::calc_emissivity`, which writes all seven columns.
+
+The comparison uses a one-point polarized blackbody so each of the seven opacity and Faraday columns can be observed before and after release. With the active module, all 128 boolean masks selected the same columns in both implementations. After release the original leaves all seven prefilled columns untouched. The historical module writes all columns at both stages. The comparison also checks the ray array lengths for zero through three points and preserves the supplied tables over repeated rays. Rust initializes new ray arrays to zero. Fortran leaves the values unspecified until the caller fills them. An allocated Fortran array of length zero and an empty Rust vector both have zero usable elements. [Native driver](../reference/upstream/emis_params.F90) · [Rust comparison](../crates/grtrans-physics/tests/emis_params.rs)
+
+To reproduce the fixtures, use the two module builds in [plasma assignment](#plasma-assignment-for-emission-models), compile `reference/upstream/emis_params.F90` in place of `emis_plasma.F90`, and run both executables from a directory containing the original `ch24_vals.txt`. Compare stdout with `reference/fixtures/fortran/emis_params.txt` and `emis_params_old.txt`.
+
 ### Historical emissivity and standalone helpers
 
 The same Rust coefficient kernels serve the active and historical modules. For historical polarized thermal emission, call `Emis::apply_historical_temperature_ratio` after assigning the plasma values. This multiplies each stored temperature by its single-precision ratio before calculating the coefficients. The active camera obtains electron temperature from the fluid conversion. The three-argument invariant transform updates only the emitted Stokes vector. The two-argument form scales both emission and opacity.
