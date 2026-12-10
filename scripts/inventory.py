@@ -152,7 +152,10 @@ DIRECT_CHECKS = {
         ("get_weight dget_weight get_weight_indx get_weight_arr bilininterp dbilininterp "
          "trilininterp dtrilininterp quadlininterp dquadlininterp", "crates/grtrans-core/tests/interpolation_kernels.rs"),
     ],
-    "fluid_model_harmpi.f90": [("read_harmpi_data_header", "crates/grtrans-physics/tests/harmpi_header.rs")],
+    "fluid_model_harmpi.f90": [
+        ("read_harmpi_data_header", "crates/grtrans-physics/tests/harmpi_header.rs"),
+        ("read_harmpi_grid_file", "crates/grtrans-physics/tests/harmpi_grid.rs"),
+    ],
     "fluid_model_harm3d.f90": [
         ("read_harm3d_data_header read_harm3d_grid_file findx2harm transformbl2mksh umksh2uks",
          "crates/grtrans-physics/tests/harm3d_grid.rs"),
