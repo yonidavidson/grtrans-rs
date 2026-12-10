@@ -2,6 +2,8 @@
 use grtrans_core::math::zbrent;
 use std::f64::consts::{FRAC_PI_2, PI};
 
+const SMALL: f64 = 1e-20_f32 as f64;
+
 #[derive(Clone, Debug)]
 struct Region {
     start: f64,
@@ -36,6 +38,9 @@ fn transition(x: f64) -> f64 {
         (64. + (5. * PI * x).cos() + 70. * a.sin() + 5. * (3. * a).sin()) / 128.
     }
 }
+fn transition_between(x: f64, xa: f64, xb: f64, ya: f64, yb: f64) -> f64 {
+    ya + (yb - ya) * transition((x - xa) / (xb - xa))
+}
 fn angle(x: f64) -> f64 {
     if (-1. ..1.).contains(&x) {
         let a = FRAC_PI_2 * (1. + x);
@@ -48,22 +53,79 @@ fn angle(x: f64) -> f64 {
         0.
     }
 }
+fn limited_line(x: f64, center: f64, width: f64, level: f64) -> f64 {
+    level - width * angle((center - x) / width)
+}
 fn smooth_min(x: f64, y: f64, width: f64) -> f64 {
-    y - width * angle((y - x) / width)
+    limited_line(x, y, width, y)
 }
 fn smooth_max(x: f64, y: f64, width: f64) -> f64 {
     -smooth_min(-x, -y, width)
 }
 impl Region {
     fn theta(&self, y: f64, r: f64, scale: f64) -> f64 {
-        let r1 = smooth_min(r / self.start, 1., 0.5) * self.start / scale;
+        let r1 = smooth_min(r / self.start, 1., 0.5) * (self.start / scale);
         let limit = self.end / self.start;
         let r2 = smooth_min(r / (r1 * scale), limit, 0.5 * limit);
         let nu = r1.powf(0.5 * self.inner_power) * r2.powf(0.5 * self.outer_power);
-        if y > 0.5 {
-            PI + (((y - 1.) * FRAC_PI_2).tan() / nu).atan()
-        } else {
-            FRAC_PI_2 + ((y * FRAC_PI_2).tan() * nu).atan()
+        polar_angle(y, nu)
+    }
+}
+fn polar_angle(y: f64, nu: f64) -> f64 {
+    if y > 0.5 {
+        PI + (((y - 1.) * FRAC_PI_2).tan() / nu).atan()
+    } else {
+        FRAC_PI_2 + ((y * FRAC_PI_2).tan() * nu).atan()
+    }
+}
+fn fold_quadrant(y: f64) -> (f64, bool) {
+    let mut folded = y - 4. * ((y + 2.) / 4.).floor();
+    let mut mirrored = folded > 0.;
+    if mirrored {
+        folded = -folded;
+    }
+    if folded < -1. {
+        folded = -2. - folded;
+        mirrored = !mirrored;
+    }
+    (folded, mirrored)
+}
+fn smooth_extremum(x: f64, y: f64, width: f64, direction: f64) -> f64 {
+    if direction > 0. {
+        smooth_max(x, y, width)
+    } else {
+        smooth_min(x, y, width)
+    }
+}
+/// Geometry initialized by the standalone Fortran `read_bl3_vars` routine.
+/// Simulation readers take their geometry from the dump header.
+impl Default for Bl3Coordinates {
+    fn default() -> Self {
+        // Upstream evaluates Rin and the jet fraction in default REAL.
+        let rin = f64::from(0.87_f32 * (1. + (1. - 0.5_f32.powi(2)).sqrt()));
+        Self {
+            offset: 0.,
+            xbreak: 400_f64.ln(),
+            power: 4.,
+            stretch: 1.,
+            start: rin.ln(),
+            x10: 5.,
+            x20: -1. + 1. / 256.,
+            frac_disk: 0.25,
+            frac_jet: f64::from(0.4_f32),
+            scale: rin,
+            disk: Region {
+                start: 2. * rin,
+                end: 5. * rin,
+                inner_power: -2.,
+                outer_power: 0.75,
+            },
+            jet: Region {
+                start: 2. * rin,
+                end: 1000.,
+                inner_power: -2.,
+                outer_power: 0.75,
+            },
         }
     }
 }
@@ -139,7 +201,7 @@ impl Bl3Coordinates {
     }
     /// Physical polar angle of the original disk/jet map before cylindrification.
     pub fn theta(&self, y: f64, r: f64) -> f64 {
-        let w = transition((y.abs() - self.frac_disk) / (1. - self.frac_jet - self.frac_disk));
+        let w = transition_between(y.abs(), self.frac_disk, 1. - self.frac_jet, 0., 1.);
         w * self.jet.theta(y, r, self.scale) + (1. - w) * self.disk.theta(y, r, self.scale)
     }
     /// Target polar angle minus the disk/jet map used by the BL3 camera inverse.
@@ -168,50 +230,43 @@ impl Bl3Coordinates {
             phi,
         ])
     }
+    fn scaled_polar_sine(&self, y: f64, r0: f64, r: f64) -> f64 {
+        r0 * self.theta(y, r0).sin() / r
+    }
+    fn inner_angle(&self, y: f64, r: f64, theta_c: f64, theta_mid: f64, theta0: f64) -> f64 {
+        (self.theta(y, r) - theta_c) / (theta_mid - theta_c) * (theta_mid - theta0) + theta0
+    }
     fn cylindrical_sine(&self, r: f64, y: f64, r0: f64) -> f64 {
         let theta_mid = self.theta(0., r);
         let theta_c = self.theta(self.x20, r);
-        let theta0 = (r0 * self.theta(self.x20, r0).sin() / r).asin();
+        let theta0 = self.scaled_polar_sine(self.x20, r0, r).asin();
         let sines = |x| {
-            let s1 = r0 * self.theta(x, r0).sin() / r;
-            let s2 = ((self.theta(x, r) - theta_c) / (theta_mid - theta_c) * (theta_mid - theta0)
-                + theta0)
-                .sin();
-            (s1, s2)
+            (
+                self.scaled_polar_sine(x, r0, r),
+                self.inner_angle(x, r, theta_c, theta_mid, theta0).sin(),
+            )
         };
         let (a1, a2) = sines(-1.);
-        let width = (a2 - a1).abs() + 1e-20;
+        let width = (a2 - a1).abs() + SMALL;
         let (s1, s2) = sines(y);
-        if r > r0 {
-            smooth_max(s1, s2, width)
-        } else {
-            smooth_min(s1, s2, width)
-        }
+        smooth_extremum(s1, s2, width, r - r0)
     }
     /// Polar angle after the near-axis cylindrification used for vector derivatives.
     pub fn cylindrical_theta(&self, y: f64, r: f64) -> f64 {
-        let mut folded = y - 4. * ((y + 2.) / 4.).floor();
-        let mut sign = 1.;
-        if folded > 0. {
-            folded = -folded;
-            sign = -sign;
-        }
-        if folded < -1. {
-            folded = -2. - folded;
-            sign = -sign;
-        }
+        let (folded, mirrored) = fold_quadrant(y);
         let r0 = self.radius(self.x10);
         let rt = self.radius(((self.x10.exp() + self.start.exp()) * 0.5).ln());
         let width = rt
             * (self.cylindrical_sine(rt, folded, r0) - self.theta(folded, rt).sin()).abs()
-            + 1e-20;
+            + SMALL;
         let original = self.theta(folded, r);
         let sine = smooth_max(
             r * original.sin(),
             r * self.cylindrical_sine(r, folded, r0),
             width,
         ) / r;
-        self.theta(y, r) + sign * (sine.clamp(-1., 1.).asin() - original)
+        let correction = sine.clamp(-1., 1.).asin() - original;
+        self.theta(y, r) + if mirrored { -correction } else { correction }
     }
     /// Full dumps use the numerical derivatives of the cylindrified map.
     pub fn derivatives(&self, x: f64, y: f64) -> [f64; 3] {
@@ -265,6 +320,66 @@ impl Bl3Coordinates {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bl3_geometry_kernels_match_fortran() {
+        let m = Bl3Coordinates::default();
+        let r0 = m.radius(m.x10);
+        let mut worst = [0f64; 2];
+        let mut exact = 0;
+        let mut count = 0;
+        for line in
+            include_str!("../../../../../reference/fixtures/fortran/harmpi_bl3_kernels.txt").lines()
+        {
+            let row: Vec<f64> = line
+                .split_whitespace()
+                .map(|v| v.parse().unwrap())
+                .collect();
+            let [x, y, width, level, dir, nu, r, expected @ ..] = row.as_slice() else {
+                panic!("short row")
+            };
+            let (x, y, width, level, dir, nu, r) = (*x, *y, *width, *level, *dir, *nu, *r);
+            let (folded, mirrored) = fold_quadrant(x);
+            let sine0 = m.scaled_polar_sine(m.x20, r0, r);
+            let actual = [
+                transition(x),
+                transition_between(x, -0.5, 0.5, 2., -3.),
+                angle(x),
+                limited_line(x, 0.5, 0.25, -0.75),
+                limited_line(x, y, width, level),
+                smooth_min(x, y, width),
+                smooth_min(x, 0.5, 0.25),
+                smooth_max(x, y, width),
+                smooth_extremum(x, y, width, dir),
+                folded,
+                f64::from(mirrored),
+                polar_angle(x, nu),
+                m.theta(folded, r).sin(),
+                sine0,
+                m.inner_angle(folded, r, m.theta(m.x20, r), m.theta(0., r), sine0.asin()),
+                m.scaled_polar_sine(folded, r0, r),
+                m.cylindrical_sine(r, folded, r0),
+                m.theta(x, r),
+                m.cylindrical_theta(x, r),
+                m.radius(r.ln()),
+                r0,
+                m.x20,
+            ];
+            assert_eq!(actual.len(), expected.len());
+            for (column, (got, want)) in actual.into_iter().zip(expected).enumerate() {
+                let error = (got - want).abs() / want.abs().max(1.);
+                assert!(
+                    error < if column == 18 { 3e-8 } else { 2e-12 },
+                    "x={x} column {column}: {got} vs {want}"
+                );
+                let group = usize::from(column == 18);
+                worst[group] = worst[group].max(error);
+                exact += usize::from(got == *want);
+                count += 1;
+            }
+        }
+        assert_eq!(count, 462);
+        eprintln!("BL3 component checks {exact}/{count} exact, maximum scaled errors (other, cylindrified angle) {worst:?}");
+    }
     #[test]
     fn stretched_grid_and_jacobian_match_fortran() {
         let mut h = [0.; 70];

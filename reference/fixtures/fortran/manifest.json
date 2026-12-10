@@ -166,6 +166,9 @@
     "harmpi_bl3_grid_coordinates.txt": {
       "sha256": "6cfd6e8e6a50464d8b647a2b4dcc82e02425fa54076dc877d4b6b7775ce1dfc7"
     },
+    "harmpi_bl3_kernels.txt": {
+      "sha256": "776888d7109bcae6c057eaa346c183c432ede65f94aa9c61b7e0020b72391d0c"
+    },
     "harmpi_bl3_numeric_vectors.txt": {
       "sha256": "096cf85c532d0a662f9b6361ad0d6cff402f01250d26fee43560087728275b0d"
     },
