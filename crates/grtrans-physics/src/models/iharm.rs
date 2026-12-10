@@ -362,6 +362,7 @@ impl Snapshot {
     }
 }
 impl TimedSnapshot for Snapshot {
+    const DOUBLE_TIME_OFFSET: bool = true;
     const MODEL: &'static str = "IHARM";
     fn time(&self) -> Option<f64> {
         // The flat stream has no per-dump time. Use upstream's nominal spacing.

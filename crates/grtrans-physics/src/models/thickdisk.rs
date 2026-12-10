@@ -334,6 +334,7 @@ impl Snapshot {
     }
 }
 impl TimedSnapshot for Snapshot {
+    const DOUBLE_TIME_OFFSET: bool = true;
     const MODEL: &'static str = "THICKDISK";
     const DEFAULT_STEP: f32 = 2.;
     fn time(&self) -> Option<f64> {

@@ -169,6 +169,8 @@ DIRECT_CHECKS = {
          "trilininterp dtrilininterp quadlininterp dquadlininterp", "crates/grtrans-core/tests/interpolation_kernels.rs"),
     ],
     "fluid_model_harmpi.f90": [
+        ("harmpi_vals initialize_harmpi_model load_harmpi_data advance_harmpi_timestep update_harmpi_data "
+         "init_harmpi_data del_harmpi_data init_harmpi_grid_data del_harmpi_grid_data", "crates/grtrans-physics/tests/harmpi_window.rs"),
         ("ftr ftrgen fangle limlin limlin_array mins mins_single maxs minmaxs to1stquadrant "
          "func1 func2 sinth0 th2in sinth1in thetaofx2 read_bl3_vars", "crates/grtrans-physics/src/models/harmpi/bl3.rs"),
         ("calcrmks calcrmks_single findx1mks findx1mks_array calcthmksbl3 calcth_cylindrified "
@@ -292,6 +294,9 @@ for model in ("thindisk", "numdisk", "phatdisk", "hotspot", "schnittman_hotspot"
     DIRECT_CHECKS.setdefault(f"fluid_model_{module}.f90", []).append(
         (f"read_{model}_inputs", "crates/grtrans/tests/model_inputs.rs")
     )
+for model in ("iharm", "mb09", "thickdisk"):
+    DIRECT_CHECKS[f"fluid_model_{model}.f90"].append((f"advance_{model}_timestep", "tests/python/test_snapshot_cadence.py"))
+
 DIRECT_CHECKS["fluid.f90"].append((
     "convert_fluidvars_ffjet convert_fluidvars_thindisk convert_fluidvars_numdisk convert_fluidvars_sphacc "
     "convert_fluidvars_sariaf convert_fluidvars_hotspot convert_fluidvars_schnittman_hotspot "
@@ -416,7 +421,8 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
     lines.extend([f"The inventory links individual reference checks for {reconciled} of {count} definitions. "
                   "The README lists scientific feature coverage.", ""])
     summary = (f"The source audit covers {count} definitions in {len(routines)} Fortran files. "
-               f"{reconciled} definitions have individual reference checks linked in the inventory.")
+               f"{reconciled} have individual reference checks linked in the inventory. "
+               f"{count-reconciled} still need individual checks.")
     return lines, summary
 
 

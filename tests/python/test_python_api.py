@@ -23,6 +23,7 @@ from test_geokerr_api import check_geokerr_api
 from test_iharm import check_iharm
 from test_thickdisk import check_thickdisk
 from test_harmpi import check_harmpi
+from test_snapshot_cadence import check_snapshot_cadence
 from test_mb09 import check_mb09, split_sequential_records
 from test_koral import check_koral
 from test_transfer_operators import check_transfer_operators
@@ -133,6 +134,7 @@ def main() -> int:
     check_iharm(root)
     check_thickdisk(root)
     check_harmpi(root)
+    check_snapshot_cadence(root)
     check_mb09(root)
     check_geokerr_api(root)
     check_pgrtrans(root)

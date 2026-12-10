@@ -320,6 +320,10 @@ Individual evidence under review
 
 <details><summary>fluid_model_harmpi.f90 (43 definitions)</summary>
 
+Compared by [harmpi_window.rs](../crates/grtrans-physics/tests/harmpi_window.rs)
+
+[`harmpi_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L607), [`initialize_harmpi_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1315), [`load_harmpi_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1353), [`advance_harmpi_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1443), [`update_harmpi_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1456), [`init_harmpi_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1486), [`del_harmpi_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1503), [`init_harmpi_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1519), [`del_harmpi_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1525)
+
 Compared by [bl3.rs](../crates/grtrans-physics/src/models/harmpi/bl3.rs)
 
 [`ftr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L132), [`ftrgen`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L145), [`fangle`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L152), [`limlin`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L169), [`limlin_array`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L176), [`mins`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L190), [`mins_single`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L196), [`maxs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L203), [`minmaxs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L209), [`to1stquadrant`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L221), [`func1`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L242), [`func2`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L249), [`sinth0`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L274), [`th2in`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L283), [`sinth1in`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L305), [`thetaofx2`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L318), [`read_bl3_vars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L369)
@@ -347,10 +351,6 @@ Compared by [harmpi_grid.rs](../crates/grtrans-physics/tests/harmpi_grid.rs)
 Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 [`read_harmpi_inputs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L861)
-
-Individual evidence under review
-
-[`harmpi_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L607), [`initialize_harmpi_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1315), [`load_harmpi_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1353), [`advance_harmpi_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1443), [`update_harmpi_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1456), [`init_harmpi_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1486), [`del_harmpi_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1503), [`init_harmpi_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1519), [`del_harmpi_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harmpi.f90#L1525)
 
 </details>
 
@@ -396,9 +396,13 @@ Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 [`read_iharm_inputs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L471)
 
+Compared by [test_snapshot_cadence.py](../tests/python/test_snapshot_cadence.py)
+
+[`advance_iharm_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L798)
+
 Individual evidence under review
 
-[`findx2iharm`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L72), [`iharm_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L222), [`initialize_iharm_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L673), [`load_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L712), [`advance_iharm_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L798), [`update_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L811), [`init_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L838), [`del_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L850), [`init_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L861), [`del_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L867)
+[`findx2iharm`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L72), [`iharm_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L222), [`initialize_iharm_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L673), [`load_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L712), [`update_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L811), [`init_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L838), [`del_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L850), [`init_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L861), [`del_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L867)
 
 </details>
 
@@ -460,6 +464,10 @@ Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 [`read_mb09_inputs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L646)
 
+Compared by [test_snapshot_cadence.py](../tests/python/test_snapshot_cadence.py)
+
+[`advance_mb09_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L869)
+
 Compared by [mckinney_grid.rs](../crates/grtrans-physics/tests/mckinney_grid.rs)
 
 [`read_mb09_grid_file`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L754)
@@ -478,7 +486,7 @@ Compared by [test_mb09.py](../tests/python/test_mb09.py)
 
 Individual evidence under review
 
-[`mb09_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L422), [`initialize_mb09_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L691), [`load_mb09_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L802), [`advance_mb09_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L869), [`update_mb09_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L882), [`init_mb09_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L906), [`del_mb09_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L916)
+[`mb09_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L422), [`initialize_mb09_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L691), [`load_mb09_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L802), [`update_mb09_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L882), [`init_mb09_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L906), [`del_mb09_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_mb09.f90#L916)
 
 </details>
 
@@ -548,6 +556,10 @@ Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 [`read_thickdisk_inputs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L571)
 
+Compared by [test_snapshot_cadence.py](../tests/python/test_snapshot_cadence.py)
+
+[`advance_thickdisk_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1347)
+
 Compared by [mckinney_grid.rs](../crates/grtrans-physics/tests/mckinney_grid.rs)
 
 [`read_mb09_grid_file`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L802)
@@ -574,7 +586,7 @@ Compared by [test_thickdisk.py](../tests/python/test_thickdisk.py)
 
 Individual evidence under review
 
-[`coord_def`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L75), [`thickdisk_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L344), [`initialize_thickdisk_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1190), [`load_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1278), [`advance_thickdisk_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1347), [`update_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1360), [`init_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1384), [`del_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1394)
+[`coord_def`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L75), [`thickdisk_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L344), [`initialize_thickdisk_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1190), [`load_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1278), [`update_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1360), [`init_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1384), [`del_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1394)
 
 </details>
 
@@ -938,5 +950,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 475 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 487 of 727 definitions. The README lists scientific feature coverage.
 
