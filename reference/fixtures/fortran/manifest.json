@@ -31,6 +31,42 @@
     "harm3d_series_3_60_1.txt": {
       "sha256": "59a0e4a1b2d4ed1c5fcda35d3843eb8ad3ff1e8e59ed37bc09e430fb5216c11e"
     },
+    "harmpi_bl3_full_density.txt": {
+      "sha256": "dd7303dda76e1da3d7d4bc628b4cbfb0974294726aaf4aba2db2dcf34e7b2416"
+    },
+    "harmpi_bl3_full_werner.txt": {
+      "sha256": "ce3c85ed0edd93290cbff5ac2ec2e012e31f77f2a10a4a8b02627d28d561a85c"
+    },
+    "harmpi_bl3_small_entropy_a.txt": {
+      "sha256": "a574abcc2e4378ceabf8605cf819282e69e969f04473474c89b17daee42a6c87"
+    },
+    "harmpi_bl3_small_entropy_c.txt": {
+      "sha256": "91463d73196390e8f70431f6505172e0fc235c80eaf0f262bd30888acb8c55f3"
+    },
+    "harmpi_bl3_small_series.txt": {
+      "sha256": "1c8b21b5ddc3938c7c29291cf62ed21ffe9bb35dc46150f94194722693c2903e"
+    },
+    "harmpi_mks_full_density.txt": {
+      "sha256": "a67380d2144589aee8a32a4d20faf966bd0f4a2cb0c3f3e24f733482fbbf4cfd"
+    },
+    "harmpi_mks_full_entropy.txt": {
+      "sha256": "279fa1e17db8636f4b9bd0dc8293c8099bd16bd3a3ea2d9fb743206fe6272da4"
+    },
+    "harmpi_mks_full_rhigh.txt": {
+      "sha256": "0f5720647706f6467d0e60a08ebc289287557b9e00c8f35d121408fc904c7984"
+    },
+    "harmpi_mks_full_werner.txt": {
+      "sha256": "009cbe9651a5a94559db5487764eabd03bac3b152081dcf77dd1e7a926ef8374"
+    },
+    "harmpi_mks_small_entropy_b.txt": {
+      "sha256": "b2285542f9eab9476027b1ce59525eb40eb9ad7bbe7e134dfb3cc250b2661a79"
+    },
+    "harmpi_mks_small_rhigh.txt": {
+      "sha256": "e340a327587daf41ab95b3de8c9388d82978c18254637d15a0000c84936e0457"
+    },
+    "harmpi_mks_small_series.txt": {
+      "sha256": "263d3979d4650be4e4c9fbdae0676808711e9c59ad17b85b99b922d8e4bc3554"
+    },
     "iharm_0_polsynchth_4.txt": {
       "sha256": "20e20382adb63734d16e90e5e5c1d43613ed3b9083cf46261a1df0bae4416a1e"
     },
@@ -129,6 +165,9 @@
     },
     "test_harm_fluid.txt": {
       "sha256": "fc212065d46d0617bdd2389801284f5d9d5eff6d5d28d5e33b7b590e02f549ee"
+    },
+    "test_harmpi_bl3_grid.txt": {
+      "sha256": "4bafde93ad4b1dd86257f6cdcde403d9109b43fc59a4bb07fdea8eaa8c4c9e3b"
     },
     "test_hotspot_fluid.txt": {
       "sha256": "a37f68d2ec3d04aff634b0e4ba4d3c46a8460ce2dd48fbbe26c0f828a260a675"

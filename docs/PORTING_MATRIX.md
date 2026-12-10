@@ -80,7 +80,8 @@ Documented upstream quirks reproduced or resolved:
 | `KORAL3D`, `KORAL3D_DISK`, `KORAL3D_TOPJET`, `KORAL3D_BOTJET` | `physics::models::koral` | tested on generated short-format volumes | [Comparisons and original-code conventions](#three-dimensional-koral) |
 | `IHARM` | `physics::models::iharm` | tested on generated flat exports | MKS/MMKS, electron entropy and a moving snapshot window. [Reference conventions](#iharm-flat-exports) |
 | `MB09` | `physics::models::mb09` | tested on generated snapshots | [Camera, moving snapshots, jet and wind power](#mb09-snapshots-and-power-profiles) |
-| `HARMPI`, `THICKDISK` | — | outstanding | Readers and reference cases are needed. |
+| `HARMPI` | `physics::models::harmpi` | tested on generated snapshots | [Full and compact dumps, MKS/BL3, electron heating and time series](#harmpi-full-and-small-dumps) |
+| `THICKDISK` | — | outstanding | Reader, diagnostics and reference cases are needed. |
 
 ## Transfer
 
@@ -215,3 +216,15 @@ Upstream sets the cadence to two simulation time units. The reference sequence s
 The wheel function `grtrans_python.mb09_jet_wind_power(grid, dump_prefix, index, spin)` returns two radial profiles in simulation units. The reference loads upstream's raw velocity columns for this diagnostic. The tests compare the two profiles at all 14 radii, including shells with both jet and wind cells, against the [Fortran driver](../reference/upstream/mb09_power.f90). The tests use generated grids. The total absolute profile error divided by the total absolute reference power was below 7.1×10⁻¹⁶ for each profile on Linux. Published MB09 data remain unverified.
 
 To reproduce these fixtures, build two copies of c76cb11, applying `mb09-series.patch` to the second before building. Compile `reference/upstream/mb09_power.f90` against the first copy's GRTRANS library and module files. With NumPy and Astropy installed, run `python reference/upstream/regenerate_mb09.py ORIGINAL_GRTRANS PATCHED_GRTRANS POWER_DRIVER --out /tmp/mb09-reference`. The [wheel tests](../tests/python/test_mb09.py) also cover big-endian records and a truncated dump.
+
+### HARMPI full and small dumps
+
+Supply the simulation header in `fhfile` and the dump prefix in `fdfile`. For `findf=40` the reader opens `<fdfile>040`. Each binary begins with an ASCII header line followed by little-endian float32 cells, with azimuth varying fastest. Full dumps contain grid coordinates and four-vectors. Small dumps (`SDUMP=1`) use a separate 58-column geometry file in `fgfile` to reconstruct the flow four-velocity and magnetic field from primitives. The reader supports the 46-word legacy MKS header and extended headers. BL3 requires the extended header's disk and jet parameters. The shorter BL3 header omits them.
+
+Both MKS and BL3 use the upper grid corner for transfer, matching c76cb11. MKS uses the upstream radial velocity multiplier. For BL3, the inverse camera map uses the original disk/jet polar mapping. Full dumps use derivatives of the cylindrified map for vectors, while small dumps take the Jacobian from the geometry file. The radial map and Jacobian are compared at 192 grid points. The upstream HARMPI driver fixes the dump spacing at one simulation time unit.
+
+For thermal emission, `gmin >= 1` selects the gas and magnetic pressure temperature prescription. Values from zero up to one select Werner heating scaled by `muval`. For electron-heated dumps `-1`, `-2`, `-3`, and `-4` select entropy fields A through D. Following upstream, any other negative value selects field D. Asking for an entropy temperature requires the corresponding data.
+
+Twelve 4×4 camera cases exercise both layouts, both coordinate maps, all four entropy fields and two three-frame sequences. The largest normalized error in a Stokes component was 2.07×10⁻⁶. The largest three-frame error was 1.52×10⁻⁶. Single-frame density and entropy cases with defined vector transforms use the original executable. The remaining cases use a [reference patch](../reference/upstream/harmpi-series.patch) that initializes the pressure floor and BL3 differentiation radius, bounds the radial lookup and corrects the rolling velocity, entropy and field copies. Without the pressure fix the original full-dump thermal image depends on uninitialized memory. Published HARMPI dumps remain unverified.
+
+The [camera generator](../reference/upstream/regenerate_harmpi.py) selects the appropriate executable per case. Build c76cb11 both with and without the reference patch, then run `python reference/upstream/regenerate_harmpi.py ORIGINAL_GRTRANS PATCHED_GRTRANS --out /tmp/harmpi-reference` with NumPy and Astropy. The [original grid driver](../reference/fortran/test_harmpi_bl3_grid.f90) regenerates the BL3 coordinate and Jacobian table used to construct the synthetic data.

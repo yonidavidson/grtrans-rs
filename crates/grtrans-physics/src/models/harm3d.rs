@@ -299,6 +299,7 @@ pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, V
     let mdot = G * sp.mbh * MSUN / C.powi(3);
     let (mut n, b, mut t) = scale_sim_units(sp.mbh, sp.mdot, mdot, &f.rho, &f.p, &f.bmag);
     let iharm = f.model == crate::fluid::model::IHARM;
+    let harmpi = f.model == crate::fluid::model::HARMPI;
     let pressure: Vec<_>;
     let gas_pressure = if iharm {
         pressure = f.p.iter().map(|v| v * (f.gamma - 1.0)).collect();
@@ -315,18 +316,31 @@ pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, V
     );
     let mut nth = vec![0.0; n.len()];
     for i in 0..n.len() {
-        if iharm {
-            if sp.gminval >= 1.0 {
-                t[i] = 2.0 * t[i] / 3.0 / (2.0 + trat[i]);
-            } else if sp.gminval == -1.0 {
-                let theta_e = MP / grtrans_core::constants::M
-                    * f64::from(f.kela[i])
-                    * f64::from(f.rho[i]).powf(4.0 / 3.0 - 1.0);
-                t[i] = theta_e * grtrans_core::constants::M * grtrans_core::constants::C2
-                    / grtrans_core::constants::K;
+        let gmin = sp.gminval;
+        if (iharm && gmin == -1.) || (harmpi && gmin < 0.) {
+            let entropy = if gmin == -1. {
+                &f.kela
+            } else if gmin == -2. {
+                &f.kel_extra[0]
+            } else if gmin == -3. {
+                &f.kel_extra[1]
+            } else {
+                &f.kel_extra[2]
+            };
+            let theta_e = MP / grtrans_core::constants::M
+                * f64::from(entropy[i])
+                * f64::from(f.rho[i]).powf(4. / 3. - 1.);
+            t[i] = theta_e * grtrans_core::constants::M * grtrans_core::constants::C2
+                / grtrans_core::constants::K;
+        } else if harmpi && gmin < 1. {
+            let sigma = f64::from(f.bmag[i]).powi(2) / f64::from(f.rho[i]) / 5.;
+            t[i] *= sp.muval * (0.25 + 0.25 * (sigma / (2. + sigma)).sqrt());
+        } else if iharm {
+            if gmin >= 1. {
+                t[i] = 2. * t[i] / 3. / (2. + trat[i]);
             }
         } else {
-            t[i] /= 1.0 + trat[i];
+            t[i] /= 1. + trat[i];
         }
         if f64::from(f.bmag[i]).powi(2) / f64::from(f.rho[i]) > 1.0 {
             nth[i] = sp.jetalphaval * b[i].powi(2) / (8.0 * PI * sp.gminval) * (sp.p1 - 2.0)
