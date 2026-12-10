@@ -96,6 +96,8 @@ DLSODPK and DLSODKR also report required work-array lengths for all six correcto
 
 DLSODES and DLSODIS report the required real and integer work-array lengths, history position and active matrix structure. All 4,706 integer outputs matched the original on 188 solver returns, including scalar and diagonal systems. Checks on insufficient sparse workspace remain open. [Sparse workspace outputs](docs/PORTING_MATRIX.md#sparse-workspace-outputs)
 
+All nine drivers expose the per-equation local error estimate from the last accepted step. All 896 components matched Fortran on 224 returns on Linux, including returns at an event and interpolation to an earlier point within the step. [Local error estimates](docs/PORTING_MATRIX.md#local-error-on-an-accepted-step)
+
 Four drivers also reproduce accepted steps whose timestamps round back to the previous mesh time. All 80 returns matched Fortran for state, step size, counters and status on Linux. [Test conditions and retry behavior](docs/PORTING_MATRIX.md#time-steps-below-machine-resolution)
 
 ### Remaining parity work
@@ -109,7 +111,7 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 295 definitions have individual reference checks linked in the inventory.
+The source audit covers 727 definitions in 59 Fortran files. 300 definitions have individual reference checks linked in the inventory.
 <!-- fortran-inventory:end -->
 
 A camera test exercises several routines together. The count above tracks individual comparisons. Use the feature tables for the models, file formats and observables tested on each workflow. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)

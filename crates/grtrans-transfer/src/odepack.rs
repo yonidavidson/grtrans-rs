@@ -315,6 +315,7 @@ struct Stepper<const N: usize> {
     last_step: f64,
     last_order: usize,
     last_method: Method,
+    local_error: [f64; N],
     switch_time: f64,
     rhs_calls: usize,
     jac_calls: usize,
@@ -393,6 +394,7 @@ impl<const N: usize> Stepper<N> {
             last_step: 0.,
             last_order: 0,
             last_method: method,
+            local_error: [0.; N],
             switch_time: time,
             rhs_calls: 1,
             jac_calls: 0,
@@ -941,6 +943,15 @@ impl<const N: usize> Stepper<N> {
                         self.history[self.limits.order(self.method)] = correction;
                     }
                 }
+                // At the successful return, DSTODI scales a derivative correction
+                // with the proposed H. Other steppers already correct the state.
+                let step_scale = if matches!(self.strategy, Strategy::Implicit(_)) {
+                    self.h
+                } else {
+                    1.
+                };
+                let error_scale = step_scale / table.test[q][1];
+                self.local_error = correction.map(|v| v * error_scale);
                 return Ok(());
             }
             self.time = start;

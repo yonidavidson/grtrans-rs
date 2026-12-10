@@ -153,6 +153,7 @@ impl<const N: usize> OdeSession<N> {
         state.last_step = old.last_step;
         state.last_order = old.last_order;
         state.last_method = old.last_method;
+        state.local_error = std::array::from_fn(|i| old.local_error[i]);
         state.switch_time = old.switch_time;
         state.rhs_calls = old.rhs_calls;
         state.jac_calls = old.jac_calls;

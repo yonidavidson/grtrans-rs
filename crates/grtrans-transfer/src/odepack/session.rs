@@ -383,6 +383,11 @@ impl<const N: usize> OdeSession<N> {
     pub fn steps(&self) -> usize {
         self.state.steps
     }
+    /// ODEPACK's ACOR estimate at the last accepted mesh point. Interpolated
+    /// returns and events within that step retain the same estimate.
+    pub fn local_error(&self) -> Option<&[f64; N]> {
+        (self.state.steps > 0).then_some(&self.state.local_error)
+    }
     pub fn last_step(&self) -> f64 {
         self.state.last_step
     }
