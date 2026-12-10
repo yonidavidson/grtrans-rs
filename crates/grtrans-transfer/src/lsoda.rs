@@ -27,13 +27,13 @@ impl<const N: usize> System<N> for Transfer<'_, N> {
             j - loss
         })
     }
-    fn jacobian(&self, t: f64, _y: &[f64; N]) -> [[f64; N]; N] {
+    fn jacobian(&self, t: f64, _y: &[f64; N]) -> Option<[[f64; N]; N]> {
         let (i, k, w) = samples(self.s, t);
-        std::array::from_fn(|r| {
+        Some(std::array::from_fn(|r| {
             std::array::from_fn(|c| {
                 -((1.0 - w) * self.opacity[i][r][c] + w * self.opacity[k][r][c])
             })
-        })
+        }))
     }
 }
 fn solve_ray<const N: usize>(
@@ -153,7 +153,7 @@ impl System<4> for Spherical<'_> {
                 - sf * rq,
         ]
     }
-    fn jacobian(&self, t: f64, y: &[f64; 4]) -> [[f64; 4]; 4] {
+    fn jacobian(&self, t: f64, y: &[f64; 4]) -> Option<[[f64; 4]; 4]> {
         let ([_ji, jq, ju, jv], [ai, aq, au, av, rq, ru, _rv]) = self.coefficients(t);
         let [i, p, phi, psi] = *y;
         let (sf, cf) = phi.sin_cos();
@@ -162,7 +162,7 @@ impl System<4> for Spherical<'_> {
         let q = i * aq - jq;
         let u = i * au - ju;
         let v = i * av - jv;
-        [
+        Some([
             [
                 -ai,
                 cross,
@@ -187,7 +187,7 @@ impl System<4> for Spherical<'_> {
                 1.0 / p * (cp * sf * q - cp * cf * u) - cf * rq - sf * ru,
                 1.0 / p * (cf * sp * q + sf * sp * u + cp * v),
             ],
-        ]
+        ])
     }
 }
 

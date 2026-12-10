@@ -148,6 +148,9 @@
     "namelist_thindisk.txt": {
       "sha256": "ad325cece19d02004815df3a621ee04543f47aafd9c7f4e12c854b472c574c90"
     },
+    "odepack_session.txt": {
+      "sha256": "66025526a5c6a15e92a33965576e7c3a02e3d347c3116dd8ba62934a2ed2dd91"
+    },
     "sariaf_scalar_solvers.txt": {
       "sha256": "89f0e778af87a2cc21d15fd1a8dafd086fc0bf58435601638fd79aaa36abdef5"
     },

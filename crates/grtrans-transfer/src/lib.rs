@@ -31,7 +31,7 @@
 #![allow(unused_assignments)] // Fortran re-assignment patterns are preserved
 
 pub mod lsoda;
-mod odepack;
+pub mod odepack;
 
 /// Integration method (upstream `iflag`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

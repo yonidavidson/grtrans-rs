@@ -5,13 +5,25 @@
 //! use scalar error tolerances, ITASK=4, and an analytic dense Jacobian.
 use std::sync::OnceLock;
 
-pub(super) trait System<const N: usize> {
+mod session;
+pub use session::{Lsoda, Options, SolverError, Task};
+
+/// Ordinary differential equations with a user-supplied dense Jacobian.
+pub trait System<const N: usize> {
     fn rhs(&self, t: f64, y: &[f64; N]) -> [f64; N];
-    fn jacobian(&self, t: f64, y: &[f64; N]) -> [[f64; N]; N];
+    /// Return the analytic Jacobian (JT=1), or use finite differences (JT=2).
+    fn jacobian(&self, _t: f64, _y: &[f64; N]) -> Option<[[f64; N]; N]> {
+        None
+    }
+}
+impl<const N: usize, F: Fn(f64, &[f64; N]) -> [f64; N]> System<N> for F {
+    fn rhs(&self, t: f64, y: &[f64; N]) -> [f64; N] {
+        self(t, y)
+    }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Method {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Method {
     Adams,
     Bdf,
 }
@@ -105,6 +117,7 @@ fn norm<const N: usize>(vector: &[f64; N], weights: &[f64; N]) -> f64 {
 }
 
 // DGEFA and DGESL, dense LINPACK pivoting and forward/back substitution.
+#[derive(Clone)]
 struct Chord<const N: usize> {
     lu: [[f64; N]; N],
     pivot: [usize; N],
@@ -164,6 +177,7 @@ const STABILITY: [f64; 13] = [
     0., 0.5, 0.575, 0.55, 0.45, 0.35, 0.25, 0.20, 0.15, 0.10, 0.075, 0.050, 0.025,
 ];
 
+#[derive(Clone)]
 struct Stepper<const N: usize> {
     time: f64,
     h: f64,
@@ -173,6 +187,12 @@ struct Stepper<const N: usize> {
     // Column j stores h^j/j! times the jth derivative (Nordsieck history).
     history: [[f64; N]; 13],
     steps: usize,
+    last_step: f64,
+    last_order: usize,
+    last_method: Method,
+    switch_time: f64,
+    rhs_calls: usize,
+    jac_calls: usize,
     order_wait: usize,
     switch_count: i32,
     growth_limit: f64,
@@ -200,6 +220,12 @@ impl<const N: usize> Stepper<N> {
             order: 1,
             history,
             steps: 0,
+            last_step: 0.,
+            last_order: 0,
+            last_method: Method::Adams,
+            switch_time: time,
+            rhs_calls: 1,
+            jac_calls: 0,
             order_wait: 2,
             switch_count: 20,
             growth_limit: 10000.0,
@@ -257,14 +283,42 @@ impl<const N: usize> Stepper<N> {
         }
     }
 
-    fn prepare_chord(&mut self, system: &impl System<N>, weights: &[f64; N], el0: f64) -> bool {
-        let mut jac = system.jacobian(self.time, &self.history[0]);
+    fn prepare_chord(
+        &mut self,
+        system: &impl System<N>,
+        weights: &[f64; N],
+        el0: f64,
+        rhs: &[f64; N],
+    ) -> bool {
+        let y = self.history[0];
         let hl = self.h * el0;
+        self.jac_calls += 1;
+        let mut jac = if let Some(j) = system.jacobian(self.time, &y) {
+            j.map(|row| row.map(|v| -hl * v))
+        } else {
+            // DPRJA, MITER=2. Use the accepted component weights when
+            // choosing a perturbation even for a nearly zero state.
+            let mut r0 = 1000. * self.h.abs() * f64::EPSILON * (N as f64) * norm(rhs, weights);
+            if r0 == 0. {
+                r0 = 1.;
+            }
+            let mut matrix = [[0.; N]; N];
+            for j in 0..N {
+                let mut perturbed = y;
+                let delta = (f64::EPSILON.sqrt() * y[j].abs()).max(r0 / weights[j]);
+                perturbed[j] += delta;
+                self.rhs_calls += 1;
+                let shifted = system.rhs(self.time, &perturbed);
+                for i in 0..N {
+                    matrix[i][j] = (shifted[i] - rhs[i]) * (-hl / delta);
+                }
+            }
+            matrix
+        };
         let mut max = 0.0_f64;
         for (r, row) in jac.iter_mut().enumerate() {
             let mut sum = 0.0;
             for (v, &w) in row.iter_mut().zip(weights) {
-                *v *= -hl;
                 sum += v.abs() / w;
             }
             max = max.max(sum * weights[r]);
@@ -292,7 +346,9 @@ impl<const N: usize> Stepper<N> {
         let conit = 0.5 / (q + 2) as f64;
         loop {
             let fresh = self.method == Method::Bdf && self.refresh;
-            if fresh && !self.prepare_chord(system, weights, el0) {
+            self.rhs_calls += 1;
+            let mut initial_rhs = Some(system.rhs(self.time, &self.history[0]));
+            if fresh && !self.prepare_chord(system, weights, el0, initial_rhs.as_ref().unwrap()) {
                 return None;
             }
             let mut y = self.history[0];
@@ -300,7 +356,10 @@ impl<const N: usize> Stepper<N> {
             let mut previous = 0.0;
             let mut rate = 0.0_f64;
             for m in 0..3 {
-                let rhs = system.rhs(self.time, &y);
+                let rhs = initial_rhs.take().unwrap_or_else(|| {
+                    self.rhs_calls += 1;
+                    system.rhs(self.time, &y)
+                });
                 let mut change = [0.; N];
                 if self.method == Method::Adams {
                     for i in 0..N {
@@ -406,6 +465,7 @@ impl<const N: usize> Stepper<N> {
                 adams
             }
         };
+        self.switch_time = self.time;
         self.method = match self.method {
             Method::Adams => Method::Bdf,
             Method::Bdf => Method::Adams,
@@ -515,10 +575,15 @@ impl<const N: usize> Stepper<N> {
                 continue;
             };
             if !error.is_finite() {
+                self.time = start;
+                self.predict(true);
                 return false;
             }
             if error <= 1.0 {
                 self.steps += 1;
+                self.last_step = self.h;
+                self.last_method = self.method;
+                self.last_order = self.order;
                 let q = self.order;
                 let table = self.method.table();
                 for j in 0..=q {
@@ -547,6 +612,7 @@ impl<const N: usize> Stepper<N> {
                     return false;
                 }
                 self.h *= 0.1;
+                self.rhs_calls += 1;
                 self.history[1] = system.rhs(start, &self.history[0]).map(|v| v * self.h);
                 self.refresh = true;
                 self.order_wait = 5;
@@ -577,66 +643,22 @@ pub(super) fn solve<const N: usize>(
     rtol: f64,
     hmax: f64,
 ) -> bool {
-    let initial = output[0];
-    let start = times[0];
+    let options = Options {
+        max_step: hmax,
+        max_steps: 100000,
+        ..Options::default()
+    };
+    let Ok(mut session) = Lsoda::new(
+        system, times[0], output[0], times[1], [rtol; N], [atol; N], options,
+    ) else {
+        return false;
+    };
     let end = times[times.len() - 1];
-    let weights = |y: &[f64; N]| y.map(|v| 1.0 / (atol + rtol * v.abs()));
-    let w = weights(&initial);
-    if !w.iter().all(|v| v.is_finite() && *v > 0.0) || !(atol >= 0.0 && rtol >= 0.0 && hmax >= 0.0)
-    {
-        return false;
-    }
-    let rhs = system.rhs(start, &initial);
-    let distance = times[1] - start;
-    let scale = start.abs().max(times[1].abs());
-    if distance < 2.0 * f64::EPSILON * scale {
-        return false;
-    }
-    let tol = if rtol == 0.0 {
-        initial
-            .iter()
-            .filter(|&&v| v != 0.0)
-            .map(|v| atol / v.abs())
-            .fold(0.0, f64::max)
-    } else {
-        rtol
-    }
-    .clamp(100.0 * f64::EPSILON, 0.001);
-    let der = norm(&rhs, &w);
-    let mut h = (1.0 / (tol * scale * scale) + tol * der.powi(2))
-        .sqrt()
-        .recip()
-        .min(distance);
-    if hmax > 0.0 && h / hmax > 1.0 {
-        h /= h * (1.0 / hmax);
-    }
-    let mut state = Stepper::new(start, h, hmax, initial, rhs);
     for (i, &target) in times.iter().enumerate().skip(1) {
-        let prior = state.steps;
-        while state.time < target {
-            if (state.time - end).abs() <= 100.0 * f64::EPSILON * (state.time.abs() + state.h.abs())
-            {
-                output[i] = state.history[0];
-                break;
-            }
-            if state.steps - prior >= 100000 {
-                return false;
-            }
-            let next = state.time + state.h * (1.0 + 4.0 * f64::EPSILON);
-            if next > end {
-                state.rescale((end - state.time) * (1.0 - 4.0 * f64::EPSILON) / state.h);
-            }
-            let weights = weights(&state.history[0]);
-            if !weights.iter().all(|v| v.is_finite() && *v > 0.0)
-                || norm(&state.history[0], &weights) * f64::EPSILON > 1.0
-                || !state.step(system, &weights)
-            {
-                return false;
-            }
-        }
-        if state.time >= target {
-            output[i] = state.interpolate(target);
-        }
+        let Ok((_, y)) = session.advance(system, target, Task::AtBefore(end)) else {
+            return false;
+        };
+        output[i] = y;
     }
     true
 }

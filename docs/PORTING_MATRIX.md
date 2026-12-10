@@ -99,6 +99,14 @@ The original update copies one fewer cell than its destination and leaves its ol
 | LSODA (`opkdmain.f`, `opkda1.f`, `opkda2.f`, `odepack.f90`) | `transfer::odepack`, `transfer::lsoda` | GRTRANS dense-Jacobian path tested | Adams/BDF switching, dense output, optical-depth trimming, and scalar or four-equation histories. General ODEPACK entry points unused by GRTRANS remain outside this implementation. [Validation](VALIDATION_PLAN.md#native-lsoda-validation) |
 | Spherical Stokes (`lsodasph`) | `transfer::lsoda` | Tested, experimental upstream | Angular RHS, analytic Jacobian, upstream initial state and conversion to I/Q/U/V. Weak and stiff histories have Fortran fixtures. Coordinate singularities occur at zero polarized amplitude or a polar angle with zero sine. |
 
+### Standalone DLSODA
+
+Rust callers can use `grtrans_transfer::odepack::{Lsoda, Options, System, Task}`. Initialize `Lsoda::new` with the first target, initial state, and per-component relative and absolute tolerances. Pass a right-hand-side closure for a numerical dense Jacobian (JT=2) or implement `System::jacobian` for JT=1. The state supports all five output tasks, including single steps, mesh-point output and critical-time limits in either time direction. `derivative(t,k)` evaluates the interpolating polynomial over the last accepted step (DINTDY). Clone the session to save and restore its step history.
+
+All 80 reported states from a stiff two-component problem are checked against c76cb11 in both directions. The reference includes the state, first and higher interpolated derivatives, last step size, current and last orders, number of evaluations, current and last methods and switch time. The step, method, order and evaluation counts matched exactly. The regression permits 5×10⁻⁸ times one plus the absolute reference for floating-point outputs. Camera calls use the same session with their original scalar tolerances and critical-time boundary.
+
+Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. Those eight drivers, banded Jacobians, and additional ODEPACK control options remain outstanding.
+
 ## Driver, IO, bindings
 
 | Upstream | Rust item | Status | Notes |

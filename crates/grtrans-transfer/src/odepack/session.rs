@@ -1,0 +1,263 @@
+//! Stateful dense DLSODA driver. A session owns the step history that
+//! Fortran keeps in common blocks. Cloning it saves a continuation point.
+use super::{norm, Method, Stepper, System};
+use std::fmt;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Options {
+    /// Initial step (H0), or zero to have the solver estimate it.
+    pub initial_step: f64,
+    /// Maximum absolute step (HMAX), or zero for no cap.
+    pub max_step: f64,
+    /// Accepted internal steps allowed per advance (MXSTEP).
+    pub max_steps: usize,
+}
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            initial_step: 0.,
+            max_step: 0.,
+            max_steps: 500,
+        }
+    }
+}
+
+/// ODEPACK ITASK=1 through 5, respectively.
+#[derive(Clone, Copy, Debug)]
+pub enum Task {
+    At,
+    Step,
+    Mesh,
+    AtBefore(f64),
+    StepBefore(f64),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum SolverError {
+    InvalidInput,
+    NonpositiveWeight,
+    ExcessAccuracy,
+    ExcessWork,
+    StepFailed,
+    HistoryRange,
+}
+impl fmt::Display for SolverError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let message = match self {
+            Self::InvalidInput => "invalid LSODA dimensions, time, tolerance or step option",
+            Self::NonpositiveWeight => "LSODA error weight is not positive and finite",
+            Self::ExcessAccuracy => "LSODA tolerances exceed machine precision",
+            Self::ExcessWork => "LSODA internal step limit reached",
+            Self::StepFailed => "LSODA could not take an internal step",
+            Self::HistoryRange => {
+                "requested derivative or time lies outside the available LSODA history"
+            }
+        };
+        f.write_str(message)
+    }
+}
+impl std::error::Error for SolverError {}
+
+#[derive(Clone)]
+pub struct Lsoda<const N: usize> {
+    state: Stepper<N>,
+    rtol: [f64; N],
+    atol: [f64; N],
+    max_steps: usize,
+}
+
+fn weights<const N: usize>(
+    y: &[f64; N],
+    rtol: &[f64; N],
+    atol: &[f64; N],
+) -> Result<[f64; N], SolverError> {
+    let w = std::array::from_fn(|i| 1. / (atol[i] + rtol[i] * y[i].abs()));
+    if w.iter().all(|v| v.is_finite() && *v > 0.) {
+        Ok(w)
+    } else {
+        Err(SolverError::NonpositiveWeight)
+    }
+}
+
+impl<const N: usize> Lsoda<N> {
+    /// Start at the supplied state. The first target determines the direction
+    /// and the scale used in the automatic initial step estimate. Repeating
+    /// a scalar tolerance across the array gives the corresponding ITOL mode.
+    pub fn new(
+        system: &impl System<N>,
+        start: f64,
+        y: [f64; N],
+        first_target: f64,
+        rtol: [f64; N],
+        atol: [f64; N],
+        options: Options,
+    ) -> Result<Self, SolverError> {
+        let delta = first_target - start;
+        if N == 0
+            || !start.is_finite()
+            || !delta.is_finite()
+            || delta == 0.
+            || !y.iter().all(|v| v.is_finite())
+            || !rtol.iter().chain(&atol).all(|v| v.is_finite() && *v >= 0.)
+            || !(options.max_step.is_finite() && options.max_step >= 0.)
+            || options.max_steps == 0
+            || !options.initial_step.is_finite()
+            || options.initial_step * delta < 0.
+        {
+            return Err(SolverError::InvalidInput);
+        }
+        let w = weights(&y, &rtol, &atol)?;
+        let rhs = system.rhs(start, &y);
+        let mut h = options.initial_step;
+        if h == 0. {
+            let scale = start.abs().max(first_target.abs());
+            if delta.abs() < 2. * f64::EPSILON * scale {
+                return Err(SolverError::InvalidInput);
+            }
+            let mut tol = rtol.iter().copied().fold(0., f64::max);
+            if tol == 0. {
+                for i in 0..N {
+                    if y[i] != 0. {
+                        tol = tol.max(atol[i] / y[i].abs());
+                    }
+                }
+            }
+            tol = tol.clamp(100. * f64::EPSILON, 0.001);
+            let der = norm(&rhs, &w);
+            h = (1. / (tol * scale * scale) + tol * der.powi(2))
+                .sqrt()
+                .recip()
+                .min(delta.abs())
+                .copysign(delta);
+        }
+        if options.max_step > 0. && h.abs() / options.max_step > 1. {
+            h /= h.abs() * (1. / options.max_step);
+        }
+        if h == 0. || !h.is_finite() {
+            return Err(SolverError::StepFailed);
+        }
+        Ok(Self {
+            state: Stepper::new(start, h, options.max_step, y, rhs),
+            rtol,
+            atol,
+            max_steps: options.max_steps,
+        })
+    }
+
+    /// Current internal time. An interpolated output can precede this point.
+    pub fn time(&self) -> f64 {
+        self.state.time
+    }
+    pub fn steps(&self) -> usize {
+        self.state.steps
+    }
+    pub fn last_step(&self) -> f64 {
+        self.state.last_step
+    }
+    pub fn order(&self) -> usize {
+        self.state.order
+    }
+
+    pub fn last_order(&self) -> usize {
+        self.state.last_order
+    }
+    pub fn last_method(&self) -> Method {
+        self.state.last_method
+    }
+    pub fn method(&self) -> Method {
+        self.state.method
+    }
+    pub fn last_switch_time(&self) -> f64 {
+        self.state.switch_time
+    }
+    pub fn evaluations(&self) -> (usize, usize) {
+        (self.state.rhs_calls, self.state.jac_calls)
+    }
+    /// DINTDY. Return derivative k from the polynomial over the last successful step.
+    pub fn derivative(&self, t: f64, k: usize) -> Result<[f64; N], SolverError> {
+        let s = &self.state;
+        let slack = 100. * f64::EPSILON * (s.time.abs() + s.last_step.abs()).copysign(s.last_step);
+        let first = s.time - s.last_step - slack;
+        if s.steps == 0 || k > s.order || !t.is_finite() || (t - first) * (t - s.time) > 0. {
+            return Err(SolverError::HistoryRange);
+        }
+        if k == 0 {
+            return Ok(s.interpolate(t));
+        }
+        let point = (t - s.time) / s.h;
+        let mut v = [0.; N];
+        for j in (k..=s.order).rev() {
+            let coefficient = ((j - k + 1)..=j).fold(1., |v, n| v * n as f64);
+            for (entry, y) in v.iter_mut().zip(s.history[j]) {
+                *entry = coefficient * y + point * *entry;
+            }
+        }
+        Ok(v.map(|y| y * s.h.powi(-(k as i32))))
+    }
+
+    /// Continue with the same differential equations. Step modes return the
+    /// actual mesh time. Passing the latest target again is valid for one-step calls.
+    pub fn advance(
+        &mut self,
+        system: &impl System<N>,
+        target: f64,
+        task: Task,
+    ) -> Result<(f64, [f64; N]), SolverError> {
+        let sign = self.state.h.signum();
+        let barrier = match task {
+            Task::AtBefore(t) | Task::StepBefore(t) => Some(t),
+            _ => None,
+        };
+        let one = matches!(task, Task::Step | Task::StepBefore(_));
+        if !target.is_finite() || (self.state.steps == 0 && (target - self.time()) * sign < 0.) {
+            return Err(SolverError::InvalidInput);
+        }
+        if let Some(t) = barrier {
+            if !t.is_finite()
+                || (t - self.time()) * sign < 0.
+                || ((!one || self.state.steps == 0) && (t - target) * sign < 0.)
+            {
+                return Err(SolverError::InvalidInput);
+            }
+        }
+        let prior = self.state.steps;
+        loop {
+            let s = &self.state;
+            if !one && (s.time - target) * sign >= 0. {
+                if target == s.time {
+                    return Ok((target, s.history[0]));
+                }
+                let y = self.derivative(target, 0)?;
+                if matches!(task, Task::Mesh) {
+                    return Ok((s.time, s.history[0]));
+                }
+                return Ok((target, y));
+            }
+            if let Some(t) = barrier {
+                let near = (s.time - t).abs() <= 100. * f64::EPSILON * (s.time.abs() + s.h.abs());
+                if near {
+                    return Ok((t, s.history[0]));
+                }
+            }
+            if one && s.steps > prior {
+                return Ok((s.time, s.history[0]));
+            }
+            if s.steps - prior >= self.max_steps {
+                return Err(SolverError::ExcessWork);
+            }
+            if let Some(t) = barrier {
+                if (s.time + s.h * (1. + 4. * f64::EPSILON) - t) * sign > 0. {
+                    self.state
+                        .rescale((t - s.time) * (1. - 4. * f64::EPSILON) / s.h);
+                }
+            }
+            let w = weights(&self.state.history[0], &self.rtol, &self.atol)?;
+            if norm(&self.state.history[0], &w) * f64::EPSILON > 1. {
+                return Err(SolverError::ExcessAccuracy);
+            }
+            if !self.state.step(system, &w) {
+                return Err(SolverError::StepFailed);
+            }
+        }
+    }
+}
