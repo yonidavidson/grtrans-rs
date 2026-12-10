@@ -1,6 +1,9 @@
 {
   "name": "fortran",
   "files": {
+    "analytic_conversions.txt": {
+      "sha256": "cfed7cda3026ea724610ee484a9da88d838a1231426b542d1db78026c39b08eb"
+    },
     "analytic_profiles.txt": {
       "sha256": "adda7e2585f6e4a9b9862fc79ff5d446eb3b82e3d786e107cb30befbe1a84b22"
     },
@@ -429,6 +432,9 @@
     },
     "phatdisk_profiles.txt": {
       "sha256": "c32a2bd0dcd798d405c3085e672ff680d652f1e9921fc88b7a75e7a944391fdd"
+    },
+    "powerlaw_heating_camera.txt": {
+      "sha256": "a7c5888f8c7415be27f90d561b45d0c517afa27f21c438013e0a03058c11bc46"
     },
     "public_kerr_surface.txt": {
       "sha256": "5694c039f6b926f5a29c0d35f0a97019702ac808e3810d72e568911ba720442a"

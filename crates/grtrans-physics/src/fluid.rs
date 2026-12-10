@@ -790,7 +790,9 @@ pub fn convert_fluid_vars(
             let ncgsnth: Vec<f64> = f.rho2.iter().map(|v| *v as f64).collect();
             let rlow = 1.0 / sp.muval - 1.0;
             let rhigh = sp.gminval * (1.0 / sp.muval - 1.0);
-            let trat = powerlaw::monika_e(&f.rho, &f.p, &f.bmag, rlow, rhigh);
+            // convert_fluidvars_powerlaw passes rho as both arguments to the
+            // native heating routine. The stored temperature enters only below.
+            let trat = powerlaw::monika_e(&f.rho, &f.rho, &f.bmag, rlow, rhigh);
             let tcgs: Vec<f64> = (0..n).map(|i| f.p[i] as f64 / (1.0 + trat[i])).collect();
             (ncgs, ncgsnth, bcgs, tcgs)
         }
