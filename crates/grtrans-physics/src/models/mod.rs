@@ -22,3 +22,19 @@ mod harm_grid;
 mod mckinney_grid;
 mod records;
 mod snapshot_window;
+
+/// Byte order used by the Fortran runtime to write a simulation grid.
+#[derive(Clone, Copy, Debug)]
+pub enum ByteOrder {
+    Little,
+    Big,
+}
+
+impl ByteOrder {
+    fn float32(self, bytes: [u8; 4]) -> f32 {
+        match self {
+            Self::Little => f32::from_le_bytes(bytes),
+            Self::Big => f32::from_be_bytes(bytes),
+        }
+    }
+}

@@ -76,12 +76,7 @@ pub fn grid_vector_to_ks(mut vector: FourVector, r: f32) -> FourVector {
     vector
 }
 
-/// Byte order used by the Fortran runtime writing the sequential grid file.
-#[derive(Clone, Copy, Debug)]
-pub enum ByteOrder {
-    Little,
-    Big,
-}
+pub use super::ByteOrder;
 
 /// Read the three per-cell coordinate arrays from an independent HARM3D grid.
 /// The caller supplies the grid dimensions from the separate formatted header.

@@ -1,5 +1,6 @@
 //! HARMPI full and small dumps from fluid_model_harmpi.f90.
 mod bl3;
+mod grid;
 mod header;
 use super::{
     harm_grid,
@@ -7,6 +8,7 @@ use super::{
 };
 use crate::fluid::{Fluid, FluidArgs};
 use bl3::Bl3;
+pub use grid::{read_grid, GridPoint};
 use grtrans_core::{
     four_vector::{FourVector, Metric},
     kerr::{bl2ks_phi, lnrf_frame_f32, uks2ubl},
@@ -36,18 +38,6 @@ fn open(path: &str) -> Result<BufReader<File>, String> {
     File::open(path)
         .map(BufReader::new)
         .map_err(|e| format!("HARMPI {path}: {e}"))
-}
-fn read_line(input: &mut BufReader<File>, path: &str) -> Result<String, String> {
-    let mut line = String::new();
-    // The source reads at most 200 header numbers. Bound a missing newline.
-    input
-        .take(65536)
-        .read_line(&mut line)
-        .map_err(|e| format!("HARMPI {path}: {e}"))?;
-    if line.len() == 65536 {
-        return Err(format!("HARMPI {path}: header too long"));
-    }
-    Ok(line)
 }
 impl Header {
     fn read(path: &str, spin: f64) -> Result<Self, String> {
@@ -124,11 +114,13 @@ fn rows(
     mut consume: impl FnMut(usize, &[f32]) -> Result<(), String>,
 ) -> Result<(), String> {
     let mut input = open(path)?;
-    let header = read_line(&mut input, path)?;
+    let header_bytes = input
+        .skip_until(b'\n')
+        .map_err(|e| format!("HARMPI {path}: {e}"))?;
     let bytes = count
         .checked_mul(cols)
         .and_then(|v| v.checked_mul(4))
-        .and_then(|v| v.checked_add(header.len()))
+        .and_then(|v| v.checked_add(header_bytes))
         .ok_or("HARMPI size overflow")?;
     if input.get_ref().metadata().map_err(|e| e.to_string())?.len() != bytes as u64 {
         return Err(format!("HARMPI {path}: expected {bytes} bytes"));
@@ -157,11 +149,12 @@ struct Geometry {
 fn geometry(path: &str, count: usize) -> Result<Vec<Geometry>, String> {
     let mut grid = Vec::new();
     rows(path, count, 58, |_, w| {
+        let point = GridPoint::from_row(w);
         grid.push(Geometry {
-            derivatives: [47, 51, 52].map(|i| f64::from(w[i])),
-            coordinates: w[3..9].try_into().unwrap(),
-            cov: Metric([9, 10, 11, 12, 14, 15, 16, 19, 20, 24].map(|i| f64::from(w[i]))),
-            inverse_time: std::array::from_fn(|i| f64::from(w[i + 25])),
+            derivatives: [5, 9, 10].map(|i| f64::from(point.derivatives[i])),
+            coordinates: point.coordinates,
+            cov: Metric(point.metric_cov.map(f64::from)),
+            inverse_time: std::array::from_fn(|i| f64::from(point.metric_con[i])),
         });
         Ok(())
     })?;

@@ -523,6 +523,12 @@ The wheel function `grtrans_python.mb09_jet_wind_power(grid, dump_prefix, index,
 
 To reproduce these fixtures, build two copies of c76cb11, applying `mb09-series.patch` to the second before building. Compile `reference/upstream/mb09_power.f90` against the first copy's GRTRANS library and module files. With NumPy and Astropy installed, run `python reference/upstream/regenerate_mb09.py ORIGINAL_GRTRANS PATCHED_GRTRANS POWER_DRIVER --out /tmp/mb09-reference`. The [wheel tests](../tests/python/test_mb09.py) also cover big-endian records and a truncated dump.
 
+### HARMPI metric grids
+
+Use `harmpi::read_grid(reader, dimensions, order)` to inspect a compact dump’s `gdump` geometry file. The writer emits a newline-terminated prefix and 58 float32 words per cell. Each returned point contains the three computational coordinates, physical r, theta and phi, ten coefficients of each symmetric metric, the metric determinant, and the sixteen coordinate derivatives in the original DRDX order. Metrics use upper-triangle row order. The standalone reader accepts either byte order and consumes precisely the requested cells. The camera continues to read little-endian HARMPI exports and retains the components used to transform compact-dump velocities and fields.
+
+The reference writes distinct values in every grid column, including the two matrix triangles, then calls `read_harmpi_grid_file`. All 516 returned values matched on a 2×2×3 grid in each byte order. Link the [native driver](../reference/upstream/harmpi_grid.f90) against the pinned HARMPI, Kerr and four-vector dependencies. Run it in separate directories under `GFORTRAN_CONVERT_UNIT=little_endian` and `GFORTRAN_CONVERT_UNIT=big_endian`. Both runs produce the same numeric fixture. [Rust regression](../crates/grtrans-physics/tests/harmpi_grid.rs)
+
 ### HARMPI simulation headers
 
 `harmpi::DumpHeader::read` exposes simulation time, three tile and global dimensions, ghost zones, coordinate origins and spacings, spin, gas index, radial bounds, mapping parameters, entropy and heating flags, and the number of columns per cell. The `fields` vector retains the optional tail in file order. The 46-word public header uses a different column layout from the extended header. The original tests for another word after the start of each optional group. For example, length 68 leaves the small-dump selector at its default. The Rust reader exposes an unassigned coordinate selector as `None`.
