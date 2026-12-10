@@ -1049,7 +1049,7 @@ The native driver calls the standalone unit conversion, the magnetization cutoff
 
 On x86-64 Linux all 1,122 finite outputs matched GNU Fortran 14 exactly and all 90 NaNs occurred at the same positions. The regression allows a relative difference of 2×10⁻¹² for nonzero finite values. In the original HARM model, the default accretion rate is a single-precision constant assigned to a double. Preserving that rounding corrected a relative error of 8.69×10⁻⁹. These local cell comparisons use generated inputs. Snapshot and image comparisons are listed separately in the README.
 
-To regenerate, link the [native driver](../reference/upstream/harm_plasma.f90) with the pinned Fortran module objects in place of the main program and redirect its standard output to the [fixture](../reference/fixtures/fortran/harm_plasma.txt). Run `cargo test --release -p grtrans-physics --test harm_plasma` for the [comparison](../crates/grtrans-physics/tests/harm_plasma.rs).
+The [regeneration command](../README.md#reproducing-the-fortran-reference) compiles the [native driver](../reference/upstream/harm_plasma.f90) and writes the [fixture](../reference/fixtures/fortran/harm_plasma.txt). Run `cargo test --release -p grtrans-physics --test harm_plasma` for the [comparison](../crates/grtrans-physics/tests/harm_plasma.rs).
 
 ### KORAL plasma and electron bins
 

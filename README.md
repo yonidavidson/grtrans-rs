@@ -227,6 +227,16 @@ GRTRANS_UPSTREAM=/path/to/workdir/upstream \
 python3 scripts/verify_fixtures.py
 ```
 
+To reproduce the two hotspot models and the HARM-family and KORAL plasma comparisons, run the following against the built upstream tree. The driver recompiles the sampled modules with bounds checks. On Linux with GNU Fortran 14, this command reproduced all three committed fixtures byte for byte. Set `FC` to select a GNU Fortran compiler and `CFITSIO_LIBS` if CFITSIO needs a custom link path.
+
+```sh
+python3 reference/upstream/regenerate_plasma.py /path/to/workdir/upstream /tmp/grtrans-plasma
+for model in hotspot_fluid harm_plasma koral_plasma; do
+    cmp "/tmp/grtrans-plasma/$model.txt" "reference/fixtures/fortran/$model.txt" || exit 1
+done
+cargo test --release -p grtrans-physics --test hotspot_fluid --test harm_plasma --test koral_plasma
+```
+
 ## License
 
 MIT. This project is a derivative work of GRTRANS
