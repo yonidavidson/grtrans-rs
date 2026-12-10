@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 # Descriptive metadata for every upstream source file.
@@ -306,6 +307,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--upstream", required=True)
     ap.add_argument("--out", default="docs/SOURCE_INVENTORY.md")
+    ap.add_argument("--check", action="store_true", help="fail if the saved inventory differs; leave it untouched")
     args = ap.parse_args()
     up = Path(args.upstream)
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=up,
@@ -340,8 +342,15 @@ def main() -> int:
     lines.append(f"\n**Total source lines (categorized Files): {total}**\n")
     lines.extend(procedure_inventory(sources, commit))
     out = Path(args.out)
+    generated = "\n".join(lines) + "\n"
+    if args.check:
+        if not out.is_file() or out.read_bytes() != generated.encode("utf-8"):
+            print(f"{out} is missing or stale. Regenerate it with scripts/inventory.py.", file=sys.stderr)
+            return 1
+        print(f"{out} matches upstream {commit or up}")
+        return 0
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("\n".join(lines) + "\n")
+    out.write_text(generated, encoding="utf-8")
     print(f"wrote {out} ({total} lines counted)")
     return 0
 
