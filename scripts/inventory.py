@@ -136,6 +136,10 @@ def read_sources(up: Path, commit: str) -> dict[str, str]:
 # These names have individual comparisons against the original procedures.
 # Add entries with their evidence when an individual check is reconciled.
 DIRECT_CHECKS = {
+    "grtrans_program.f90": [("call_grtrans", "crates/grtrans/tests/surface_transfer.rs")],
+    "grtrans.f90": [("grtrans_run", "crates/grtrans/tests/surface_transfer.rs")],
+    "grtrans_driver.f90": [("transpol grtrans_compute_intensity", "crates/grtrans/tests/surface_transfer.rs")],
+    "pgrtrans.f90": [("grtrans_main del_pgrtrans_data", "tests/python/test_pgrtrans_api.py")],
     "camera.f90": [("initialize_raytrace_camera save_raytrace_camera_pixel del_raytrace_camera write_raytrace_camera kwrite_raytrace_camera", "crates/grtrans/tests/camera_storage.rs")],
     "fluid_model_powerlaw.f90": [("init_powerlaw powerlaw_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid_model_sphacc.f90": [("init_sphacc sphacc_vals sphacc_vals%temper sphacc_vals%vel", "crates/grtrans-physics/tests/analytic_profiles.rs")],

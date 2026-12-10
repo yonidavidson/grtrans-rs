@@ -1,0 +1,93 @@
+&geodata
+ STANDARD = 2  mumin=2.6D-1 mumax=0.26
+ nmu=1,
+ phi0=-0.5,
+ spin=0.9,
+ uout=0.01,
+ uin=1.0,
+ rcut=1.0,
+ nrotype=2,
+ gridvals=4*0 gridvals(1:4:2)=-21 -15 gridvals(4:2:-2)=15 21
+ nn=3*1 nn(1:2)=2*3 nn(2)=4
+ i1=1,
+ i2=12,
+ extra=1,
+ debug=1,
+/
+&fluiddata
+ fname='xxxxDISK' fname(:4)='THINignored',
+ dt=5.0,
+ nt=1,
+ nload=1,
+ nmdot=1,
+ mdotmin=1500000000000000.0,
+ mdotmax=1500000000000000.0,
+ sigcut=10000000000.0,
+/
+&emisdata
+ ename='BB_old' ename(3:)='POL',
+ mbh=10,
+ nfreq=1,
+ fmin=2.41e+16,
+ fmax=6.31e+18,
+ muval=0.25,
+ gmin=100,
+ gmax=100000.0,
+ p1=3.5,
+ p2=3.5,
+ jetalpha=0.02,
+ stype='const',
+ delta=1.0,
+ nweights=1,
+ coefindx=7*1 coefindx(2:4)=0,,0  ! third switch keeps its value
+/
+$general
+ use_geokerr=T,
+ nvals=4,
+ iname='lsoda' cflag=0
+$end
+&harm
+ fdfile='path/one ?quoted? file, a=b!' fdfile(10:10)='''' fdfile(17:17)='''',
+ fgfile='dump0000rr2.bin',
+ fhfile='dump040',
+ fnt=1,
+ fnfiles=1,
+ findf=5206,
+ fjonfix=1,
+ foffset=0,
+ fsim='thickdiskrr2' fsim(248:250)='abc' fsim(248:)='',
+ fdindf=1,
+ fmagcrit=0,
+ fscalefac=1.0,
+/
+&analytic
+ fnw=500,
+ fwmin=0.0001,
+ fwmax=10000.0,
+ fnfreq_tab=100,
+ ffmin=3.3333333333333332e+16,
+ ffmax=9e+19,
+ frmax=10000.0,
+ fnr=500,
+ fsigt=0.4,
+ ffcol=1.7,
+ frspot=1.5,
+ fr0spot=6.0,
+ fn0spot=10000.0,
+ ftscl=1.0,
+ frscl=6.0,
+ fmdot=0.1,
+ fnscl=30000000.0,
+ fnnthscl=80000.0,
+ fnnthp=2.9,
+ fbeta=10.0,
+ fbl06=0,
+ fnp=0.0,
+ ftp=0.0,
+ frin=-1.0,
+ frout=100000000.0,
+ fthin=-10.0,
+ fthout=10.0,
+ fphiin=0.0,
+ fphiout=10000.0,
+/
