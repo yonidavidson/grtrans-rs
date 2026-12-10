@@ -1,5 +1,5 @@
 //! Standalone formatted KORAL arrays before camera scaling and frame transforms.
-use super::{Geometry, Header};
+use super::{Geometry, Grid, Header};
 use grtrans_core::formatted::read_real_record;
 use std::io::BufRead;
 
@@ -87,34 +87,46 @@ impl RawDump {
             Geometry::Volume
         };
         let header = Header::read(reader, geometry, binned)?;
-        let grid = &header.grid;
-        let width = layout.width(grid.bins)?;
-        let count = width
-            .checked_mul(grid.nth)
-            .ok_or("KORAL polar column size overflow")?;
-        let mut values = Vec::new();
-        values
-            .try_reserve_exact(count)
-            .map_err(|_| "cannot allocate KORAL polar column")?;
-        values.resize(count, 0.);
         let mut cells = Vec::new();
         let mut electron_bins = Vec::new();
-        for plane in 0..grid.nphi {
-            for radial in 0..grid.nr {
-                read_real_record(reader, &mut values, false)
-                    .map_err(|e| format!("KORAL polar column ({radial},{plane}): {e}"))?;
-                for row in values.chunks_exact(width) {
-                    cells.push(layout.cell(row));
-                    if binned {
-                        electron_bins.extend_from_slice(&row[42..]);
-                    }
-                }
+        visit_columns(reader, &header.grid, layout, |_, _, _, row| {
+            cells.push(layout.cell(row));
+            if binned {
+                electron_bins.extend_from_slice(&row[42..]);
             }
-        }
+            Ok(())
+        })?;
         Ok(Self {
             header,
             cells,
             electron_bins,
         })
     }
+}
+
+pub(super) fn visit_columns(
+    reader: &mut impl BufRead,
+    grid: &Grid,
+    layout: DumpLayout,
+    mut visit: impl FnMut(usize, usize, usize, &[f64]) -> Result<(), String>,
+) -> Result<(), String> {
+    let width = layout.width(grid.bins)?;
+    let count = width
+        .checked_mul(grid.nth)
+        .ok_or("KORAL polar column size overflow")?;
+    let mut values = Vec::new();
+    values
+        .try_reserve_exact(count)
+        .map_err(|_| "cannot allocate KORAL polar column")?;
+    values.resize(count, 0.);
+    for plane in 0..grid.nphi {
+        for radial in 0..grid.nr {
+            read_real_record(reader, &mut values, false)
+                .map_err(|e| format!("KORAL polar column ({radial},{plane}): {e}"))?;
+            for (polar, row) in values.chunks_exact(width).enumerate() {
+                visit(plane, radial, polar, row)?;
+            }
+        }
+    }
+    Ok(())
 }

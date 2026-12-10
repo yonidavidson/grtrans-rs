@@ -13,13 +13,14 @@ from astropy.io import fits
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE.parent / "fixtures"
 sys.path.insert(0, str(HERE.parents[1] / "tests/python"))
-from test_koral import write_snapshot
+from test_koral import repack_cells, write_snapshot
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--grtrans", required=True, type=Path)
     parser.add_argument("--output", type=Path, default=FIXTURES / "fortran/koral3d_long.txt")
+    parser.add_argument("--packed", action="store_true", help="pack and wrap the cells in all four dumps")
     args = parser.parse_args()
     deck = (FIXTURES / "harm/inputs.in").read_text()
     changes = [("150,150,400", "4,4,90"), ("i2=22500", "i2=16"),
@@ -36,6 +37,8 @@ def main():
         directory = Path(temp)
         for index in range(39, 43):
             write_snapshot(directory, index, False, volume=True, long_format=True)
+            if args.packed:
+                repack_cells(directory / f"dump{index:04}", 1)
         shutil.copyfile(FIXTURES / "harm/files.in", directory / "files.in")
         for mode, count, gmin in [("RHO", 1, -1), ("POLSYNCHTH", 4, -1), ("POLSYNCHTH", 4, 4)]:
             inputs = deck.replace("ename='POLSYNCHTH'", f"ename='{mode}'").replace(

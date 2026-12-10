@@ -467,11 +467,13 @@ Apply the raw-reader patch to c76cb11, build the Fortran library and link the dr
 
 ### KORAL3D long-format snapshots
 
-Supply the same eleven-field header and four-digit dump suffix used for short files. The reader recognizes 38 columns on the first cell and checks every subsequent row. In one-based column order the long layout stores the magnetic four-vector in 25–28, the additional thermodynamic field (`Be` upstream) in 32 and the electron temperature in 33. Density and velocity occupy the same columns as in the short layout.
+Supply the same eleven-field header and four-digit dump suffix used for short files. For one-cell-per-line input, the reader recognizes the 38-column layout on the first cell and checks subsequent row widths. It also accepts native polar-column records split across physical lines or containing several cells on one line. For irregular records the camera identifies the layout from the total field count and then reads one polar column at a time. In one-based column order the long layout stores the magnetic four-vector in 25–28, the additional thermodynamic field (`Be` upstream) in 32 and the electron temperature in 33. Density and velocity occupy the same columns as in the short layout.
 
 A 4×4 camera run uses a 12×20×8 generated volume, three frames and a rolling two-snapshot window. The field strengths and both thermodynamic inputs differ from the short-format test case. Across 432 pixel values, the largest per-frame normalized error was 3.08×10⁻⁸ for density, 2.63×10⁻⁶ per Stokes component with stored electron temperatures, and 1.35×10⁻⁶ with the `gmin=4` temperature prescription. The pinned public camera passes `doingnth=.false.` for all four KORAL3D selectors. This comparison covers thermal KORAL3D. [Camera regression](../tests/python/test_koral.py) · [Fortran output](../reference/fixtures/fortran/koral3d_long.txt)
 
 To regenerate, apply the [series corrections](../reference/upstream/koral3d-series.patch) and the [long-format selection](../reference/upstream/koral3d-long.patch) to the pinned source. The latter changes the hardcoded `shortfile` selector. Build the executable and run `python reference/upstream/koral3d_long.py --grtrans /path/to/grtrans`. [Regeneration script](../reference/upstream/koral3d_long.py)
+
+Using `--packed` with the regeneration script repacks every dump across physical lines, with comma separators and D exponents. All 432 values from the native executable were identical to the one-cell-per-line fixture. The Rust camera regressions also use repacked records in 2D thermal and electron-bin runs and in both 3D thermal formats. [Packed-input generator and camera checks](../tests/python/test_koral.py)
 
 ### Three-dimensional KORAL
 
