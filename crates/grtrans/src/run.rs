@@ -257,7 +257,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                 .into_par_iter()
                 .map(|pixel| {
                     let (ray, _) = initialize_geodesic(&args, pixel);
-                    ray.x.first().map_or(0.0, |x| x.data[0])
+                    ray.initial_time(false)
                 })
                 .collect();
             args.t0[pixels.clone()].copy_from_slice(&arrival_times);

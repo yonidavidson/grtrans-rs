@@ -35,3 +35,4 @@ pub mod geokerr;
 
 pub mod camera;
 pub mod rays;
+pub mod tabulated;
