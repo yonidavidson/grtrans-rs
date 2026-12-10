@@ -99,6 +99,14 @@ The original update copies one fewer cell than its destination and leaves its ol
 | LSODA (`opkdmain.f`, `opkda1.f`, `opkda2.f`, `odepack.f90`) | `transfer::odepack`, `transfer::lsoda` | GRTRANS dense-Jacobian path tested | Adams/BDF switching, dense output, optical-depth trimming, and scalar or four-equation histories. General ODEPACK entry points unused by GRTRANS remain outside this implementation. [Validation](VALIDATION_PLAN.md#native-lsoda-validation) |
 | Spherical Stokes (`lsodasph`) | `transfer::lsoda` | Tested, experimental upstream | Angular RHS, analytic Jacobian, upstream initial state and conversion to I/Q/U/V. Weak and stiff histories have Fortran fixtures. Coordinate singularities occur at zero polarized amplitude or a polar angle with zero sine. |
 
+### Standalone DLSODA
+
+Rust callers can use `grtrans_transfer::odepack::{Lsoda, Options, System, Task}`. Initialize `Lsoda::new` with the first target, initial state, and per-component relative and absolute tolerances. Pass a right-hand-side closure for a numerical dense Jacobian (JT=2) or implement `System::jacobian` for JT=1. The state supports all five output tasks, including single steps, mesh-point output and critical-time limits in either time direction. `derivative(t,k)` evaluates the interpolating polynomial over the last accepted step (DINTDY). Clone the session to save and restore its step history.
+
+All 80 reported states from a stiff two-component problem are checked against c76cb11 in both directions. The reference includes the state, first and higher interpolated derivatives, last step size, current and last orders, number of evaluations, current and last methods and switch time. The step, method, order and evaluation counts matched exactly. The regression permits 5×10⁻⁸ times one plus the absolute reference for floating-point outputs. Camera calls use the same session with their original scalar tolerances and critical-time boundary.
+
+Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. Those eight drivers, banded Jacobians, and additional ODEPACK control options remain outstanding.
+
 ## Driver, IO, bindings
 
 | Upstream | Rust item | Status | Notes |
@@ -197,13 +205,13 @@ To reproduce the series and mask results use `patch -p1` to apply the [3D refere
 
 In masked thermal cells the physical source and opacity vanish. Evaluating the polarization basis or normalizing the DELO coefficients there can introduce NaNs. When a thick DELO interval has a vacuum endpoint, the ratios of linearly interpolated emission and opacity to absorption tend to their values at the material endpoint. Both solvers use that limit. An independent constant-source slab test checks both endpoint orders. Before using the DELO endpoint limit, the test camera had undefined polarized intensities in all 16 disk pixels, 12 top-jet pixels, and all 16 bottom-jet pixels.
 
-### Standalone DLSODA
+### Fortran input decks
 
-Rust callers can use `grtrans_transfer::odepack::{Lsoda, Options, System, Task}`. Initialize `Lsoda::new` with the first target, initial state, and per-component relative and absolute tolerances. Pass a right-hand-side closure for a numerical dense Jacobian (JT=2) or implement `System::jacobian` for JT=1. The state supports all five output tasks, including single steps, mesh-point output and critical-time limits in either time direction. `derivative(t,k)` evaluates the interpolating polynomial over the last accepted step (DINTDY). Clone the session to save and restore its step history.
+The primary CLI reads both names in `&files` and all 84 declared fields in the six groups in c76cb11's `read_inputs.f90`. The groups contain 16 camera, 8 fluid, 15 emission, 4 general, 12 simulation-file and 29 analytic-model fields. Model-specific validation is recorded in each model's row. Some arguments in the original have no active consumer.
 
-All 80 reported states from a stiff two-component problem are checked against c76cb11 in both directions. The reference includes the state, first and higher interpolated derivatives, last step size, current and last orders, number of evaluations, current and last methods and switch time. The step, method, order and evaluation counts matched exactly. The regression permits 5×10⁻⁸ times one plus the absolute reference for floating-point outputs. Camera calls use the same session with their original scalar tolerances and critical-time boundary.
+The reader accepts assignments on one line, comma or whitespace delimiters, quoted filenames with doubled quote characters, D exponents, null elements and repeat counts. The three numeric arrays (`nn`, `gridvals`, `coefindx`) accept one-based indices and strided sections. Partial assignments retain the other values. Character substring assignments and stand-alone model initialization files are outside this comparison.
 
-Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. Those eight drivers, banded Jacobians, and additional ODEPACK control options remain outstanding.
+The [reference deck](../reference/upstream/namelist_inputs.in) and the [Fortran readback](../reference/fixtures/fortran/namelist_canonical.txt) produce the same Rust input structure. The 3×4 THINDISK camera produced two images. The largest normalized per-Stokes difference from the upstream FITS data was 1.63×10⁻⁷. Stokes V was zero in both. To regenerate the readback, link the [driver](../reference/upstream/namelist_roundtrip.f90) with the original `read_inputs.o`, copy the reference deck to `inputs.in` and run the driver in that directory. The fixture strips trailing spaces from output records. To regenerate the camera, put upstream's `ch24_vals.txt` beside the deck and run its `grtrans` with `&files ifile='inputs.in', ofile='native.fits' /`. The fixture stores each frequency's FITS extension as 12 rows of four Stokes values.
 
 ### Python camera entry points
 
