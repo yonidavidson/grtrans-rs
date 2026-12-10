@@ -186,6 +186,14 @@ impl<const N: usize> OdeSession<N> {
             .map_or((self.method(), self.state.limits), |c| {
                 (c.strategy.initial_method(), c.limits)
             });
+        self.history_words_for(method, limits)
+    }
+
+    pub(in crate::odepack) fn history_words_for(
+        &self,
+        method: Method,
+        limits: StepLimits,
+    ) -> usize {
         (limits.order(method) + 1) * self.history_rows
     }
 

@@ -31,7 +31,7 @@ impl Default for Options {
 }
 
 impl Options {
-    fn valid_controls<const N: usize>(&self) -> bool {
+    pub(super) fn valid_controls<const N: usize>(&self) -> bool {
         self.max_step.is_finite()
             && self.max_step >= 0.
             && self.max_steps > 0

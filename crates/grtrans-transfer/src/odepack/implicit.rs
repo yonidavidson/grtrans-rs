@@ -45,6 +45,30 @@ enum Layout {
     Sparse(Arc<SparseLayout>),
 }
 impl Layout {
+    fn work_lengths<const N: usize>(&self, history: usize) -> Option<(usize, usize)> {
+        let matrix = match *self {
+            Self::Dense => N * N,
+            Self::Band(l, u) => (2 * l + u + 1) * N,
+            Self::Block(m) => 3 * m * N,
+            Self::Sparse(_) => return None,
+        };
+        Some((22 + history + matrix + 3 * N, 20 + N))
+    }
+
+    fn check_capacity<const N: usize>(
+        &self,
+        capacity: Option<(usize, usize)>,
+        history: usize,
+    ) -> Result<(), SolverError> {
+        if let Some(words) = capacity {
+            let needed = self
+                .work_lengths::<N>(history)
+                .ok_or(SolverError::InvalidInput)?;
+            OdeSession::<N>::require_fixed_capacity(words, needed)?;
+        }
+        Ok(())
+    }
+
     fn each_group(
         &self,
         n: usize,
@@ -367,6 +391,7 @@ impl<const N: usize> StepProblem<N> for Equations<'_, N> {
 /// DLSODI integration session for a dense or banded mass matrix.
 #[derive(Clone)]
 pub struct Lsodi<'a, const N: usize> {
+    capacity: Option<(usize, usize)>,
     final_residual: Option<[f64; N]>,
     equations: Equations<'a, N>,
     solver: OdeSession<N>,
@@ -438,6 +463,7 @@ impl<'a, const N: usize> Lsodi<'a, N> {
         )?;
         solver.state.rhs_calls = usize::from(derivative.is_none());
         Ok(Self {
+            capacity: None,
             equations,
             solver,
             final_residual: None,
@@ -533,7 +559,9 @@ impl<'a, const N: usize> Lsodi<'a, N> {
         }
         let mut solver = self.solver.reduced_history::<M>(options);
         solver.queue_method_change(Strategy::Implicit(method), options, limits)?;
+        layout.check_capacity::<M>(self.capacity, solver.fixed_history_words())?;
         Ok(Lsodi {
+            capacity: self.capacity,
             solver,
             equations: Equations {
                 system,
@@ -552,6 +580,10 @@ impl<'a, const N: usize> Lsodi<'a, N> {
         options: Options,
         limits: super::StepLimits,
     ) -> Result<(), SolverError> {
+        if !options.valid_controls::<N>() {
+            return Err(SolverError::InvalidInput);
+        }
+        layout.check_capacity::<N>(self.capacity, self.solver.history_words_for(method, limits))?;
         self.solver
             .queue_method_change(Strategy::Implicit(method), options, limits)?;
         self.equations.layout = layout;
@@ -562,16 +594,21 @@ impl<'a, const N: usize> Lsodi<'a, N> {
     /// Native IWORK(17:18) for the current or pending DLSODI/DLSOIBT layout.
     /// Sparse DLSODIS has separate structure-dependent storage requirements.
     pub fn work_lengths(&self) -> Option<(usize, usize)> {
-        let matrix = match self.equations.layout {
-            Layout::Dense => N * N,
-            Layout::Band(l, u) => (2 * l + u + 1) * N,
-            Layout::Block(m) => 3 * m * N,
-            Layout::Sparse(_) => return None,
-        };
-        Some((
-            22 + self.solver.fixed_history_words() + matrix + 3 * N,
-            20 + N,
-        ))
+        self.equations
+            .layout
+            .work_lengths::<N>(self.solver.fixed_history_words())
+    }
+
+    /// Set native LRW and LIW bounds for DLSODI or DLSOIBT. Both drivers
+    /// reject a short array as illegal input on initialization and ISTATE=3.
+    pub fn set_work_lengths(&mut self, real: usize, integer: usize) -> Result<(), SolverError> {
+        let needed = self.work_lengths().ok_or(SolverError::InvalidInput)?;
+        OdeSession::<N>::require_fixed_capacity((real, integer), needed)?;
+        self.capacity = Some((real, integer));
+        if self.solver.steps() != 0 {
+            self.solver.restart_after_parameter_change();
+        }
+        Ok(())
     }
 
     /// Set HMIN and order limits before starting integration.
@@ -579,6 +616,10 @@ impl<'a, const N: usize> Lsodi<'a, N> {
         &mut self,
         limits: crate::odepack::StepLimits,
     ) -> Result<(), SolverError> {
+        self.equations.layout.check_capacity::<N>(
+            self.capacity,
+            self.solver.history_words_for(self.solver.method(), limits),
+        )?;
         self.solver.set_step_limits(limits)
     }
     /// Change the per-component tolerances for continuation.

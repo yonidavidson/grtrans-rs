@@ -178,3 +178,133 @@ fn check<const D: usize>(s: &mut Lsodi<D>, v: &[f64], line: &str) -> f64 {
     );
     worst
 }
+
+#[test]
+fn compare_implicit_workspace_boundaries() {
+    use grtrans_transfer::odepack::SolverError;
+    let data = include_str!("../../../reference/fixtures/fortran/implicit_workspace.txt");
+    let system = Diagonal(1.);
+    let jac = jacobian::<N>(1.);
+    let initial = std::array::from_fn(|i| 1. / (i + 1) as f64);
+    let derivative = Some(std::array::from_fn(|i| -((i + 1) as f64) * initial[i]));
+    let limits = StepLimits {
+        adams_order: 3,
+        bdf_order: 3,
+        ..Default::default()
+    };
+    let mut session = None;
+    let mut output = (0., initial);
+    let mut rejected = 0;
+    let mut max_error = 0_f64;
+    assert_eq!(data.lines().count(), 120);
+    for row in data.lines() {
+        let v: Vec<f64> = row.split_whitespace().map(|s| s.parse().unwrap()).collect();
+        let mf = v[1] as usize;
+        if v[3] == 1. {
+            let method = if mf < 20 { Method::Adams } else { Method::Bdf };
+            let callback = matches!(mf % 10, 1 | 4).then_some(&jac as &ResidualJacobian<N>);
+            let options = Options {
+                initial_step: 0.001,
+                bandwidth: (v[0] == 1. && mf % 10 >= 4).then_some((1, 1)),
+                ..Default::default()
+            };
+            let mut s = if v[0] == 1. {
+                Lsodi::new(
+                    &system, callback, 0., initial, derivative, 0.2, [1e-8; N], [1e-10; N],
+                    options, method,
+                )
+            } else {
+                dlsoibt(
+                    2, &system, callback, 0., initial, derivative, 0.2, [1e-8; N], [1e-10; N],
+                    options, method,
+                )
+            }
+            .unwrap();
+            s.set_step_limits(limits).unwrap();
+            session = Some(s);
+            output = (0., initial);
+        }
+        let s = session.as_mut().unwrap();
+        assert_eq!(s.work_lengths(), Some((v[8] as usize, v[9] as usize)));
+        let result = s.set_work_lengths(v[4] as usize, v[5] as usize);
+        if v[6] == -3. {
+            assert_eq!(result, Err(SolverError::InvalidInput));
+            rejected += 1;
+        } else {
+            assert_eq!(v[6], 2.);
+            result.unwrap();
+            output = s.advance(v[3] * 0.2, Task::At).unwrap();
+        }
+        assert_eq!(s.solver().steps(), v[7] as usize, "{row}");
+        assert_eq!(output.0, v[10]);
+        for (actual, expected) in output.1.iter().zip(&v[11..]) {
+            let err = (actual - expected).abs();
+            assert!(err < 2e-10, "{row}: {actual} vs {expected}");
+            max_error = max_error.max(err);
+        }
+    }
+    assert_eq!(rejected, 48);
+    eprintln!("maximum implicit workspace difference {max_error:e}");
+}
+
+#[test]
+fn rejected_layout_changes_preserve_implicit_history_and_capacity() {
+    use grtrans_transfer::odepack::SolverError;
+    let system = Diagonal(1.);
+    let options = Options {
+        bandwidth: Some((0, 0)),
+        ..Default::default()
+    };
+    let limits = StepLimits {
+        bdf_order: 1,
+        ..Default::default()
+    };
+    let mut s = Lsodi::new(
+        &system,
+        None,
+        0.,
+        [1.; N],
+        None,
+        0.02,
+        [1e-5; N],
+        [1e-8; N],
+        options,
+        Method::Bdf,
+    )
+    .unwrap();
+    s.set_step_limits(limits).unwrap();
+    let (lr, li) = s.work_lengths().unwrap();
+    s.set_work_lengths(lr, li).unwrap();
+    assert_eq!(
+        s.set_step_limits(StepLimits::default()),
+        Err(SolverError::InvalidInput)
+    );
+    s.advance(0.02, Task::At).unwrap();
+    let mut control = s.clone();
+    assert_eq!(
+        s.reconfigure_dlsodi(Method::Bdf, None, Options::default(), limits),
+        Err(SolverError::InvalidInput)
+    );
+    assert!(matches!(
+        s.reduce_dlsodi::<7>(&system, Method::Bdf, None, Options::default(), limits),
+        Err(SolverError::InvalidInput)
+    ));
+    let mut smaller = s
+        .reduce_dlsodi::<4>(&system, Method::Bdf, None, options, limits)
+        .unwrap();
+    smaller.advance(0.04, Task::At).unwrap();
+    assert_eq!(
+        smaller.reconfigure_dlsodi(
+            Method::Adams,
+            None,
+            Options::default(),
+            StepLimits::default()
+        ),
+        Err(SolverError::InvalidInput)
+    );
+    assert_eq!(s.work_lengths(), Some((lr, li)));
+    assert_eq!(
+        s.advance(0.04, Task::At).unwrap(),
+        control.advance(0.04, Task::At).unwrap()
+    );
+}
