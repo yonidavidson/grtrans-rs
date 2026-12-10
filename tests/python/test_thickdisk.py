@@ -252,6 +252,18 @@ def check_thickdisk(root):
                 **{**opts, "fgfile": str(work / grid), "fdfile": str(work / prefix)}
             )[1]
             np.testing.assert_array_equal(out, reference)
+        # Wrap each binary file's formatted header onto a second record.
+        # The following bytes must still begin at the first grid or fluid cell.
+        for src in [work / "grid", *sorted(work.glob("dump*.bin"))]:
+            first, body = src.read_bytes().split(b"\n", 1)
+            fields = first.split()
+            wrapped = b",".join(fields[:10]) + b"\r\n" + b",".join(fields[10:])
+            (work / ("wrapped" + src.name)).write_bytes(wrapped + b"\r\n" + body)
+        wrapped_image = gt.run_image(
+            **{**opts, "fgfile": str(work / "wrappedgrid"), "fdfile": str(work / "wrappeddump")}
+        )[1]
+        np.testing.assert_array_equal(wrapped_image, reference)
+
         raw = (work / "text0040.bin").read_bytes()
         for bad in [raw[: raw.rfind(b"\n", 0, -1)], raw + b"1\n", raw + b"0*1\n"]:
             (work / "text0040.bin").write_bytes(bad)

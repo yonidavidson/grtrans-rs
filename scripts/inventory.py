@@ -263,6 +263,7 @@ for model in ("thindisk", "numdisk", "phatdisk", "hotspot", "schnittman_hotspot"
         (f"read_{model}_inputs", "crates/grtrans/tests/model_inputs.rs")
     )
 DIRECT_CHECKS["fluid_model_mb09.f90"].append(("calc_mb09_jet_power", "tests/python/test_mb09.py"))
+DIRECT_CHECKS["fluid_model_thickdisk.f90"].append(("read_thickdisk_data_header", "crates/grtrans-physics/tests/thickdisk_header.rs"))
 DIRECT_CHECKS["fluid_model_thickdisk.f90"].append((
     "calc_thickdisk_mdot calc_thickdisk_jet_power calc_thickdisk_shellavg_properties",
     "tests/python/test_thickdisk.py",

@@ -13,6 +13,7 @@ use std::{
     borrow::Cow,
     f64::consts::{PI, TAU},
     fs,
+    io::{BufRead, Cursor, Read},
     sync::Arc,
 };
 
@@ -31,56 +32,95 @@ pub(super) fn theta(y: f64, r: f64) -> f64 {
     let mid = PI * 0.5 * (weight * angle + (1. - weight) * angle.powi(5) + 1.);
     mid + (0.5 + ((r - 5.) / 2.).atan() / PI) * (blended - mid)
 }
-#[derive(Debug)]
-struct Header {
-    dims: [usize; 3],
-    time: f64,
-    gamma: f32,
-    spin: f64,
-    rout: f32,
-    columns: usize,
+/// The 30-field formatted header used by THICKDISK field-line and grid files.
+#[derive(Clone, Debug)]
+pub struct Header {
+    pub dims: [usize; 3],
+    pub time: f64,
+    pub start: [f32; 3],
+    pub spacing: [f32; 3],
+    pub gamma: f32,
+    pub spin: f64,
+    pub r0: f32,
+    pub rin: f32,
+    pub rout: f32,
+    pub slope: f32,
+    pub dt: f32,
+    pub coordinate_system: i32,
+    pub mass: f64,
+    pub charge: f64,
+    pub columns: usize,
+    /// Value returned by read_thickdisk_data_header. Its first-record search
+    /// can differ from the physical number of bytes before the body.
+    pub legacy_header_length: usize,
 }
 impl Header {
-    fn parse(data: &[u8]) -> Result<(Self, &[u8]), String> {
-        let end = data
-            .iter()
-            .take(65536)
-            .position(|&b| b == b'\n')
-            .ok_or("missing THICKDISK header newline")?;
-        let text = std::str::from_utf8(&data[..end]).map_err(|_| "invalid THICKDISK header")?;
-        let words = text
-            .split_whitespace()
-            .map(|w| {
-                w.replace(['D', 'd'], "e")
-                    .parse()
-                    .map_err(|_| "invalid THICKDISK number")
-            })
-            .collect::<Result<Vec<f64>, _>>()?;
-        if words.len() != 30 || !words.iter().all(|x| x.is_finite()) {
-            return Err("THICKDISK expects a 30-value header".into());
+    /// Read the formatted header and leave the reader at the next record.
+    pub fn read(reader: &mut impl BufRead) -> Result<Self, String> {
+        let mut first = String::new();
+        let mut header = reader.take(65537);
+        header
+            .read_line(&mut first)
+            .map_err(|e| format!("THICKDISK header: {e}"))?;
+        if header.limit() == 0 {
+            return Err("THICKDISK header exceeds 65536 bytes".into());
         }
-        let dims: [usize; 3] = std::array::from_fn(|i| words[1 + i] as usize);
-        if dims
-            .iter()
-            .enumerate()
-            .any(|(i, &n)| n < 2 || n as f64 != words[1 + i])
-            || words[29] < 1.
-            || words[29] > u32::MAX as f64
-            || words[29].fract() != 0.
-        {
+        let mut words = [0.; 30];
+        grtrans_core::formatted::read_real_record(
+            &mut Cursor::new(first.as_bytes()).chain(&mut header),
+            &mut words,
+            false,
+        )
+        .map_err(|e| format!("THICKDISK header: {e}"))?;
+        if header.limit() == 0 {
+            return Err("THICKDISK header exceeds 65536 bytes".into());
+        }
+        if !words.iter().all(|x| x.is_finite()) {
+            return Err("invalid THICKDISK header value".into());
+        }
+        let whole = |v: f64| v.fract() == 0. && v >= 1. && v <= f64::from(i32::MAX);
+        if !words[1..4].iter().copied().all(whole) || !whole(words[29]) {
             return Err("invalid THICKDISK dimensions or column count".into());
         }
-        Ok((
-            Self {
-                time: words[0],
-                dims,
-                gamma: words[11] as f32,
-                spin: words[12],
-                rout: words[15] as f32,
-                columns: words[29] as usize,
-            },
-            &data[end + 1..],
-        ))
+        let columns = words[29] as usize;
+        // The native formatted (A) read is 500 characters long, then INDEX
+        // searches backward for the I4 representation of the column count.
+        let digits = if columns > 9999 {
+            "****".into()
+        } else {
+            columns.to_string()
+        };
+        let first = first.trim_end_matches(['\n', '\r']).as_bytes();
+        let legacy_header_length = first[..first.len().min(500)]
+            .windows(digits.len())
+            .rposition(|w| w == digits.as_bytes())
+            .map_or(2, |i| i + 3);
+        Ok(Self {
+            dims: std::array::from_fn(|i| words[1 + i] as usize),
+            time: words[0],
+            start: std::array::from_fn(|i| words[4 + i] as f32),
+            spacing: std::array::from_fn(|i| words[7 + i] as f32),
+            gamma: words[11] as f32,
+            spin: words[12],
+            r0: words[13] as f32,
+            rin: words[14] as f32,
+            rout: words[15] as f32,
+            slope: words[16] as f32,
+            dt: words[17] as f32,
+            coordinate_system: words[18] as i32,
+            mass: words[19],
+            charge: words[20],
+            columns,
+            legacy_header_length,
+        })
+    }
+
+    fn parse(mut data: &[u8]) -> Result<(Self, &[u8]), String> {
+        let header = Self::read(&mut data)?;
+        if header.dims.iter().any(|&n| n < 2) {
+            return Err("THICKDISK camera requires at least two cells on each axis".into());
+        }
+        Ok((header, data))
     }
     fn count(&self) -> Result<usize, String> {
         self.dims
