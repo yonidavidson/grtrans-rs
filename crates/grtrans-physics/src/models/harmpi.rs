@@ -8,12 +8,11 @@ use super::{
     snapshot_window::{SnapshotWindow, TimedSnapshot},
 };
 use crate::fluid::{Fluid, FluidArgs};
-use bl3::Bl3;
+pub use bl3::Bl3Coordinates;
 pub use grid::{read_grid, GridPoint};
 use grtrans_core::{
     four_vector::{FourVector, Metric},
     kerr::{bl2ks_phi, lnrf_frame_f32, uks2ubl},
-    math::zbrent,
 };
 pub use header::DumpHeader;
 use std::{
@@ -25,7 +24,7 @@ use std::{
 
 #[derive(Clone, Debug)]
 struct Header {
-    bl3: Option<Bl3>,
+    bl3: Option<Bl3Coordinates>,
     dims: [usize; 3],
     spin: f32,
     slope: f64,
@@ -56,9 +55,7 @@ impl Header {
         if (metadata.fields[18] - spin).abs() > 1e-4 {
             return Err("HARMPI snapshot spin differs from camera spin".into());
         }
-        let bl3 = (metadata.coordinate_system == Some(3.))
-            .then(|| Bl3::from_header(&metadata.fields))
-            .transpose()?;
+        let bl3 = metadata.bl3_coordinates()?;
         let heated = metadata.heating_flag == 1 || metadata.conduction_flag == 1;
         let velocity = (18_i64 + i64::from(metadata.total_entropy_flag)) as usize;
         if (!metadata.small_dump
@@ -102,8 +99,7 @@ impl Header {
         ]
     }
     fn vector(&self, v: [f64; 4], xyz: &[f32; 6], derivatives: [f64; 3]) -> [f64; 4] {
-        let [dr, tx, ty] = derivatives;
-        let ks = FourVector::flat([v[0], dr * v[1], tx * v[1] + ty * v[2], v[3]]);
+        let ks = FourVector::flat(bl3::transform_vector(v, derivatives));
         uks2ubl(&ks, f64::from(xyz[3]), f64::from(self.spin)).data
     }
 }
@@ -152,7 +148,7 @@ fn geometry(path: &str, count: usize) -> Result<Vec<Geometry>, String> {
     rows(path, count, 58, |_, w| {
         let point = GridPoint::from_row(w);
         grid.push(Geometry {
-            derivatives: [5, 9, 10].map(|i| f64::from(point.derivatives[i])),
+            derivatives: point.vector_derivatives(),
             coordinates: point.coordinates,
             cov: Metric(point.metric_cov.map(f64::from)),
             inverse_time: std::array::from_fn(|i| f64::from(point.metric_con[i])),
@@ -319,7 +315,7 @@ impl Series {
                 let r = f64::from(r);
                 (
                     bl3.radial_coordinate(r) as f32,
-                    zbrent(|y| target - bl3.theta(y, r), -1., 1., 1e-6) as f32,
+                    bl3.polar_coordinate(target, r) as f32,
                 )
             } else {
                 let [x1, x2, _] = coordinates::grid_coordinates(r, theta, ph, self.h.slope);

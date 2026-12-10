@@ -136,6 +136,12 @@
     "harmpi_bl3_full_werner.txt": {
       "sha256": "ce3c85ed0edd93290cbff5ac2ec2e012e31f77f2a10a4a8b02627d28d561a85c"
     },
+    "harmpi_bl3_grid_coordinates.txt": {
+      "sha256": "6cfd6e8e6a50464d8b647a2b4dcc82e02425fa54076dc877d4b6b7775ce1dfc7"
+    },
+    "harmpi_bl3_numeric_vectors.txt": {
+      "sha256": "096cf85c532d0a662f9b6361ad0d6cff402f01250d26fee43560087728275b0d"
+    },
     "harmpi_bl3_small_entropy_a.txt": {
       "sha256": "a574abcc2e4378ceabf8605cf819282e69e969f04473474c89b17daee42a6c87"
     },

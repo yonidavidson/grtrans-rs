@@ -15,6 +15,10 @@ pub struct GridPoint {
 }
 
 impl GridPoint {
+    pub(super) fn vector_derivatives(&self) -> [f64; 3] {
+        [5, 9, 10].map(|i| f64::from(self.derivatives[i]))
+    }
+
     pub(super) fn from_row(row: &[f32]) -> Self {
         const UPPER: [usize; 10] = [0, 1, 2, 3, 5, 6, 7, 10, 11, 15];
         Self {
