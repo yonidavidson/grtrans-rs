@@ -3,6 +3,7 @@
 use super::{Explicit, Iteration, Method, StepProblem, Stepper, Strategy, System};
 use std::fmt;
 mod continuation;
+mod sparse;
 use continuation::MethodChange;
 mod roots;
 mod workspace;
@@ -144,6 +145,8 @@ pub struct OdeSession<const N: usize> {
     // NYH remains the original leading dimension on a reduced-size continuation.
     history_rows: usize,
     workspace_limit: Option<(usize, usize)>,
+    // DLSODES retains its last matrix statistics across functional/diagonal phases.
+    pub(super) saved_sparse: Option<super::SparseStats>,
 }
 
 pub(super) fn weights<const N: usize>(
@@ -315,6 +318,7 @@ impl<const N: usize> OdeSession<N> {
             method_change: None,
             history_rows: N,
             workspace_limit: None,
+            saved_sparse: None,
         })
     }
 
@@ -370,6 +374,7 @@ impl<const N: usize> OdeSession<N> {
             .as_ref()
             .map(|s| s.stats)
             .or(self.state.implicit_stats)
+            .or(self.saved_sparse)
     }
     pub fn steps(&self) -> usize {
         self.state.steps

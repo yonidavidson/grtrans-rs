@@ -21,7 +21,7 @@ impl<const N: usize> OdeSession<N> {
         limits: StepLimits,
     ) -> Result<(), SolverError> {
         if !matches!(self.state.strategy, Strategy::Fixed(..))
-            || self.state.sparse.is_some()
+            || self.saved_sparse.is_some()
             || options.bandwidth.is_some() && iteration != Iteration::Chord
         {
             return Err(SolverError::InvalidInput);
@@ -69,7 +69,7 @@ impl<const N: usize> OdeSession<N> {
     ) -> Result<OdeSession<M>, SolverError> {
         if M == 0
             || M >= N
-            || self.state.sparse.is_some()
+            || self.saved_sparse.is_some()
             || !matches!(self.state.strategy, Strategy::Fixed(..))
         {
             return Err(SolverError::InvalidInput);
@@ -176,6 +176,7 @@ impl<const N: usize> OdeSession<N> {
             method_change: None,
             history_rows: self.history_rows,
             workspace_limit: self.workspace_limit,
+            saved_sparse: self.sparse_stats().filter(|_| self.saved_sparse.is_some()),
             max_steps: self.max_steps,
             tolerance_scale: self.tolerance_scale,
             time_resolution_warnings: self.time_resolution_warnings,
@@ -202,7 +203,7 @@ impl<const N: usize> OdeSession<N> {
     /// DLSODE's required (real, integer) workspace lengths (IWORK(17:18)).
     /// These use the original NYH even after reducing the number of equations.
     pub fn dlsode_work_lengths(&self) -> Option<(usize, usize)> {
-        if self.state.sparse.is_some() {
+        if self.saved_sparse.is_some() {
             return None;
         }
         let (strategy, limits, band) = self.method_change.map_or(
