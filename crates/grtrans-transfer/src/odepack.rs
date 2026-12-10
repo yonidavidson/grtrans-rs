@@ -25,7 +25,8 @@ pub use sparse::{
 };
 mod session;
 pub use session::{
-    dlsode, Lsoda, Lsodar, OdeSession, Options, RootOutput, SolverError, StepLimits, Task,
+    dlsode, Lsoda, Lsodar, OdeSession, Options, RootOutput, SolverError, StepFailure, StepLimits,
+    Task,
 };
 
 /// Ordinary differential equations with optional analytic Jacobians.
@@ -273,6 +274,20 @@ impl<const N: usize> Factorization<N> {
     }
 }
 
+// IMXER chooses the first largest component of ABS(ACOR*EWT).
+fn largest_error_component<const N: usize>(correction: &[f64; N], weights: &[f64; N]) -> usize {
+    let mut index = 1;
+    let mut largest = 0.;
+    for (i, (&error, &weight)) in correction.iter().zip(weights).enumerate() {
+        let magnitude = (error * weight).abs();
+        if magnitude > largest {
+            largest = magnitude;
+            index = i + 1;
+        }
+    }
+    index
+}
+
 // Adams stability limits, indexed by order.
 const STABILITY: [f64; 13] = [
     0., 0.5, 0.575, 0.55, 0.45, 0.35, 0.25, 0.20, 0.15, 0.10, 0.075, 0.050, 0.025,
@@ -313,6 +328,8 @@ struct Stepper<const N: usize> {
     pdlast: f64,
     pdnorm: f64,
     stability_limited: bool,
+    step_failure: Option<StepFailure>,
+    convergence_component: Option<usize>,
 }
 
 // The drivers share prediction, step acceptance and order control. DSTODI
@@ -397,6 +414,8 @@ impl<const N: usize> Stepper<N> {
             pdlast: 0.0,
             pdnorm: 0.0,
             stability_limited: false,
+            step_failure: None,
+            convergence_component: None,
         }
     }
 
@@ -669,6 +688,7 @@ impl<const N: usize> Stepper<N> {
                 }
             }
             if functional || (fresh && self.sparse.as_ref().is_none_or(|s| s.current)) {
+                self.convergence_component = Some(largest_error_component(&correction, weights));
                 return None;
             }
             if let Some(s) = self.sparse.as_mut() {
@@ -826,6 +846,7 @@ impl<const N: usize> Stepper<N> {
         problem: &impl StepProblem<N>,
         weights: &[f64; N],
     ) -> Result<(), SolverError> {
+        self.step_failure = None;
         let start = self.time;
         let mut failures = 0;
         let mut convergence_failures = 0;
@@ -845,6 +866,7 @@ impl<const N: usize> Stepper<N> {
             }
             self.predict(false);
             let pnorm = self.strategy.norm(&self.history[0], weights);
+            self.convergence_component = None;
             let result = problem.correct(self, weights, pnorm);
             let Ok(Some((correction, error))) = result else {
                 self.time = start;
@@ -868,6 +890,11 @@ impl<const N: usize> Stepper<N> {
                     s.failure = 2;
                 }
                 if convergence_failures == 10 || self.h.abs() <= self.limits.min_step * 1.00001 {
+                    if result.is_ok() {
+                        self.step_failure = Some(StepFailure::Convergence {
+                            component: self.convergence_component,
+                        });
+                    }
                     return Err(result.err().unwrap_or(SolverError::StepFailed));
                 }
                 self.rescale_step(if self.krylov_stats.is_some() {
@@ -915,21 +942,18 @@ impl<const N: usize> Stepper<N> {
             self.time = start;
             self.predict(true);
             failures += 1;
-            if self.h.abs() <= self.limits.min_step * 1.00001 {
+            let implicit = matches!(self.strategy, Strategy::Implicit(_));
+            let max_failures = if implicit { 7 } else { 10 };
+            if self.h.abs() <= self.limits.min_step * 1.00001 || failures == max_failures {
+                self.step_failure = Some(StepFailure::ErrorTest {
+                    component: largest_error_component(&correction, weights),
+                });
                 return Err(SolverError::StepFailed);
             }
             self.growth_limit = 2.0;
-            if matches!(self.strategy, Strategy::Implicit(_)) {
-                if failures == 7 {
-                    return Err(SolverError::StepFailed);
-                }
-                self.select_order(&correction, error, weights, failures);
-            } else if failures < 3 {
+            if implicit || failures < 3 {
                 self.select_order(&correction, error, weights, failures);
             } else {
-                if failures == 10 {
-                    return Err(SolverError::StepFailed);
-                }
                 self.h *= 0.1_f64.max(self.limits.min_step / self.h.abs());
                 self.rhs_calls += 1;
                 self.history[1] = problem.restart(start, &self.history[0]).map(|v| v * self.h);

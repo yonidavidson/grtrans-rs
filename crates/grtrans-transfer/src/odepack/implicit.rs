@@ -352,6 +352,8 @@ impl<const N: usize> StepProblem<N> for Equations<'_, N> {
                 }
             }
             if fresh {
+                state.convergence_component =
+                    Some(super::largest_error_component(&correction, weights));
                 return Ok(None);
             }
             state.refresh = true;
@@ -365,6 +367,7 @@ impl<const N: usize> StepProblem<N> for Equations<'_, N> {
 /// DLSODI integration session for a dense or banded mass matrix.
 #[derive(Clone)]
 pub struct Lsodi<'a, const N: usize> {
+    final_residual: Option<[f64; N]>,
     equations: Equations<'a, N>,
     solver: OdeSession<N>,
 }
@@ -434,7 +437,11 @@ impl<'a, const N: usize> Lsodi<'a, N> {
             Strategy::Implicit(method),
         )?;
         solver.state.rhs_calls = usize::from(derivative.is_none());
-        Ok(Self { equations, solver })
+        Ok(Self {
+            equations,
+            solver,
+            final_residual: None,
+        })
     }
     /// Set HMIN and order limits before starting integration.
     pub fn set_step_limits(
@@ -451,7 +458,32 @@ impl<'a, const N: usize> Lsodi<'a, N> {
         &self.solver
     }
     pub fn advance(&mut self, target: f64, task: Task) -> Result<(f64, [f64; N]), SolverError> {
-        self.solver.advance_problem(&self.equations, target, task)
+        self.final_residual = None;
+        let result = self.solver.advance_problem(&self.equations, target, task);
+        if matches!(result, Err(SolverError::ExcessWork))
+            || (matches!(result, Err(SolverError::StepFailed))
+                && self.solver.step_failure().is_some())
+        {
+            let state = &mut self.solver.state;
+            let derivative = state.history[1].map(|v| v / state.h);
+            self.final_residual = self
+                .equations
+                .residual(
+                    state.time,
+                    &state.history[0],
+                    &derivative,
+                    ResidualPurpose::Full,
+                    &mut state.rhs_calls,
+                )
+                .ok();
+        }
+        result
+    }
+
+    /// Native YDOTI output evaluated at the restored mesh state after an
+    /// excess-work or repeated step-test failure, when RES supplies a value.
+    pub fn final_residual(&self) -> Option<&[f64; N]> {
+        self.final_residual.as_ref()
     }
 }
 
