@@ -1,4 +1,5 @@
 //! McKinney–Blandford 2009 sequential grid and snapshot exports.
+pub use super::mckinney_grid::CoordinateGrid;
 use super::mckinney_grid::{Grid, Map};
 use super::records::{invalid, Records};
 use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
