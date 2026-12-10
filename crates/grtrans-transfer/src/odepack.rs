@@ -8,10 +8,15 @@ use std::sync::OnceLock;
 mod band;
 mod block;
 mod implicit;
+mod krylov;
 pub use band::BandMatrix;
 pub use implicit::{
     dlsodis, dlsoibt, ImplicitMatrix, ImplicitSparseSource, ImplicitSystem, Lsodi, ResidualError,
     ResidualJacobian, ResidualPurpose,
+};
+pub use krylov::{
+    KrylovMethod, KrylovOptions, KrylovStats, KrylovSystem, Lsodpk, PreconditionerError,
+    Preconditioning, SolveSide,
 };
 mod sparse;
 pub use sparse::{
@@ -64,12 +69,13 @@ enum Strategy {
     Auto,
     Fixed(Method, Iteration),
     Implicit(Method),
+    Krylov(Method),
 }
 impl Strategy {
     fn norm<const N: usize>(self, y: &[f64; N], weights: &[f64; N]) -> f64 {
         match self {
             Self::Auto => norm(y, weights),
-            Self::Fixed(..) | Self::Implicit(_) => (y
+            Self::Fixed(..) | Self::Implicit(_) | Self::Krylov(_) => (y
                 .iter()
                 .zip(weights)
                 .map(|(v, w)| (v * w).powi(2))
@@ -292,6 +298,7 @@ struct Stepper<const N: usize> {
     chord: Option<Factorization<N>>,
     sparse: Option<Box<sparse::SparseState>>,
     implicit_stats: Option<SparseStats>,
+    krylov_stats: Option<KrylovStats>,
     bandwidth: Option<(usize, usize)>,
     refresh: bool,
     last_jac: usize,
@@ -342,7 +349,7 @@ impl<const N: usize> Stepper<N> {
     ) -> Self {
         let method = match strategy {
             Strategy::Auto => Method::Adams,
-            Strategy::Fixed(m, _) | Strategy::Implicit(m) => m,
+            Strategy::Fixed(m, _) | Strategy::Implicit(m) | Strategy::Krylov(m) => m,
         };
         let mut history = [[0.0; N]; 13];
         history[0] = initial;
@@ -368,10 +375,13 @@ impl<const N: usize> Stepper<N> {
             chord: None,
             sparse: None,
             implicit_stats: None,
+            krylov_stats: None,
             bandwidth,
             refresh: matches!(
                 strategy,
-                Strategy::Fixed(_, Iteration::Chord | Iteration::Diagonal) | Strategy::Implicit(_)
+                Strategy::Fixed(_, Iteration::Chord | Iteration::Diagonal)
+                    | Strategy::Implicit(_)
+                    | Strategy::Krylov(_)
             ),
             last_jac: 0,
             coefficient_ratio: 0.0,
@@ -562,7 +572,9 @@ impl<const N: usize> Stepper<N> {
         let functional = match self.strategy {
             Strategy::Auto => self.method == Method::Adams,
             Strategy::Fixed(_, iteration) => iteration == Iteration::Functional,
-            Strategy::Implicit(_) => unreachable!("implicit systems use the residual corrector"),
+            Strategy::Implicit(_) | Strategy::Krylov(_) => {
+                unreachable!("implicit systems use the residual corrector")
+            }
         };
         loop {
             let fresh = !functional && self.refresh;
@@ -810,6 +822,12 @@ impl<const N: usize> Stepper<N> {
                 self.time = start;
                 self.predict(true);
                 self.refresh = true;
+                if let Some(s) = &mut self.krylov_stats {
+                    s.nonlinear_failures += 1;
+                }
+                if matches!(result, Err(SolverError::Preconditioner)) {
+                    return Err(SolverError::Preconditioner);
+                }
                 if matches!(result, Err(SolverError::ResidualStop)) {
                     return Err(SolverError::ResidualStop);
                 }
@@ -821,7 +839,11 @@ impl<const N: usize> Stepper<N> {
                 if convergence_failures == 10 {
                     return Err(result.err().unwrap_or(SolverError::StepFailed));
                 }
-                self.rescale(0.25);
+                self.rescale(if self.krylov_stats.is_some() {
+                    0.5
+                } else {
+                    0.25
+                });
                 continue;
             };
             if !error.is_finite() {
