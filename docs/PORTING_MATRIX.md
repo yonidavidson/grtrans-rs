@@ -197,6 +197,14 @@ To reproduce the series and mask results use `patch -p1` to apply the [3D refere
 
 In masked thermal cells the physical source and opacity vanish. Evaluating the polarization basis or normalizing the DELO coefficients there can introduce NaNs. When a thick DELO interval has a vacuum endpoint, the ratios of linearly interpolated emission and opacity to absorption tend to their values at the material endpoint. Both solvers use that limit. An independent constant-source slab test checks both endpoint orders. Before using the DELO endpoint limit, the test camera had undefined polarized intensities in all 16 disk pixels, 12 top-jet pixels, and all 16 bottom-jet pixels.
 
+### Standalone DLSODA
+
+Rust callers can use `grtrans_transfer::odepack::{Lsoda, Options, System, Task}`. Initialize `Lsoda::new` with the first target, initial state, and per-component relative and absolute tolerances. Pass a right-hand-side closure for a numerical dense Jacobian (JT=2) or implement `System::jacobian` for JT=1. The state supports all five output tasks, including single steps, mesh-point output and critical-time limits in either time direction. `derivative(t,k)` evaluates the interpolating polynomial over the last accepted step (DINTDY). Clone the session to save and restore its step history.
+
+All 80 reported states from a stiff two-component problem are checked against c76cb11 in both directions. The reference includes the state, first and higher interpolated derivatives, last step size, current and last orders, number of evaluations, current and last methods and switch time. The step, method, order and evaluation counts matched exactly. The regression permits 5×10⁻⁸ times one plus the absolute reference for floating-point outputs. Camera calls use the same session with their original scalar tolerances and critical-time boundary.
+
+Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. Those eight drivers, banded Jacobians, and additional ODEPACK control options remain outstanding.
+
 ### Python camera entry points
 
 The wheel supports the upstream import `from pgrtrans import pgrtrans`. Call `pgrtrans.grtrans_main(...)` with the original positional sequence or named arguments. It populates `ab[coordinate,pixel]`, `ivals[channel,pixel,camera]`, and `freqs[frequency]` as float64 arrays. Positions are taken from the first camera. Copy arrays you want to retain and call `del_pgrtrans_data()` before starting another run. A nonempty `outfile` uses the same FITS or binary writer as the CLI.
