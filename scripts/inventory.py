@@ -135,7 +135,15 @@ def read_sources(up: Path, commit: str) -> dict[str, str]:
 # These names have individual comparisons against the original procedures.
 # Add entries with their evidence when an individual check is reconciled.
 DIRECT_CHECKS = {
-    "kerr.f90": [("surf_integral th_integral ph_integral", "crates/grtrans-core/src/kerr.rs")],
+    "kerr.f90": [
+        ("surf_integral th_integral ph_integral", "crates/grtrans-core/src/kerr.rs"),
+        ("ledd calc_rms krolikc uks2ubl bl2ks_time bl2ks_phi bl2ks_time_single bl2ks_phi_single "
+         "calcg calc_kb_ang calc_nullp blmetric_con_real ksmetric_cov blmetric_con blmetric_cov_real "
+         "blmetric_cov lnrf_frame lnrf_frame_real lnrf_frame_inv lnrf_frame_inv_real transport_perpk "
+         "comoving_ortho comoving_ortho_debug comoving_ortho_core comoving_ortho_debug_old "
+         "calc_polar_psi calc_polvec calc_kappapw calc_u0 calc_rms_constants calc_plunging_vel rms_vel",
+         "crates/grtrans-core/tests/kerr_operations.rs"),
+    ],
     "bessel.f90": [("besselk besselk0 besselk1 besseli0 besseli1", "crates/grtrans-core/src/bessel.rs")],
     "geokerr_wrapper.f": [
         ("rf rc rd rj", "crates/grtrans-geodesics/tests/elliptic_fixture.rs"),

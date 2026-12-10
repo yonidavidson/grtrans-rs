@@ -27,6 +27,14 @@ The default constructor uses zero components and the Minkowski metric. `clear` z
 
 To regenerate, link the [Fortran program](../reference/upstream/four_vector_operations.f90) with `class_four_vector.o` at c76cb11 and run it. It writes `four_vector_operations.txt`. Four inputs include an ordinary spacelike vector, a vector between the two precision cutoffs, and a zero vector. The [Rust comparison](../crates/grtrans-core/tests/four_vector_operations.rs) checks both precisions and array/scalar operand orders.
 
+### Kerr geometry and polarization
+
+Four reference cases vary spin, radius, polar angle, radial direction and magnetic field. They cover the Boyer–Lindquist and Kerr–Schild metrics, velocity transformations, ISCO and plunging orbits, redshift, Walker–Penrose transport and both comoving orthonormal frames. One case has zero screen coordinates at zero spin, one has a zero magnetic field, and one has a field almost parallel to the ray. The production and historical angle bounds are 0.99 and 0.9999 in absolute cosine. For a vanishing projected field the historical routine leaves the two polarization components undefined. Rust exposes this as `None`. The historical frame also returns the numeric values printed by the native diagnostic. For a batch, the original prints the transported screen for the first sample, the maximum of each norm error and the maximum of the first projected-field product.
+
+The regression compares 740 finite values and one NaN from the flux formula inside the disk edge. With GNU Fortran 14 on Linux, the largest error divided by `max(1, |reference|)` was 5.56×10⁻¹⁷ for double-precision paths and 2.99×10⁻⁸ for paths using default Fortran real or complex precision. Three angular-integral routines have separate tests. [Kerr regression](../crates/grtrans-core/tests/kerr_operations.rs) · [Angular-integral tests](../crates/grtrans-core/src/kerr.rs)
+
+To regenerate, compile the [reference program](../reference/upstream/kerr_operations.f90) with the pinned project's `kerr.o`, `class_four_vector.o`, `math.o` and `phys_constants.o`. Run it in a writable directory. It writes `kerr_operations.txt`. Capture standard output in `kerr_frame_output.txt` and strip trailing spaces.
+
 ## Geodesics (validated against the production path)
 
 | Upstream | Rust item | Status | Notes |
