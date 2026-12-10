@@ -43,6 +43,7 @@
 pub mod bessel;
 pub mod chandra;
 pub mod constants;
+pub mod formatted;
 pub mod four_vector;
 pub mod interpolate;
 pub mod kerr;

@@ -1,4 +1,5 @@
 //! HARM3D snapshot reader for the Chris White binary layout in c76cb11.
+use super::records::{invalid, Records};
 use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
 use crate::fluid::{Fluid, FluidArgs, SourceParams};
 use crate::models::{harm::scale_sim_units, powerlaw::monika_e};
@@ -8,7 +9,103 @@ use grtrans_core::kerr::{
     bl2ks_phi, blmetric_cov_f32, lnrf_frame_f32, lnrf_frame_inv_f32, uks2ubl,
 };
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read, Seek};
+use std::io::{self, BufRead, BufReader, Read, Seek};
+
+/// Values assigned by the original `read_harm3d_data_header(nhead)`.
+#[derive(Debug, PartialEq)]
+pub struct GridHeader {
+    pub dimensions: [usize; 3],
+    pub start: [f32; 3],
+    pub spacing: [f32; 3],
+    pub spin: f32,
+    pub gamma: f32,
+    pub h: f32,
+    pub time: f64,
+}
+
+impl GridHeader {
+    /// Pass 15 for the Chris White layout. Longer headers put spin and gamma in columns 13–14.
+    pub fn read(reader: &mut impl BufRead, columns: usize) -> io::Result<Self> {
+        if columns < 14 {
+            return Err(invalid("HARM3D header needs at least 14 fields"));
+        }
+        let mut values = Vec::new();
+        values
+            .try_reserve_exact(columns)
+            .map_err(io::Error::other)?;
+        values.resize(columns, 0.);
+        grtrans_core::formatted::read_real_record(reader, &mut values, false)?;
+        if !values.iter().all(|v| v.is_finite()) {
+            return Err(invalid("nonfinite HARM3D header"));
+        }
+        let mut dimensions = [0; 3];
+        for (n, &v) in dimensions.iter_mut().zip(&values[1..4]) {
+            if v < 1. || v.fract() != 0. || v > i32::MAX as f64 {
+                return Err(invalid("invalid HARM3D grid dimension"));
+            }
+            *n = v as usize;
+        }
+        let spin_col = if columns == 15 { 10 } else { 12 };
+        Ok(Self {
+            dimensions,
+            start: std::array::from_fn(|i| values[4 + i] as f32),
+            spacing: std::array::from_fn(|i| values[7 + i] as f32),
+            spin: values[spin_col] as f32,
+            gamma: values[spin_col + 1] as f32,
+            h: values[columns - 2] as f32,
+            time: values[0],
+        })
+    }
+}
+
+/// Residual used by the original linear polar-coordinate map.
+pub fn polar_residual(x2: f64, theta: f64) -> f64 {
+    theta - PI * x2
+}
+
+/// Convert BL radius, polar angle and (already transformed) azimuth to grid coordinates.
+pub fn grid_coordinates(r: f32, theta: f32, phi: f32) -> [f32; 3] {
+    [r.ln(), (f64::from(theta) / PI) as f32, phi]
+}
+
+/// Transform a four-vector from the linear modified Kerr–Schild grid to Kerr–Schild coordinates.
+pub fn grid_vector_to_ks(mut vector: FourVector, r: f32) -> FourVector {
+    vector.data[1] *= f64::from(r);
+    vector.data[2] *= f64::from(PI as f32);
+    vector
+}
+
+/// Byte order used by the Fortran runtime writing the sequential grid file.
+#[derive(Clone, Copy, Debug)]
+pub enum ByteOrder {
+    Little,
+    Big,
+}
+
+/// Read the three per-cell coordinate arrays from an independent HARM3D grid.
+/// The caller supplies the grid dimensions from the separate formatted header.
+pub fn read_grid(
+    bytes: &[u8],
+    dimensions: [usize; 3],
+    order: ByteOrder,
+) -> io::Result<[Vec<f32>; 3]> {
+    let size = dimensions
+        .into_iter()
+        .try_fold(4usize, usize::checked_mul)
+        .ok_or_else(|| invalid("HARM3D grid size overflow"))?;
+    let mut records = Records::with_endian(bytes, matches!(order, ByteOrder::Little));
+    let mut axes = [Vec::new(), Vec::new(), Vec::new()];
+    for axis in &mut axes {
+        let payload = records.logical_prefix(size)?;
+        *axis = payload
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|&v| f32::from_bits(records.u32(v)))
+            .collect();
+    }
+    Ok(axes)
+}
 
 #[derive(Clone, Debug)]
 pub struct Snapshot {
@@ -29,39 +126,23 @@ impl Snapshot {
     }
 
     fn read_at(args: &FluidArgs, spin: f64, index: i32) -> Result<Self, String> {
-        let mut header = String::new();
-        BufReader::new(File::open(&args.hfile).map_err(|e| format!("HARM3D {}: {e}", args.hfile))?)
-            .read_line(&mut header)
-            .map_err(|e| format!("HARM3D header: {e}"))?;
-        let values: Vec<f64> = header
-            .split(|c: char| c.is_whitespace() || c == ',')
-            .filter(|s| !s.is_empty())
-            .take(15)
-            .map(|s| s.replace(['d', 'D'], "e").parse::<f64>())
-            .collect::<Result<_, _>>()
-            .map_err(|e| format!("HARM3D header: {e}"))?;
-        if values.len() != 15 || !values.iter().all(|v| v.is_finite()) {
-            return Err("HARM3D requires a 15-value header".into());
+        let mut file = BufReader::new(
+            File::open(&args.hfile).map_err(|e| format!("HARM3D {}: {e}", args.hfile))?,
+        );
+        let header = GridHeader::read(&mut file, 15).map_err(|e| format!("HARM3D header: {e}"))?;
+        let [nx, ny, nz] = header.dimensions;
+        if header.dimensions.iter().any(|&n| n < 2) {
+            return Err("HARM3D interpolation needs at least two cells per axis".into());
         }
-        let dimension = |v: f64| {
-            if v >= 2.0 && v.fract() == 0.0 && v <= i32::MAX as f64 {
-                Ok(v as usize)
-            } else {
-                Err(format!("invalid HARM3D grid dimension {v}"))
-            }
-        };
-        let nx = dimension(values[1])?;
-        let ny = dimension(values[2])?;
-        let nz = dimension(values[3])?;
         let n = nx
             .checked_mul(ny)
             .and_then(|v| v.checked_mul(nz))
             .ok_or("HARM3D cell count overflow")?;
-        if (values[10] - spin).abs() > 1e-4 {
+        if (f64::from(header.spin) - spin).abs() > 1e-4 {
             return Err("HARM3D snapshot spin differs from camera spin".into());
         }
-        let a = values[10] as f32;
-        let gamma = values[11] as f32;
+        let a = header.spin;
+        let gamma = header.gamma;
         let path = format!("{}{index:03}.bin", args.dfile);
         let mut file =
             BufReader::new(File::open(&path).map_err(|e| format!("HARM3D {path}: {e}"))?);
@@ -128,13 +209,13 @@ impl Snapshot {
                     let r = log_r.exp();
                     let theta = (f64::from(x2) * PI) as f32;
                     let to_bl = |start| {
-                        let ks = FourVector::flat([
+                        let grid = FourVector::flat([
                             f64::from(col(start)),
-                            f64::from(r) * f64::from(col(start + 1)),
-                            f64::from(PI as f32) * f64::from(col(start + 2)),
+                            f64::from(col(start + 1)),
+                            f64::from(col(start + 2)),
                             f64::from(col(start + 3)),
                         ]);
-                        uks2ubl(&ks, f64::from(r), f64::from(a)).data
+                        uks2ubl(&grid_vector_to_ks(grid, r), f64::from(r), f64::from(a)).data
                     };
                     let u = to_bl(18);
                     let b = to_bl(26);
@@ -193,8 +274,9 @@ impl Snapshot {
             let phi = (bl2ks_phi(f64::from(r), f64::from(point.data[3] as f32), f64::from(a))
                 as f32)
                 .rem_euclid(std::f32::consts::TAU);
-            let lr = lower(r.ln(), &self.log_r).clamp(0, self.log_r.len() as isize - 2) as usize;
-            let raw_t = lower((f64::from(th) / PI) as f32, &self.x2);
+            let [log_r, x2, phi] = grid_coordinates(r, th, phi);
+            let lr = lower(log_r, &self.log_r).clamp(0, self.log_r.len() as isize - 2) as usize;
+            let raw_t = lower(x2, &self.x2);
             let lt = raw_t.clamp(0, ny as isize - 2) as usize;
             let ut = (raw_t + 1).clamp(0, ny as isize - 1) as usize;
             let raw_p = lower(phi, &self.phi);
