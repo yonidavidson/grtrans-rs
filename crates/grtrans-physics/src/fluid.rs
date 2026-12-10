@@ -604,7 +604,8 @@ pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<Loa
             }
         }
         "FFJET" => {
-            let data = ffjet::initialize_ffjet_model(std::path::Path::new(&args.dfile));
+            let data = ffjet::read_ffjet(std::path::Path::new(&args.dfile))
+                .map_err(|error| format!("cannot read FFJET dump {}: {error}", args.dfile))?;
             LoadedFluid {
                 name: fname.to_string(),
                 state: ModelState::Ffjet(Arc::new(data)),

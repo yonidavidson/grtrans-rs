@@ -268,9 +268,9 @@ Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 [`read_ffjet_inputs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_ffjet.f90#L173)
 
-Individual evidence under review
+Compared by [ffjet_profiles.rs](../crates/grtrans-physics/tests/ffjet_profiles.rs)
 
-[`ffjet_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_ffjet.f90#L42), [`initialize_ffjet_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_ffjet.f90#L181), [`init_ffjet_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_ffjet.f90#L212), [`del_ffjet_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_ffjet.f90#L229)
+[`init_ffjet_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_ffjet.f90#L212), [`del_ffjet_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_ffjet.f90#L229), [`initialize_ffjet_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_ffjet.f90#L181), [`ffjet_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_ffjet.f90#L42)
 
 </details>
 
@@ -926,5 +926,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 439 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 443 of 727 definitions. The README lists scientific feature coverage.
 

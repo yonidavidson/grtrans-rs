@@ -31,6 +31,7 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 
 | Feature | Rust status | Evidence or remaining work |
 | --- | --- | --- |
+| FFJET snapshot reader and local plasma | Both byte orders, including split sequential records | The reader preserves both auxiliary arrays. At 36 locations across three spins, all 1,116 comparisons of plasma quantities, four-vectors and their metrics matched the bounds-checked Fortran build on Linux. On the distributed jet dump the four-Stokes image error was 3.70×10⁻⁵. [File layout, pressure convention and test domain](docs/PORTING_MATRIX.md#ffjet-snapshot-and-local-plasma) |
 | PHATDISK and its thin-disk temperature profile | Three spins compared against the original | All 232 flux-table entries and 432 interpolated fluxes matched the bounds-checked Linux Fortran build, including the high-frequency tail. The reference includes the radial and frequency grids, temperatures and angular velocities. [Inputs, tolerances and camera checks](docs/PORTING_MATRIX.md#phatdisk-local-flux-tables) |
 | Analytic and bundled models | Tested for specific configurations | THINDISK, FFJET, SPHACC, POWERLAW, SARIAF, PHATDISK, HOTSPOT, SCHNITTMAN and TOY have fixtures. Some upstream calculations require documented choices for undefined values. |
 | Local POWERLAW, SARIAF, SPHACC and TOY profiles | Compared before ray integration | All 4,752 profile values matched the bounds-checked Fortran build on x86-64 Linux, including the SARIAF polar NaNs. SPHACC covers both table endpoints within the common radial domain. [Parameters, tables and domain](docs/PORTING_MATRIX.md#standalone-analytic-plasma-profiles) |
@@ -139,14 +140,14 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 | --- | --- |
 | Solver diagnostics and work arrays | Compare the remaining high-level solver diagnostics, including combinations of invalid initialization inputs and failures after an accepted step. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | Simulation inputs | Compare the remaining standalone reader routines. For readers tested on generated snapshots, independent comparisons on production exports are still open. Each model row identifies its data source. [Fluid models and snapshots](#fluid-models-and-snapshots) |
-| Analytic plasma and emission | Compare the remaining FFJET local profiles with their camera fixtures. Several single-cell emissivity routines, including the separate thermal and power-law synchrotron kernels, still need individual evidence in the audit. [Analytic models](#fluid-models-and-snapshots) · [Emissivity matrix](docs/PORTING_MATRIX.md#emissivity) |
+| Analytic plasma and emission | The separate thermal and power-law synchrotron kernels still need individual comparisons across frequency, field strength and electron temperature or power-law index. [Analytic models](#fluid-models-and-snapshots) · [Emissivity matrix](docs/PORTING_MATRIX.md#emissivity) |
 | Camera and program interfaces | Check the remaining program and driver routines against the CLI and Python reference runs. The standalone camera allocation, pixel, cleanup and output routines have direct comparisons. The image validation table gives the tested resolutions, channels and errors. [Camera comparisons](#validation) |
 | Original source coverage | Review the remaining definitions file by file. Link a reproducible comparison for each newly verified behavior and record any input or numerical limit in its workflow row. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) |
 
 The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 439 definitions have individual reference checks linked in the inventory.
+The source audit covers 727 definitions in 59 Fortran files. 443 definitions have individual reference checks linked in the inventory.
 <!-- fortran-inventory:end -->
 
 A camera test exercises several routines together. The count above tracks individual comparisons. Use the feature tables for the models, file formats and observables tested on each workflow. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)
@@ -183,8 +184,8 @@ These camera tests compare the Rust output on x86-64 Linux with checked-in image
 
 | Camera case | Samples compared | Measured error | Regression limit |
 | --- | --- | ---: | ---: |
-| THINDISK | 100×100 pixels, four Stokes components, 25 frequencies | 1.20e-7 | 1e-2 |
-| FFJET | 100×100 pixels, four Stokes components | 3.91e-5 | 1e-2 |
+| THINDISK | 100×100 pixels, four Stokes components, 25 frequencies | 1.14e-7 | 1e-2 |
+| FFJET | 100×100 pixels, four Stokes components | 3.70e-5 | 1e-2 |
 | SPHACC image | 10,000 radial rays, Stokes I, 25 frequencies | 1.51e-4 | 1e-1 |
 | SPHACC radial profile | 10,000 radial rays, Stokes I at frequency 15 of 25 | 9.76e-5 | 1e-1 |
 | SPHACC spectrum | 25 flux densities integrated over the radial camera | 5.14e-4 | 1e-1 |
