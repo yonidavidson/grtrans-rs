@@ -9,7 +9,7 @@ use grtrans_geodesics::rays::Ray;
 use grtrans_physics::emissivity::{invariant_emis, invariant_emis_g2, rotate_emis, Emis};
 pub use grtrans_physics::fluid::SourceParams;
 use grtrans_physics::fluid::{
-    convert_fluid_vars, get_fluid_vars, initialize_fluid_model, LoadedFluid,
+    convert_fluid_vars, get_fluid_vars, initialize_fluid_model, Fluid, LoadedFluid,
 };
 use grtrans_transfer::{calc_opt_depth, integrate, Method};
 
@@ -17,20 +17,38 @@ use grtrans_transfer::{calc_opt_depth, integrate, Method};
 pub struct RadTrans {
     pub method: Method,
     pub neq: usize,
+    /// Original sample count, including points outside the integrated window.
+    pub onpts: usize,
     pub npts: usize,
+    /// Optional native tau/diagnostic channels, seven for a surface and nineteen for a volume.
+    pub diagnostics: Vec<f64>,
     /// intensity array, row-major (neq x npts)
     pub i: Vec<f64>,
 }
 
 impl RadTrans {
     pub fn new(iname: &str, npts: usize, neq: usize) -> Self {
+        Self::with_diagnostics(iname, npts, neq, false)
+    }
+
+    /// Initialize the same storage as Fortran `initialize_rad_trans`.
+    pub fn with_diagnostics(iname: &str, npts: usize, neq: usize, extra: bool) -> Self {
         RadTrans {
             method: Method::from_name(iname),
             neq,
+            onpts: npts,
             npts,
+            diagnostics: vec![0.0; crate::diagnostics::count(extra, npts)],
             i: vec![0.0; neq * npts],
         }
     }
+    /// Release allocated storage and reset the solver flag, retaining sample counts.
+    pub fn release(&mut self) {
+        self.i = Vec::new();
+        self.diagnostics = Vec::new();
+        self.method = Method::Lsoda;
+    }
+
     /// Copy sampled emissivity into channel-major intensity storage. Native
     /// `grtrans_compute_intensity` leaves padding and extra channels untouched.
     pub fn copy_surface_intensity(&mut self, e: &Emis) {
@@ -48,6 +66,32 @@ impl RadTrans {
             }
         }
     }
+}
+
+/// Convert sampled fluid primitives to CGS and assign the selected emissivity's inputs.
+/// Source parameters receive the cutoffs and fractions computed for these samples.
+pub fn convert_model(f: &Fluid, sp: &mut SourceParams, e: &mut Emis) -> Result<(), String> {
+    let (ncgs, mut ncgsnth, bcgs, tcgs) = convert_fluid_vars(f, sp);
+    sp.assign_plasma(&ncgs, &tcgs, &mut ncgsnth);
+    e.assign_params(&tcgs);
+    e.assign_synch_params(&ncgs, &ncgsnth, &bcgs, &tcgs);
+    if matches!(
+        e.type_,
+        grtrans_physics::emissivity::etype::EBINS
+            | grtrans_physics::emissivity::etype::EHYBRIDTHBINS
+    ) {
+        e.electron_bins = Some(grtrans_physics::binned::GammaBins::new(
+            f64::from(f.bingammamin),
+            f64::from(f.bingammamax),
+            f.nrelbin,
+        )?);
+        e.bin_density = f.bin_densities_cgs();
+    }
+    if e.type_ == grtrans_physics::emissivity::etype::EINTERP {
+        // PHATDISK supplies the per-point flux table and frequency grid
+        (e.fnu, e.freqarr) = f.phatdisk_spectrum();
+    }
+    Ok(())
 }
 
 /// Apply the native CPS80 surface polarization at one ray sample. Returns
@@ -197,34 +241,10 @@ pub(crate) fn trace_ray_with_diagnostics(
         rshift[i] = co.g;
         cosne[i] = co.cosne;
     }
-    let mut r = RadTrans::new(&opts.iname, npts, nvals);
+    let mut r = RadTrans::with_diagnostics(&opts.iname, npts, nvals, nextra > 0);
     e.initialize(npts, &rshift, &ang, &cosne);
-    let (ncgs, mut ncgsnth, bcgs, tcgs) = convert_fluid_vars(&f, sp);
-    let tail_gmin = (sp.type_ == grtrans_physics::fluid::TAIL_SOURCE)
-        .then(|| sp.assign_tail(&ncgs, &tcgs, &mut ncgsnth));
-    // assign_emis_params (all ported types)
-    e.assign_params(&tcgs);
-    e.assign_synch_params(&ncgs, &ncgsnth, &bcgs, &tcgs);
-    if matches!(
-        e.type_,
-        grtrans_physics::emissivity::etype::EBINS
-            | grtrans_physics::emissivity::etype::EHYBRIDTHBINS
-    ) {
-        e.electron_bins = Some(
-            grtrans_physics::binned::GammaBins::new(
-                f64::from(f.bingammamin),
-                f64::from(f.bingammamax),
-                f.nrelbin,
-            )
-            .expect("validated KORAL electron bin header"),
-        );
-        e.bin_density = f.bin_densities_cgs();
-    }
-    if e.type_ == grtrans_physics::emissivity::etype::EINTERP {
-        // PHATDISK supplies the per-point flux table and frequency grid
-        e.fnu = f.fnu.iter().map(|v| *v as f64).collect();
-        e.freqarr = f.freq_tab.iter().map(|v| *v as f64).collect();
-    }
+    let mut per_ray_source = sp.clone();
+    convert_model(&f, &mut per_ray_source, &mut e).expect("validated fluid conversion");
     // emis_model for the power-law synchrotron
     if e.type_ == grtrans_physics::emissivity::etype::EPOLSYNCHPL
         || e.type_ == grtrans_physics::emissivity::etype::ESYNCHPL
@@ -232,14 +252,13 @@ pub(crate) fn trace_ray_with_diagnostics(
         || e.type_ == grtrans_physics::emissivity::etype::EHYBRIDTH
         || e.type_ == grtrans_physics::emissivity::etype::EHYBRIDPL
     {
-        let gmin = tail_gmin.unwrap_or_else(|| {
-            if sp.gmin.len() < npts {
-                vec![sp.gminval; npts]
-            } else {
-                sp.gmin.clone()
-            }
-        });
-        e.set_synchpl_model(sp.p1, &gmin, sp.gmax);
+        let gmin = if sp.type_ != grtrans_physics::fluid::TAIL_SOURCE && sp.gmin.len() >= npts {
+            // Explicit per-point cutoffs from Rust library callers take precedence.
+            &sp.gmin[..npts]
+        } else {
+            &per_ray_source.gmin
+        };
+        e.set_synchpl_model(sp.p1, gmin, sp.gmax);
     }
     let lbh = G * sp.mbh * MSUN / C2;
     for k in 0..nfreq {
@@ -334,7 +353,7 @@ pub(crate) fn trace_ray_with_diagnostics(
                 }
                 if nextra == 19 {
                     let values = crate::diagnostics::integrated(ray, &f, &e, &r, &tau);
-                    out[k * channels + nvals..(k + 1) * channels].copy_from_slice(&values);
+                    r.diagnostics.copy_from_slice(&values);
                 }
                 if debug.is_some() && k + 1 == nfreq {
                     debug_tau = Some(tau);
@@ -346,8 +365,7 @@ pub(crate) fn trace_ray_with_diagnostics(
                 if nextra >= 7 {
                     let (s2psi, c2psi, emission_cosine) =
                         transpol(ray, 0, rshift[0], &mut e.j[..e.neq], atmosphere);
-                    let start = k * channels + nvals;
-                    out[start..start + 7].copy_from_slice(&[
+                    r.diagnostics.copy_from_slice(&[
                         s2xi[0],
                         s2psi,
                         emission_cosine,
@@ -358,6 +376,9 @@ pub(crate) fn trace_ray_with_diagnostics(
                     ]);
                 }
             }
+            let count = nextra.min(r.diagnostics.len());
+            let start = k * channels + nvals;
+            out[start..start + count].copy_from_slice(&r.diagnostics[..count]);
             for q in 0..nvals.min(e.neq) {
                 out[k * channels + q] = r.i[q * npts + r.npts - 1];
             }

@@ -671,8 +671,13 @@ pub fn fbbpolemis(
 /// first segment instead. Above the grid both use the last segment.
 pub fn interpemis_noabs(nu: &[f64], freqarr: &[f64], jnu: &[f64]) -> Vec<[f64; 11]> {
     let mut out = vec![[0.; 11]; nu.len()];
-    interpolate_column(nu, freqarr, jnu, &mut out, 0);
+    interpemis_noabs_into(nu, freqarr, jnu, &mut out);
     out
+}
+
+/// Write tabulated emissivity into the intensity column of an existing buffer.
+pub fn interpemis_noabs_into(nu: &[f64], freqarr: &[f64], jnu: &[f64], out: &mut [[f64; 11]]) {
+    interpolate_column(nu, freqarr, jnu, out, 0);
 }
 
 /// Upstream tabulated emission and absorption. Other coefficient columns retain

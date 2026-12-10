@@ -40,6 +40,11 @@ impl GammaBins {
                 .collect(),
         })
     }
+    /// Each pair contains the Lorentz-factor center and width in native bin order.
+    pub fn centers_and_widths(&self) -> &[(f64, f64)] {
+        &self.bins
+    }
+
     pub(crate) fn len(&self) -> usize {
         self.bins.len()
     }

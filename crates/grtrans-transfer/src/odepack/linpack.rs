@@ -63,6 +63,12 @@ impl Layout {
             ..Self::rows(n)
         }
     }
+    pub(super) fn hessenberg(n: usize, lda: usize) -> Self {
+        Self {
+            lower: 1,
+            ..Self::columns(n, lda)
+        }
+    }
     pub(super) fn band(n: usize, lda: usize, lower: usize, upper: usize) -> Self {
         Self {
             n,
@@ -178,7 +184,7 @@ impl Layout {
         }
     }
 
-    fn checked_solve(
+    pub(super) fn checked_solve(
         self,
         a: &[f64],
         pivots: &[usize],

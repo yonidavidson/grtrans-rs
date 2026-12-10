@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 mod band;
 pub mod blas;
 mod block;
+pub mod hessenberg;
 mod history;
 pub use history::{HistoryError, HistoryStep};
 mod implicit;

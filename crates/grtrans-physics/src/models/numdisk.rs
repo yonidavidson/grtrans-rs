@@ -62,6 +62,28 @@ impl<'a> TableRecords<'a> {
 }
 
 impl TemperatureTable {
+    /// Allocate the three writable NUMDISK columns, with radius varying fastest.
+    /// Empty axes are valid for table storage. Rust initializes new cells to zero.
+    pub fn allocate(nr: usize, nphi: usize) -> io::Result<Self> {
+        let cells = nr
+            .checked_mul(nphi)
+            .ok_or_else(|| invalid("grid too large"))?;
+        let column = || -> io::Result<Vec<f32>> {
+            let mut values = Vec::new();
+            values
+                .try_reserve_exact(cells)
+                .map_err(|_| invalid("NUMDISK table allocation failed"))?;
+            values.resize(cells, 0.);
+            Ok(values)
+        };
+        Ok(Self {
+            dimensions: [nr, nphi],
+            radii: column()?,
+            azimuths: column()?,
+            temperatures: column()?,
+        })
+    }
+
     /// Decode four-byte sequential records in either byte order. Scales apply
     /// to the stored temperatures and radii in single precision.
     pub fn read(bytes: &[u8], temperature_scale: f32, radius_scale: f32) -> io::Result<Self> {

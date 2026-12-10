@@ -131,6 +131,25 @@ The active-module reference checks the numeric model IDs and equation counts of 
 
 To regenerate, compile the historical module in its own build directory with the pinned upstream module path on the include search path. Link the historical driver with `emis_old.o`, `math.o`, `polsynchemis.o`, `bessel.o`, `interpolate.o`, `chandra_tab24.o` and `interpolate_aux.o`, and enable OpenMP. Run with `ch24_vals.txt` in the current directory. The driver writes `emis_historical.txt`. Link the active driver separately with `emis.o`, `calc_maxjutt.o`, `calc_maxcomp.o` and the same support objects. Its standard output is `brems_gray.txt`.
 
+The active HEROIC free-free comparison spans the relativistic temperature transition, the low-frequency approximation, the high-frequency cutoff and zero electron density. The threshold in the original is a default-real literal. Rust now uses its single-precision value before comparing with the double-precision frequency ratio. The largest relative difference across the twelve spectra was 1.70×10⁻¹⁶ on Linux. Both the HEROIC and emission-only interpolation routines have in-place interfaces that retain unrelated Stokes columns.
+
+Seven table samples include grid points, interpolation, high-frequency extrapolation and nonpositive tabulated values. Each call starts with distinct values in all eleven coefficient columns. The largest relative difference in finite nonzero results was 1.13×10⁻⁷ against the active module. The comparison also checks zeros, native positive overflow and preserved columns. Six electron grids span one through 32 bins, including nearly equal bounds. All 59 centers and widths matched the native grid on Linux. The historical synchrotron wrapper is exercised directly for its three defined model branches, and the standalone lambda operation is checked on all 12 historical selectors.
+
+With the upstream build in `upstream` and the compiled historical object in `historical_object`, set both paths to absolute locations. Run the following from the Rust repository root. The table driver writes its coefficient records separately from the original routine's console diagnostics.
+
+```bash
+work=$(mktemp -d)
+gfortran -fopenmp -I"$upstream" reference/upstream/emission_tables.f90 "$upstream/libgrtrans.a" -o "$work/tables"
+(cd "$work" && ./tables && mv emission_tables.txt active.txt)
+gfortran -fopenmp -I"$upstream" reference/upstream/emission_tables.f90 "$historical_object" "$upstream/libgrtrans.a" -o "$work/old-tables"
+(cd "$work" && ./old-tables && mv emission_tables.txt historical.txt)
+for routine in brems_heroic emission_bins; do
+  gfortran -fopenmp -I"$upstream" "reference/upstream/$routine.f90" "$upstream/libgrtrans.a" -o "$work/$routine"
+  "$work/$routine" > "$work/$routine.txt"
+done
+cargo test --release -p grtrans-physics --test emission_tables --test emis_historical
+```
+
 ## Fluid models
 
 The [camera validation table](../README.md#validation) gives the measured end-to-end errors for THINDISK, FFJET, SPHACC, POWERLAW, HARM and SARIAF.
@@ -679,6 +698,8 @@ The upstream grid helper computes its array offset as `i*ny*nz + j*nz + k` with 
 
 ### IHARM coordinate transforms
 
+The scalar overload of `findx2iharm` in c76cb11 declares a result named `diff` and leaves every executable statement commented out. GNU Fortran 14 with `-Wall -Wreturn-type` reports that the return value is never set. Neither a returned zero nor any other observed scalar can serve as a reference. The inventory records one undefined upstream result for this overload. The shifted array overload and the MKS/MMKS routines used by image generation have defined coordinate comparisons. [Original scalar and array overloads](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L72)
+
 `iharm::Header::theta`, `polar_residual` and `grid_coordinates` use the header’s MKS or MMKS metric. The inverse takes radius, polar angle and azimuth. It returns log radius, the grid polar coordinate and the original azimuth. Standalone callers can transform four-vector components with `mks_vector_to_ks` or `mmks_vector_to_ks`. The camera uses the same inverse and the snapshot reader uses both vector routines. The separate legacy array helper, `findx2iharm_array`, uses a shifted polar coordinate and the slope from the first row. Rust exposes its per-element value as `shifted_polar_residual`. The upstream scalar `findx2iharm` never assigns its return value and has no numerical reference.
 
 The native driver uses ten positions from the north pole to just below the south pole, three polar slopes and both metrics. For MMKS it also varies the polynomial power, transition scale and radial smoothing. Across 600 output values the largest differences, scaled by `max(1, |reference|)`, were 1.51×10⁻¹⁶ in the forward angle, 2.23×10⁻¹⁶ in the residuals, 5.97×10⁻⁸ in the inverse coordinates and 3.55×10⁻¹⁶ in the transformed vector. These are Linux measurements. The MMKS vector transform differences polar angles in single precision. At exactly zero on either axis, the original increment vanishes. Rust uses a finite centered increment there, with a separate regression for three combinations of zero coordinates.
@@ -859,6 +880,8 @@ Eight generated six-cell dumps cover both byte orders, split and ordinary sequen
 
 
 ### Standalone NUMDISK tables
+
+`TemperatureTable::allocate(nr, nphi)` provides writable radius, azimuth and temperature columns. Dropping the table releases all three arrays. Five consecutive calls to the original allocation and release routines cover empty axes, a singleton radius, and rectangular tables. All 93 assigned single-precision values matched on Linux. Rust zero-initializes new cells, while the original initializes them when loading the data record. To reproduce, compile `reference/upstream/numdisk_storage.f90` against the original module files and `libgrtrans.a`, then run `cargo test --release -p grtrans-physics --test numdisk_table`.
 
 `numdisk::TemperatureTable::read(bytes, temperature_scale, radius_scale)` returns the dimensions and all three arrays from `initialize_numdisk_model`, in radius-fastest order. The initializer applies the radius and temperature scales in single precision and keeps each azimuth as stored. The standalone reader also accepts singleton axes and empty tables. Camera sampling requires at least two cells per axis and increasing radial and azimuthal bounds.
 
@@ -1214,4 +1237,43 @@ gfortran -fopenmp -I"$upstream" reference/upstream/geodesic_camera.f90 "$upstrea
 work=$(mktemp -d)
 (cd "$work" && /tmp/grtrans-geodesic-camera)
 cmp "$work/geodesic_camera.txt" reference/fixtures/fortran/geodesic_camera.txt
+```
+
+## Per-ray transfer and source conversion
+
+The original `grtrans_driver` was called directly on three nonadjacent pixels of a 4×4 POWERLAW camera with two source cutoffs and two frequencies. The native driver wrote into the second camera group, leaving sentinel values in all unselected pixels and camera groups. For the corresponding sparse Rust images, the two screen coordinates, all four Stokes values and all 19 volume diagnostics matched exactly after single-precision camera storage on Linux. The regression allows relative error below 10⁻⁴ for each nonzero channel and requires exact zeros. Separate surface and camera-storage comparisons cover single-point diagnostics and empty pixels.
+
+The transfer-state fixture exercises 80 allocation and release cycles, including all four solver modes, scalar and polarized intensities, with and without diagnostics, and zero through four samples. The Rust state retains the original sample count separately from the integrated count. Its diagnostic buffer has seven entries on surface rays and nineteen for a volume.
+
+Six source conversions compare both the converted fluid and the values assigned to its emissivity. They cover constant and thermal-tail sources on POWERLAW and SARIAF, FFJET scaling and PHATDISK spectra. The source cutoff, temperature ratio, jet fraction and model-specific inputs were checked at four samples. The largest relative difference in the assigned nonzero values was 1.95×10⁻¹⁶ on Linux. The spectral grid and point-major flux table matched exactly. Simulation-file conversions have separate coverage in the fluid inventory.
+
+To regenerate, build the upstream archive, set `upstream` to its absolute source directory and run from the Rust repository root.
+
+```bash
+work=$(mktemp -d)
+cp reference/upstream/powerlaw_heating.in "$work/inputs.in"
+for routine in per_ray_driver fluid_emission_conversion rad_trans_state; do
+  gfortran -fcheck=all -fopenmp -I"$upstream" "reference/upstream/$routine.f90" "$upstream/libgrtrans.a" -lcfitsio -o "$work/$routine"
+done
+(cd "$work" && ./per_ray_driver && ./fluid_emission_conversion && ./rad_trans_state >rad_trans_state.txt)
+cargo test --release -p grtrans --test per_ray_driver --test fluid_emission_conversion --test rad_trans_state
+```
+
+## Hessenberg factors and Krylov orthogonalization
+
+The Rust `odepack::hessenberg` module exposes the adjacent-pivot LU factorization and solve (DHEFA and DHESL), rectangular QR factorization and least-squares solve (DHEQR and DHELS), and modified Gram–Schmidt with a finite basis window (DORTHOG). The SPIOM and GMRES integrators use the same column updates and orthogonalization. The standalone matrix interfaces use column-major buffers and one-based LU pivots. A QR solve retains the final transformed right-hand-side component. Rust reports singular solves before modifying the right-hand side.
+
+The native fixture exercises orders one through six in five matrix families, with row interchanges, equal-magnitude pivot choices, triangular matrices and singular diagonals. It compares full and incrementally enlarged factors. Across 120 factorizations, 92 nonsingular solves and the retained right-hand sides for singular cases, all 2,930 numerical entries matched exactly on Linux. The test also checks pivots, native status values and unchanged padding. The tolerance is 2×10⁻¹³ times max(1, |reference|). For incremental factorization the native status refers to the new step. An earlier zero diagonal can still make a solve singular.
+
+A second fixture covers 40 orthogonalizations, including windows zero through four, exact zero vectors, tiny and large magnitudes, and two cases where a second projection changes the vector. It checks the residual vector, its norm and the updated coefficient column. It allows relative error of 3×10⁻¹³ plus eight units of the smallest positive subnormal.
+
+To regenerate from the built Fortran archive's `odepack_aux.o`, set `upstream` to its absolute source directory and run from the Rust checkout.
+
+```bash
+work=$(mktemp -d)
+for routine in hessenberg krylov_orthogonalize; do
+  gfortran -fopenmp -fcheck=all "reference/upstream/$routine.f90" "$upstream/odepack_aux.o" -o "$work/$routine"
+  "$work/$routine" > "$work/$routine.txt"
+done
+cargo test --release -p grtrans-transfer --test hessenberg
 ```

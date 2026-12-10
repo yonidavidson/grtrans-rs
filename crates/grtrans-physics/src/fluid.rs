@@ -227,6 +227,43 @@ pub fn calc_gmin(p: f64, theta: &[f64], etas: &[f64]) -> (Vec<f64>, Vec<f64>) {
 }
 
 impl SourceParams {
+    /// Parse the two named source prescriptions used by GRTRANS.
+    pub fn source_type(name: &str) -> Result<i32, String> {
+        match name.trim_end() {
+            "const" => Ok(CONSTANT_SOURCE),
+            "tail" => Ok(TAIL_SOURCE),
+            _ => Err(format!("unsupported source type stype={name:?}")),
+        }
+    }
+
+    /// Allocate the per-point source arrays for a newly sampled ray.
+    pub fn initialize_points(&mut self, count: usize) {
+        self.gmin.resize(count, 0.);
+        self.jetalpha.resize(count, 0.);
+        self.mu.resize(count, 0.);
+    }
+
+    /// Discard per-ray values while retaining the source prescription.
+    pub fn release_points(&mut self) {
+        self.gmin = Vec::new();
+        self.jetalpha = Vec::new();
+        self.mu = Vec::new();
+    }
+
+    /// Apply the source prescription to an already converted plasma in CGS.
+    pub fn assign_plasma(&mut self, density: &[f64], temp: &[f64], nonthermal: &mut [f64]) {
+        assert_eq!(density.len(), temp.len());
+        assert_eq!(density.len(), nonthermal.len());
+        self.initialize_points(density.len());
+        self.jetalpha.fill(self.jetalphaval);
+        self.mu.fill(self.muval);
+        if self.type_ == TAIL_SOURCE {
+            self.gmin = self.assign_tail(density, temp, nonthermal);
+        } else {
+            self.gmin.fill(self.gminval);
+        }
+    }
+
     /// Apply the thermal-to-power-law fit from calcgmin.f90 and the density
     /// normalization from fluid.f90 to a single geodesic.
     pub fn assign_tail(
@@ -329,6 +366,14 @@ pub struct Fluid {
 }
 
 impl Fluid {
+    /// Return the PHATDISK point-major flux samples and their frequencies in double precision.
+    pub fn phatdisk_spectrum(&self) -> (Vec<f64>, Vec<f64>) {
+        (
+            self.fnu.iter().copied().map(f64::from).collect(),
+            self.freq_tab.iter().copied().map(f64::from).collect(),
+        )
+    }
+
     /// KORAL already stores number density per unit Lorentz factor in CGS.
     /// Bins vary fastest within each point, including cells excluded by a disk or jet mask.
     pub fn bin_densities_cgs(&self) -> Vec<f64> {

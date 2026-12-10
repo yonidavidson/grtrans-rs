@@ -151,3 +151,10 @@ pub(super) fn norm_values(x: impl ExactSizeIterator<Item = f64>) -> f64 {
         largest * sum.sqrt()
     }
 }
+
+pub(super) fn dot<const N: usize>(a: &[f64; N], b: &[f64; N]) -> f64 {
+    ddot(N, a, 1, b, 1).expect("unit-stride arrays have N entries")
+}
+pub(super) fn euclidean<const N: usize>(x: &[f64; N]) -> f64 {
+    norm_values(x.iter().copied())
+}

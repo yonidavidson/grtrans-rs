@@ -138,13 +138,20 @@ def read_sources(up: Path, commit: str) -> dict[str, str]:
 DIRECT_CHECKS = {
     "grtrans_program.f90": [("call_grtrans", "crates/grtrans/tests/surface_transfer.rs")],
     "grtrans.f90": [("grtrans_run", "crates/grtrans/tests/surface_transfer.rs")],
-    "grtrans_driver.f90": [("transpol grtrans_compute_intensity", "crates/grtrans/tests/surface_transfer.rs")],
+    "grtrans_driver.f90": [
+        ("grtrans_driver", "crates/grtrans/tests/per_ray_driver.rs"),
+        ("convert_model", "crates/grtrans/tests/fluid_emission_conversion.rs"),
+        ("transpol grtrans_compute_intensity", "crates/grtrans/tests/surface_transfer.rs"),
+    ],
+    "rad_trans.f90": [("initialize_rad_trans del_rad_trans", "crates/grtrans/tests/rad_trans_state.rs")],
     "pgrtrans.f90": [("grtrans_main del_pgrtrans_data", "tests/python/test_pgrtrans_api.py")],
     "camera.f90": [("initialize_raytrace_camera save_raytrace_camera_pixel del_raytrace_camera write_raytrace_camera kwrite_raytrace_camera", "crates/grtrans/tests/camera_storage.rs")],
     "fluid_model_powerlaw.f90": [("init_powerlaw powerlaw_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid_model_sphacc.f90": [("init_sphacc sphacc_vals sphacc_vals%temper sphacc_vals%vel", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid_model_toy.f90": [("init_toy toy_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid.f90": [
+        ("convert_fluid_vars_arr convert_fluidvars_phatdisk assign_source_params_type initialize_source_params "
+         "assign_source_params del_source_params", "crates/grtrans/tests/fluid_emission_conversion.rs"),
         ("convert_fluidvars_koral", "crates/grtrans-physics/tests/koral_plasma.rs"),
         ("scale_sim_units andrew_sigcut convert_fluidvars_harm convert_fluidvars_harm3d convert_fluidvars_harmpi convert_fluidvars_iharm",
          "crates/grtrans-physics/tests/harm_plasma.rs"),
@@ -243,6 +250,7 @@ DIRECT_CHECKS = {
         ("geokerr", "crates/grtrans-geodesics/tests/geokerr_fixture.rs"),
     ],
     "opkda1.f": [
+        ("dhefa dhesl dheqr dhels dorthog", "crates/grtrans-transfer/tests/hessenberg.rs"),
         ("dewset dvnorm dmnorm dfnorm dbnorm", "crates/grtrans-transfer/tests/odepack_norms.rs"),
         ("dcfode dintdy", "crates/grtrans-transfer/tests/odepack_history.rs"),
         ("dainvg daigbt", "crates/grtrans-transfer/tests/fixed_initial_derivative.rs"),
@@ -312,11 +320,13 @@ DIRECT_CHECKS = {
          "geokerr_wrapper del_geodesic del_geokerr_args", "crates/grtrans/tests/geodesic_camera.rs"),
     ],
     "emis.f90": [
+        ("interpemis brememisheroic emis_model_bins", "crates/grtrans-physics/tests/emission_tables.rs"),
         ("calc_emissivity polsynchemis_wrapper lambda", "crates/grtrans-physics/tests/emis_dispatch.rs"),
         ("brememisgray select_emissivity_values", "crates/grtrans-physics/tests/emis_historical.rs"),
         ("rotate_emis invariant_emis invariant_intensity calc_opt_depth", "crates/grtrans/tests/emis_frames.rs"),
     ],
-    "emis_old.f90": [("interpemis select_emissivity_values calc_emissivity rotate_emis invariant_emis "
+    "emis_old.f90": [("interpemis_noabs", "crates/grtrans-physics/tests/emission_tables.rs"),
+                     ("interpemis polsynchemis_wrapper lambda select_emissivity_values calc_emissivity rotate_emis invariant_emis "
                       "invariant_intensity calc_opt_depth emis_model_synchth","crates/grtrans-physics/tests/emis_historical.rs")],
 }
 
@@ -341,7 +351,7 @@ DIRECT_CHECKS["fluid.f90"].append((
 DIRECT_CHECKS["fluid_model_ffjet.f90"].append(("init_ffjet_data del_ffjet_data initialize_ffjet_model ffjet_vals", "crates/grtrans-physics/tests/ffjet_profiles.rs"))
 DIRECT_CHECKS["fluid_model_phatdisk.f90"].append(("init_phatdisk phatdisk_vals del_phatdisk", "crates/grtrans-physics/tests/phatdisk_profiles.rs"))
 DIRECT_CHECKS["fluid_model_thindisk.f90"].append(("init_thindisk thindisk_vals", "crates/grtrans-physics/tests/phatdisk_profiles.rs"))
-DIRECT_CHECKS["fluid_model_numdisk.f90"].append(("initialize_numdisk_model numdisk_vals", "crates/grtrans-physics/tests/numdisk_table.rs"))
+DIRECT_CHECKS["fluid_model_numdisk.f90"].append(("initialize_numdisk_model numdisk_vals init_numdisk_data del_numdisk_data", "crates/grtrans-physics/tests/numdisk_table.rs"))
 for module in ("fluid_model_mb09.f90", "fluid_model_thickdisk.f90"):
     DIRECT_CHECKS[module].append(("read_mb09_grid_file", "crates/grtrans-physics/tests/mckinney_grid.rs"))
 DIRECT_CHECKS["fluid_model_mb09.f90"].append((
@@ -380,6 +390,16 @@ fits_procedures = (
 )
 for module, extras in (("fits.f90", " aftpkyj aftpkyd aftpkys"), ("fits_prealwin_07102014.f90", "")):
     DIRECT_CHECKS[module] = [(fits_procedures + extras, "crates/grtrans-io/tests/fits_images.rs")]
+
+
+# Entire routines for which the pinned source specifies no return value.
+# Partially defined routines stay in the reference-test inventory with their limits.
+UNDEFINED_RESULTS = {
+    "fluid_model_iharm.f90": {
+        "findx2iharm": ("The scalar overload never assigns its result. "
+                        "The array overload and the active MKS/MMKS residuals have individual tests."),
+    },
+}
 
 
 # Match definitions in both fixed- and free-form GRTRANS sources. Interface
@@ -426,8 +446,9 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
              "An entry under further review may already run through a camera or module regression. "
              "Individual tests cover the cases described in the linked test and porting matrix.", ""]
     reconciled = 0
+    undefined_count = 0
     categories = {file: label for label, files in CATEGORIES for file in files}
-    coverage = {label: [0, 0] for label, _ in CATEGORIES}
+    coverage = {label: [0, 0, 0] for label, _ in CATEGORIES}
     for source, procedures in routines.items():
         index = dict(procedures)
         if len(index) != len(procedures):
@@ -448,28 +469,46 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
             checked.update(members)
         reconciled += len(checked)
         area = categories.get(source, "Other Fortran sources")
-        totals = coverage.setdefault(area, [0, 0])
+        undefined = UNDEFINED_RESULTS.get(source, {})
+        if not undefined.keys() <= index.keys() or checked.intersection(undefined):
+            raise ValueError(f"invalid undefined-result mapping in {source}")
+        for name, reason in undefined.items():
+            # These specific functions consist only of REAL declarations and comments.
+            # A new executable statement, including a call or branch, needs review.
+            for line in sources[source].splitlines()[index[name]:]:
+                statement = line.partition("!")[0].strip().lower()
+                if statement.startswith("end function"):
+                    break
+                if statement and not re.fullmatch(r"real\(kind=8\)\s*,?[^=]*::[a-z0-9_ ,]+", statement):
+                    raise ValueError(f"review undefined-result classification for {source}:{name}")
+            else:
+                raise ValueError(f"missing end of {source}:{name}")
+            lines.extend([f"Upstream result undefined for {link(name)}. {reason}", ""])
+        undefined_count += len(undefined)
+        totals = coverage.setdefault(area, [0, 0, 0])
         totals[0] += len(procedures)
         totals[1] += len(checked)
-        remaining = [n for n in index if n not in checked]
+        totals[2] += len(undefined)
+        remaining = [n for n in index if n not in checked and n not in undefined]
         if remaining:
             lines.extend(["Individual evidence under review", "", ", ".join(map(link, remaining)), ""])
         elif not index:
             includes = re.findall(r"""^\s*include\s+['"]([^'"]+)['"]""", sources[source], re.I | re.M)
             lines.extend(["Build unit including " + ", ".join(f"`{v}`" for v in includes) + ".", ""])
         lines.extend(["</details>", ""])
-    if missing := DIRECT_CHECKS.keys() - routines.keys():
+    if missing := (DIRECT_CHECKS.keys() | UNDEFINED_RESULTS.keys()) - routines.keys():
         raise ValueError(f"sources missing from checkout: {sorted(missing)}")
     lines.extend([f"The inventory links individual reference checks for {reconciled} of {count} definitions. "
                   "The README lists scientific feature coverage.", ""])
     summary = (f"The source audit covers {count} definitions in {len(routines)} Fortran files. "
                f"{reconciled} have individual reference checks linked in the inventory. "
-               f"{count-reconciled} still need individual checks.")
-    table = ["| Source area | Definitions | Individually checked | Still to check |",
-             "| --- | ---: | ---: | ---: |"]
-    for area, (total, covered) in coverage.items():
+               f"The upstream result is undefined for {undefined_count}. "
+               f"{count-reconciled-undefined_count} still need individual checks.")
+    table = ["| Source area | Definitions | Individually checked | Upstream result undefined | Still to check |",
+             "| --- | ---: | ---: | ---: | ---: |"]
+    for area, (total, covered, undefined) in coverage.items():
         if total:
-            table.append(f"| {area} | {total} | {covered} | {total-covered} |")
+            table.append(f"| {area} | {total} | {covered} | {undefined} | {total-covered-undefined} |")
     return lines, summary + "\n\n" + "\n".join(table)
 
 

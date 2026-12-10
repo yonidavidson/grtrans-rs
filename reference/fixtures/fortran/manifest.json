@@ -19,6 +19,9 @@
     "brems_gray.txt": {
       "sha256": "fd988351e4f436f2461e3bdce4f58be35f13062e7c203a5eef95c05fd7ca3ddf"
     },
+    "brems_heroic.txt": {
+      "sha256": "8d1272aef7cd8cd0611746e5f99937d2720f7a5df0e6710f3a2f41c5c922c265"
+    },
     "cadence_harmpi.txt": {
       "sha256": "c408ac5a32c3b39e61f5c96981673aceca68ae4f7dc76e1f9335f0daf45f935e"
     },
@@ -83,7 +86,16 @@
       "sha256": "5e1d6a1fb494dce6c2d0607543250b0747a3f556644b4d81a75cc662cbcf63d1"
     },
     "emis_historical.txt": {
-      "sha256": "61ffc07a5f7b5497ec921d13c447ce14da5f6fa324b76d274340ae7d4723f735"
+      "sha256": "6ba987d6724397737084275534ef812745add46e3a370cc83010bb8ccc8d0b4d"
+    },
+    "emission_bins.txt": {
+      "sha256": "d2a6eb0af7fba8380c15325f94a34387500510f078191fe10995bc9e94d9004c"
+    },
+    "emission_tables.txt": {
+      "sha256": "7a3274e659ce08eea1b166b48cca2068a4e796782d11e06afad97ff24e2426c0"
+    },
+    "emission_tables_old.txt": {
+      "sha256": "442655083fb8d18f3ebfb1fa769b907fb8e8f19b820cc7fdf68a539f8f7ba8bb"
     },
     "ffjet_big_split.dat": {
       "sha256": "35f374fe1fd0141c473f4f24634e54d4c9f76b37c18b75bfde0f9b2fa77b38bd"
@@ -102,6 +114,9 @@
     },
     "fits_readback.txt": {
       "sha256": "8776469783a41b42ee29ed4e3d1193f250c2d0aca9ea25404df2d3b30a54aa1e"
+    },
+    "fluid_emission_conversion.txt": {
+      "sha256": "88940b54d5fc5b04847de32367818aaf3ab6805c07e17e18cb9d39dbd62017c8"
     },
     "fluid_planes.txt": {
       "sha256": "5723624fc5b729cdc37789ae8bb94352cd1f23874a87a3bba93113b29025bf84"
@@ -256,6 +271,9 @@
     "harmpi_window.txt": {
       "sha256": "d62ee0a156b8ba15d7ed47b760f0232343d89544acaa20ae1100cc7c13bd6149"
     },
+    "hessenberg.txt": {
+      "sha256": "813475d1ed9a4ca8776a38f943ff6d65b6a981fcd7f3f9a7621a0cae972ea278"
+    },
     "hotspot_fluid.txt": {
       "sha256": "59285e835cdedb215186bceb293e5e0947fd50b5ff4ffef983d154a3658cd688"
     },
@@ -397,6 +415,9 @@
     "krylov_functional_change.txt": {
       "sha256": "48597808aeac76769240ac548c51e8d8728ee7016f5e774657c421d71120e4ca"
     },
+    "krylov_orthogonalize.txt": {
+      "sha256": "737976e7306af9a2ece79871734ba91b9c97992eefbfed73a49619824ca2025d"
+    },
     "krylov_reductions.txt": {
       "sha256": "982f0416a73c4d57c8ddc01fcec5ce3ff8ab9dcc3dfb431acea9c78f71a39341"
     },
@@ -466,6 +487,9 @@
     "numdisk_samples.txt": {
       "sha256": "c3251df3d33bff479c874d72f7d6c73bc33c39dd71d7dfa5930f55d2ed7d272d"
     },
+    "numdisk_storage.txt": {
+      "sha256": "cfef14eba8b295c2eb93183cfdcc958eecf9d49cde06d73806a15d15d7f5a987"
+    },
     "numdisk_table.txt": {
       "sha256": "fe49b99b32eed60d64e1418d7d14cf576c34e5da6cb9749e7b80a6ec9121b72a"
     },
@@ -499,6 +523,9 @@
     "odepack_session.txt": {
       "sha256": "66025526a5c6a15e92a33965576e7c3a02e3d347c3116dd8ba62934a2ed2dd91"
     },
+    "per_ray_driver.txt": {
+      "sha256": "8b7ad1a6619813d251fc9b6b085a9441fdc295e3045142548027178773712e12"
+    },
     "phatdisk_profiles.txt": {
       "sha256": "c32a2bd0dcd798d405c3085e672ff680d652f1e9921fc88b7a75e7a944391fdd"
     },
@@ -531,6 +558,9 @@
     },
     "python_transfer_session.txt": {
       "sha256": "b7bfe16d2e9e65fa546df92037ce87159e8beafd20d0741d97ec7427c288876f"
+    },
+    "rad_trans_state.txt": {
+      "sha256": "4da3b2ee5068d0f1a67e1ea85c2519607acd33caafd3882ce517f9cb789f99a1"
     },
     "sariaf_scalar_solvers.txt": {
       "sha256": "89f0e778af87a2cc21d15fd1a8dafd086fc0bf58435601638fd79aaa36abdef5"
