@@ -1312,3 +1312,27 @@ gfortran -fcheck=all -fopenmp -I"$upstream" "$repo/reference/upstream/fluid_argu
 ./args
 cmp fluid_arguments.txt "$repo/reference/fixtures/fortran/fluid_arguments.txt"
 ```
+
+## Disk and jet fluid samplers
+
+The native driver compares the array dispatcher to the standalone NUMDISK, PHATDISK and FFJET samplers at six off-axis points and three spins (−0.375, 0 and 0.65625). The two native entry points returned identical fields. The Rust comparison uses each model’s dispatch path and checks the two four-vectors and their ten stored metric components. NUMDISK adds disk temperature, PHATDISK adds the flux at five frequencies, and FFJET adds density, pressure and magnetic magnitude. The distributed NUMDISK table and the generated five-by-five FFJET grid are checked-in inputs. The jet file has no pressure column. This reference sets its in-memory pressure array to zero, as in the Rust reader. [Native program](../reference/upstream/tabulated_fluid_samples.f90) · [Input grids](../reference/fixtures/) · [Native samples](../reference/fixtures/fortran/tabulated_fluid_samples.txt) · [Rust regression](../crates/grtrans-physics/tests/tabulated_fluid_samples.rs)
+
+| Largest difference on x86-64 Linux | NUMDISK | PHATDISK | FFJET |
+| --- | ---: | ---: | ---: |
+| Temperature or plasma primitives | 0 | — | 1.79×10⁻⁷ |
+| Four-vector components | 1.73×10⁻⁸ | 1.60×10⁻⁸ | 8.95×10⁻⁸ |
+| Metric components | 1.37×10⁻⁷ | 1.37×10⁻⁷ | 1.37×10⁻⁷ |
+| Tabulated flux | — | 1.50×10⁻⁶ | — |
+
+The flux error is scaled by the larger of the native magnitude and 10⁻³⁵. All other errors are scaled by the larger of the native magnitude and one. The radius and angle passed to the velocity metric are single precision. The polarization vector carries its own double-precision metric. Keeping that metric reduced the maximum PHATDISK polarization metric error below 4.38×10⁻¹⁶. The original PHATDISK optional-argument camera initializer passes an undefined filename to the thin-disk reader and omits grid allocation. The reference uses an explicit file with the same thin-disk and PHATDISK parameters, then calls the original sampler.
+
+To reproduce, set `repo` and `upstream` to absolute paths to this repository and a built GRTRANS c76cb11. From a writable directory run the following on little-endian Linux.
+
+```sh
+cp "$repo/reference/fixtures/numdisk/phatdiskm8st25.bin" disk.bin
+cp "$repo/reference/fixtures/fortran/ffjet_little.dat" jet.dat
+gfortran -fcheck=all -fopenmp -I"$upstream" "$repo/reference/upstream/tabulated_fluid_samples.f90" \
+  "$upstream/libgrtrans.a" -lcfitsio -o samples
+./samples
+(cd "$repo" && cargo test --release -p grtrans-physics --test tabulated_fluid_samples -- --nocapture)
+```

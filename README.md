@@ -16,7 +16,7 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 ### Source coverage
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 604 have individual reference checks linked in the inventory. 1 has no defined upstream result. 122 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 607 have individual reference checks linked in the inventory. 1 has no defined upstream result. 119 still need individual checks.
 
 | Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
 | --- | ---: | ---: | ---: | ---: |
@@ -24,7 +24,7 @@ The source audit covers 727 definitions in 59 Fortran files. 604 have individual
 | Geodesics | 52 | 52 | 0 | 0 |
 | Emissivity | 83 | 66 | 0 | 17 |
 | Radiative transfer | 133 | 84 | 0 | 49 |
-| Fluid models | 266 | 209 | 1 | 56 |
+| Fluid models | 266 | 212 | 1 | 53 |
 | Driver, IO, program | 47 | 47 | 0 | 0 |
 | Fortran tests | 4 | 4 | 0 | 0 |
 <!-- fortran-inventory:end -->
@@ -58,6 +58,7 @@ A camera test exercises several routines together. The count above tracks indivi
 | --- | --- | --- |
 | FFJET snapshot reader and local plasma | Both byte orders, including split sequential records | The reader preserves both auxiliary arrays. At 36 locations across three spins, all 1,116 comparisons of plasma quantities, four-vectors and their metrics matched the bounds-checked Fortran build on Linux. On the distributed jet dump the four-Stokes image error was 3.70×10⁻⁵. [File layout, pressure convention and test domain](docs/PORTING_MATRIX.md#ffjet-snapshot-and-local-plasma) |
 | Local plasma conversion and POWERLAW heating | Nine model converters compared | All 1,008 defined density, nonthermal density, magnetic field and temperature values matched Fortran on Linux. A 4×4 POWERLAW camera with `gmin=8` matched Stokes I and Q exactly on Linux. Across twelve combinations of `gmin` and `fbeta`, the largest relative error in any Stokes component was 2.46×10⁻⁴. [Inputs and original heating convention](docs/PORTING_MATRIX.md#local-plasma-conversion-and-powerlaw-heating) |
+| NUMDISK, PHATDISK and FFJET fluid samplers | Compared at six locations and three spins | All 360 components of the two disk polarization metrics agreed within 4.38×10⁻¹⁶ scaled error. The largest relative difference in the PHATDISK flux samples was 1.50×10⁻⁶. The comparison uses a shipped disk table, the original file-based PHATDISK initializer and a generated jet grid. [Sampled fields and reproduction](docs/PORTING_MATRIX.md#disk-and-jet-fluid-samplers) |
 | PHATDISK and its thin-disk temperature profile | Three spins compared against the original | All 232 flux-table entries and 432 interpolated fluxes matched the bounds-checked Linux Fortran build, including the high-frequency tail. The reference includes the radial and frequency grids, temperatures and angular velocities. [Inputs, tolerances and camera checks](docs/PORTING_MATRIX.md#phatdisk-local-flux-tables) |
 | Analytic and bundled models | Tested for specific configurations | THINDISK, FFJET, SPHACC, POWERLAW, SARIAF, PHATDISK, HOTSPOT, SCHNITTMAN and TOY have fixtures. Some upstream calculations require documented choices for undefined values. |
 | Fluid samples for THINDISK, POWERLAW, SARIAF, TOY and SPHACC | Compared at six locations and three black hole spins | The array dispatcher and each standalone sampler reproduced the defined density, temperature, velocity and magnetic field values within a scaled difference of 5.95×10⁻⁷ on Linux. All sampled SPHACC fields matched exactly. Upstream leaves the TOY magnetic four-vector undefined. [Sampled fields, error measure and exclusions](docs/PORTING_MATRIX.md#analytic-fluid-sampling-and-lifecycle) |

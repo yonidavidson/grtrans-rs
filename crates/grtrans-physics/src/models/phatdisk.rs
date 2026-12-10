@@ -13,7 +13,7 @@ use grtrans_core::interpolate::get_weight_f32;
 use grtrans_core::kerr::{blmetric_cov_f32, calc_polvec};
 
 use crate::fluid::Fluid;
-use crate::models::thindisk::{thindisk_vals, ThindiskState};
+use crate::models::thindisk::{disk_velocity, thindisk_vals, ThindiskState};
 
 /// Upstream module state (namelist parameters + computed tables).
 #[derive(Clone, Debug)]
@@ -194,15 +194,7 @@ pub fn get_phatdisk_fluidvars(
     for (i, x) in x0.iter().enumerate() {
         let th = x.data[2] as f32;
         let metric = blmetric_cov_f32(rr[i], th, a);
-        let m = &metric.0;
-        let om = omega[i] as f64;
-        let u0 = (-1.0 / (m[0] + 2.0 * m[3] * om + m[9] * om * om)).sqrt();
-        f.u[i].data[0] = u0;
-        f.u[i].data[1] = 0.0;
-        f.u[i].data[2] = 0.0;
-        f.u[i].data[3] = om * u0;
-        f.u[i].assign_metric(metric);
-        f.b[i] = calc_polvec(x.data[1], x.data[2].cos(), &k0[i], a as f64, 0.0);
-        f.b[i].assign_metric(metric);
+        f.u[i] = disk_velocity(metric, omega[i]);
+        f.b[i] = calc_polvec(x.data[1], x.data[2].cos(), &k0[i], f64::from(a), 0.0);
     }
 }

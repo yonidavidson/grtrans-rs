@@ -643,6 +643,9 @@
     "synchrotron_fits.txt": {
       "sha256": "7ddeac026b2858599d6bc46ba0d78507b39b412ab38648e9f47825ab10d6b879"
     },
+    "tabulated_fluid_samples.txt": {
+      "sha256": "d9b8c01eff90ffaabc402a49675bd9c1c3477cf83fbc2283c3749a697899f6be"
+    },
     "test_angular_integrals.txt": {
       "sha256": "4837955ff618055c1e3e99cadeb985c7448c58c0feb64dd7373de01c55edb367"
     },

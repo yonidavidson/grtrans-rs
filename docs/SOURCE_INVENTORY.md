@@ -276,6 +276,10 @@ Compared by [fits_images.rs](../crates/grtrans-io/tests/fits_images.rs)
 
 <details><summary>fluid.f90 (56 definitions)</summary>
 
+Compared by [tabulated_fluid_samples.rs](../crates/grtrans-physics/tests/tabulated_fluid_samples.rs)
+
+[`get_numdisk_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L622), [`get_phat_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L654), [`get_ffjet_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L679)
+
 Compared by [fluid_arguments.rs](../crates/grtrans/tests/fluid_arguments.rs)
 
 [`assign_fluid_args`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L134)
@@ -310,7 +314,7 @@ Compared by [analytic_conversions.rs](../crates/grtrans-physics/tests/analytic_c
 
 Individual evidence under review
 
-[`advance_fluid_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L245), [`get_numdisk_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L622), [`get_phat_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L654), [`get_ffjet_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L679), [`get_harm_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L689), [`get_harm3d_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L699), [`get_harmpi_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L709), [`get_iharm_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L718), [`get_thickdisk_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L727), [`get_mb09_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L737), [`get_koral_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L747), [`get_koral3d_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L755)
+[`advance_fluid_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L245), [`get_harm_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L689), [`get_harm3d_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L699), [`get_harmpi_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L709), [`get_iharm_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L718), [`get_thickdisk_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L727), [`get_mb09_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L737), [`get_koral_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L747), [`get_koral3d_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L755)
 
 </details>
 
@@ -1036,5 +1040,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 604 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 607 of 727 definitions. The README lists scientific feature coverage.
 

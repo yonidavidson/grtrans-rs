@@ -150,6 +150,7 @@ DIRECT_CHECKS = {
     "fluid_model_sphacc.f90": [("init_sphacc sphacc_vals sphacc_vals%temper sphacc_vals%vel", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid_model_toy.f90": [("init_toy toy_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid.f90": [
+        ("get_numdisk_fluidvars get_phat_fluidvars get_ffjet_fluidvars", "crates/grtrans-physics/tests/tabulated_fluid_samples.rs"),
         ("assign_fluid_args", "crates/grtrans/tests/fluid_arguments.rs"),
         ("initialize_fluid_model del_fluid_model load_fluid_model unload_fluid_model "
          "get_fluid_vars_single get_fluid_vars_arr get_thindisk_fluidvars get_powerlaw_fluidvars "
