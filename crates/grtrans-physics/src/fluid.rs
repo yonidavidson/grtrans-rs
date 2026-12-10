@@ -174,19 +174,14 @@ pub struct SourceParams {
 pub const CONSTANT_SOURCE: i32 = 0;
 pub const TAIL_SOURCE: i32 = 1;
 
-impl SourceParams {
-    /// Apply the thermal-to-power-law fit from calcgmin.f90 and the density
-    /// normalization from fluid.f90 to a single geodesic.
-    pub fn assign_tail(
-        &self,
-        density: &[f64],
-        temperature: &[f64],
-        nonthermal: &mut [f64],
-    ) -> Vec<f64> {
-        use grtrans_core::constants::{C, K, M};
-        let eta = self.jetalphaval;
+struct TailFit {
+    linear: f64,
+    inverse: f64,
+}
+impl TailFit {
+    fn new(p: f64, eta: f64) -> Self {
         // The fit coefficients are default REAL literals widened to double in Fortran.
-        let (linear, inverse) = if self.p2 == 3.5 {
+        let (linear, inverse) = if p == 3.5 {
             let sinusoid = 0.121815691108_f32 as f64;
             // c76cb11 assigns the linear sine coefficients twice and leaves
             // the inverse sine coefficients undefined. Use zero for that term.
@@ -206,24 +201,52 @@ impl SourceParams {
                         * (eta * (-16.8034428_f32 as f64) + 3.72208398_f32 as f64).sin(),
             )
         };
+        Self { linear, inverse }
+    }
+    fn evaluate(&self, p: f64, theta: f64, eta: f64) -> (f64, f64) {
+        let sqrt2 = std::f64::consts::SQRT_2;
+        let raw = (theta * self.linear + self.inverse).max(1.0);
+        let atheta = theta
+            * (3.0 / sqrt2)
+            * (sqrt2.ln()
+                * (0.52624783_f32 as f64 * (theta / 0.5668090982352612_f32 as f64).ln()).tanh())
+            .exp();
+        let fraction = eta * atheta * ((p - 2.0) / (p - 1.0)) * raw.powf(p - 2.0);
+        (raw, fraction)
+    }
+}
+
+/// Standalone calcgmin.f90 fit. Each temperature can have its own energy fraction.
+pub fn calc_gmin(p: f64, theta: &[f64], etas: &[f64]) -> (Vec<f64>, Vec<f64>) {
+    assert_eq!(theta.len(), etas.len());
+    theta
+        .iter()
+        .zip(etas)
+        .map(|(&t, &eta)| TailFit::new(p, eta).evaluate(p, t, eta))
+        .unzip()
+}
+
+impl SourceParams {
+    /// Apply the thermal-to-power-law fit from calcgmin.f90 and the density
+    /// normalization from fluid.f90 to a single geodesic.
+    pub fn assign_tail(
+        &self,
+        density: &[f64],
+        temperature: &[f64],
+        nonthermal: &mut [f64],
+    ) -> Vec<f64> {
+        use grtrans_core::constants::{C, K, M};
+        let eta = self.jetalphaval;
+        let fit = TailFit::new(self.p2, eta);
         assert_eq!(density.len(), temperature.len());
         assert_eq!(density.len(), nonthermal.len());
-        let sqrt2 = std::f64::consts::SQRT_2;
         temperature
             .iter()
             .zip(density)
             .zip(nonthermal)
             .map(|((&temp, &n), nth)| {
                 let theta = self.muval * K * temp / M / C / C;
-                let raw = (theta * linear + inverse).max(1.0);
-                let atheta = theta
-                    * (3.0 / sqrt2)
-                    * (sqrt2.ln()
-                        * (0.52624783_f32 as f64 * (theta / 0.5668090982352612_f32 as f64).ln())
-                            .tanh())
-                    .exp();
-                let fraction =
-                    eta * atheta * ((self.p2 - 2.0) / (self.p2 - 1.0)) * raw.powf(self.p2 - 2.0);
+                let (raw, fraction) = fit.evaluate(self.p2, theta, eta);
                 let (gmin, correction) = if raw <= self.gmax {
                     (raw, 1.0)
                 } else {

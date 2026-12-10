@@ -184,6 +184,9 @@
     "odepack_session.txt": {
       "sha256": "66025526a5c6a15e92a33965576e7c3a02e3d347c3116dd8ba62934a2ed2dd91"
     },
+    "python_electrons.txt": {
+      "sha256": "d8338586a29159a7c88b9306f9f96908912a5368b27866c4db9e3111effc6bfa"
+    },
     "sariaf_scalar_solvers.txt": {
       "sha256": "89f0e778af87a2cc21d15fd1a8dafd086fc0bf58435601638fd79aaa36abdef5"
     },
