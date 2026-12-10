@@ -1,11 +1,13 @@
 //! McKinney THICKDISK field-line dumps and simulation grids.
 pub use super::mckinney_grid::CoordinateGrid;
 pub mod diagnostics;
+mod grid;
 use super::{
     mckinney_grid::{CoordinateRecords, Grid, Map},
     snapshot_window::{SnapshotWindow, TimedSnapshot},
 };
 use crate::fluid::{Fluid, FluidArgs, SourceParams};
+pub use grid::{read_grid_dump, DumpFormat, GridDump};
 use grtrans_core::{
     four_vector::FourVector,
     kerr::{blmetric_cov, ksmetric_cov, lnrf_frame_f32, uks2ubl},
@@ -227,16 +229,18 @@ impl Geometry {
         let [nx, ny, _] = g.dims;
         let mut axes: [Vec<f64>; 3] = Default::default();
         let mut physical = Vec::with_capacity(g.count()?);
-        for (i, row) in body.as_chunks::<8>().0.chunks_exact(g.columns).enumerate() {
-            let v = |j: usize| f64::from_le_bytes(row[j]);
+        for (i, point) in
+            grid::binary_coordinates(&body, g.columns, g.count()?, super::ByteOrder::Little)?
+                .enumerate()
+        {
             for (q, j) in [i % nx, i / nx % ny, i / nx / ny].into_iter().enumerate() {
                 if j == axes[q].len() {
-                    axes[q].push(v(3 + q));
-                } else if axes[q][j] != v(3 + q) {
+                    axes[q].push(point[q]);
+                } else if axes[q][j] != point[q] {
                     return Err(format!("inconsistent THICKDISK grid axis {q}"));
                 }
             }
-            physical.push([v(6), v(8)]);
+            physical.push([point[3], point[5]]);
         }
         let grid = Grid::from_axes(axes, g.count()?, map).map_err(|e| e.to_string())?;
         Ok(Self {
