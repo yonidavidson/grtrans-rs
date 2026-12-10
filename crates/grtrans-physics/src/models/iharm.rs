@@ -1,13 +1,14 @@
 //! The flat IHARM export read by fluid_model_iharm.f90 in c76cb11.
 use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
+use super::ByteOrder;
 use crate::fluid::{Fluid, FluidArgs};
 use grtrans_core::constants::PI;
 use grtrans_core::formatted::read_real_prefix;
 use grtrans_core::four_vector::FourVector;
-use grtrans_core::kerr::{bl2ks_phi, lnrf_frame_f32, uks2ubl};
+use grtrans_core::kerr::{bl2ks_phi, blmetric_cov_f32, lnrf_frame_f32, uks2ubl};
 use grtrans_core::math::zbrent;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{self, BufRead, BufReader, Read};
 
 /// The original 17-field flat-export header, with two unit scales when radiation is enabled.
 #[derive(Debug, Clone)]
@@ -36,6 +37,18 @@ pub struct GridPoint {
     pub radius: f32,
     pub theta: f32,
     pub phi: f32,
+}
+
+/// One cell from the standalone IHARM flat export. The four-vectors carry
+/// the local Boyer–Lindquist metric assigned by read_iharm_data_file.
+#[derive(Clone, Copy, Debug)]
+pub struct SnapshotCell {
+    pub grid: GridPoint,
+    pub density: f32,
+    pub internal_energy: f32,
+    pub velocity: FourVector,
+    pub magnetic: FourVector,
+    pub electron_entropy: Option<f32>,
 }
 
 /// One element of the legacy array overload of findx2iharm. The array
@@ -206,8 +219,58 @@ impl Header {
         [v[0], x1.exp() * v[1], dth1 * v[1] + dth2 * v[2], v[3]]
     }
 
-    fn bl_vector(&self, vals: &[f32], x1: f32, x2: f32, r: f32) -> FourVector {
-        let v = std::array::from_fn(|i| f64::from(vals[i]));
+    /// Read a raw IHARM stream in file order. The exporter writes azimuth
+    /// fastest. Each cell supplies its own coordinates. Like Fortran, the
+    /// standalone reader consumes only the prefix selected by the header.
+    pub fn read_snapshot(&self, bytes: &[u8], order: ByteOrder) -> io::Result<Vec<SnapshotCell>> {
+        let stride = self.cell_bytes();
+        let length = self
+            .size
+            .into_iter()
+            .try_fold(stride, usize::checked_mul)
+            .ok_or_else(|| io::Error::other("IHARM snapshot size overflow"))?;
+        let data = bytes
+            .get(..length)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "truncated IHARM cells"))?;
+        Ok(data
+            .chunks_exact(stride)
+            .map(|raw| self.decode_cell(raw, order))
+            .collect())
+    }
+
+    fn cell_bytes(&self) -> usize {
+        4 * (13 + usize::from(self.electrons))
+    }
+
+    fn decode_cell(&self, raw: &[u8], order: ByteOrder) -> SnapshotCell {
+        let words = raw.as_chunks::<4>().0;
+        let field = |i: usize| order.float32(words[i]);
+        let [x1, x2, x3] = std::array::from_fn(field);
+        let radius = x1.exp();
+        let theta = self.theta(f64::from(x1), f64::from(x2)) as f32;
+        let metric = blmetric_cov_f32(radius, theta, self.spin);
+        let vector = |start: usize| {
+            let v = std::array::from_fn(|i| f64::from(field(start + i)));
+            let mut bl = self.bl_vector(v, x1, x2, radius);
+            bl.metric = metric;
+            bl
+        };
+        SnapshotCell {
+            grid: GridPoint {
+                coordinates: [x1, x2, x3],
+                radius,
+                theta,
+                phi: x3,
+            },
+            density: field(3),
+            internal_energy: field(4),
+            velocity: vector(5),
+            magnetic: vector(9),
+            electron_entropy: self.electrons.then(|| field(13)),
+        }
+    }
+
+    fn bl_vector(&self, v: [f64; 4], x1: f32, x2: f32, r: f32) -> FourVector {
         let ks = if self.mmks {
             self.mmks_vector_to_ks(v, f64::from(x1), f64::from(x2))
         } else {
@@ -228,14 +291,14 @@ impl Snapshot {
     fn read(args: &FluidArgs, h: &Header, index: i32) -> Result<Self, String> {
         let path = format!("{}{index:03}.bin", args.dfile);
         let file = File::open(&path).map_err(|e| format!("IHARM {path}: {e}"))?;
-        let columns = 13 + usize::from(h.electrons);
+        let stride = h.cell_bytes();
         let count = h
             .size
             .into_iter()
             .try_fold(1usize, |p, s| p.checked_mul(s))
             .ok_or("IHARM grid size overflow")?;
         let bytes = count
-            .checked_mul(columns * 4)
+            .checked_mul(stride)
             .ok_or("IHARM file size overflow")?;
         if file.metadata().map_err(|e| e.to_string())?.len() != bytes as u64 {
             return Err(format!(
@@ -250,22 +313,21 @@ impl Snapshot {
             for j in 0..h.size[1] {
                 for k in 0..h.size[2] {
                     reader
-                        .read_exact(&mut raw[..4 * columns])
+                        .read_exact(&mut raw[..stride])
                         .map_err(|e| format!("IHARM {path}: {e}"))?;
-                    let words = raw.as_chunks::<4>().0;
-                    let vals: [f32; 14] = std::array::from_fn(|i| f32::from_le_bytes(words[i]));
+                    let cell = h.decode_cell(&raw[..stride], ByteOrder::Little);
                     for (axis, idx) in [i, j, k].into_iter().enumerate() {
-                        let v = vals[axis];
+                        let v = cell.grid.coordinates[axis];
                         let slot = &mut axes[axis][idx];
                         if !v.is_finite() || (!slot.is_nan() && *slot != v) {
                             return Err(format!("inconsistent IHARM axis {axis} in {path}"));
                         }
                         *slot = v;
                     }
-                    let r = vals[0].exp();
-                    let theta = h.theta(f64::from(vals[0]), f64::from(vals[1])) as f32;
-                    let u = h.bl_vector(&vals[5..9], vals[0], vals[1], r).data;
-                    let b = h.bl_vector(&vals[9..13], vals[0], vals[1], r).data;
+                    let r = cell.grid.radius;
+                    let theta = cell.grid.theta;
+                    let u = cell.velocity.data;
+                    let b = cell.magnetic.data;
                     let (vr, vt, vp) = lnrf_frame_f32(
                         (u[1] / u[0]) as f32,
                         (u[2] / u[0]) as f32,
@@ -275,8 +337,8 @@ impl Snapshot {
                         theta,
                     );
                     cells.push([
-                        vals[3],
-                        vals[4],
+                        cell.density,
+                        cell.internal_energy,
                         u[0] as f32,
                         vr,
                         vt,
@@ -285,7 +347,7 @@ impl Snapshot {
                         b[1] as f32,
                         b[2] as f32,
                         b[3] as f32,
-                        vals[13],
+                        cell.electron_entropy.unwrap_or(0.),
                     ]);
                 }
             }
