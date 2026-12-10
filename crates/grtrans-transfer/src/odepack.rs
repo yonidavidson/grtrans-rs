@@ -1,12 +1,16 @@
-//! ODEPACK DLSODA with dense and banded Jacobians. The time step and order
-//! selection follow ODEPACK's DSTODA (A. C. Hindmarsh and L. R. Petzold).
+//! ODEPACK fixed-method, switching, event and linearly implicit drivers.
+//! Step and order selection follow DSTODE, DSTODA and DSTODI.
 //! See upstream opkdmain.f (driver), opkda1.f (stepper and coefficients),
 //! and opkda2.f (LINPACK). Each ray owns its solver state. Camera calls
 //! use scalar error tolerances, ITASK=4, and an analytic dense Jacobian.
 use std::sync::OnceLock;
 
 mod band;
+mod implicit;
 pub use band::BandMatrix;
+pub use implicit::{
+    ImplicitMatrix, ImplicitSystem, Lsodi, ResidualError, ResidualJacobian, ResidualPurpose,
+};
 mod session;
 pub use session::{dlsode, Lsoda, Lsodar, OdeSession, Options, RootOutput, SolverError, Task};
 
@@ -47,12 +51,13 @@ pub enum Iteration {
 enum Strategy {
     Auto,
     Fixed(Method, Iteration),
+    Implicit(Method),
 }
 impl Strategy {
     fn norm<const N: usize>(self, y: &[f64; N], weights: &[f64; N]) -> f64 {
         match self {
             Self::Auto => norm(y, weights),
-            Self::Fixed(..) => (y
+            Self::Fixed(..) | Self::Implicit(_) => (y
                 .iter()
                 .zip(weights)
                 .map(|(v, w)| (v * w).powi(2))
@@ -279,6 +284,33 @@ struct Stepper<const N: usize> {
     stability_limited: bool,
 }
 
+// The drivers share prediction, step acceptance and order control. DSTODI
+// works with derivative corrections, while DSTODE/DSTODA correct the state.
+trait StepProblem<const N: usize> {
+    fn correct(
+        &self,
+        state: &mut Stepper<N>,
+        weights: &[f64; N],
+        predicted_norm: f64,
+    ) -> Result<Option<([f64; N], f64)>, SolverError>;
+    fn restart(&self, t: f64, y: &[f64; N]) -> [f64; N];
+}
+
+struct Explicit<'a, S>(&'a S);
+impl<const N: usize, S: System<N>> StepProblem<N> for Explicit<'_, S> {
+    fn correct(
+        &self,
+        state: &mut Stepper<N>,
+        weights: &[f64; N],
+        predicted_norm: f64,
+    ) -> Result<Option<([f64; N], f64)>, SolverError> {
+        Ok(state.correct(self.0, weights, predicted_norm))
+    }
+    fn restart(&self, t: f64, y: &[f64; N]) -> [f64; N] {
+        self.0.rhs(t, y)
+    }
+}
+
 impl<const N: usize> Stepper<N> {
     fn new(
         time: f64,
@@ -291,7 +323,7 @@ impl<const N: usize> Stepper<N> {
     ) -> Self {
         let method = match strategy {
             Strategy::Auto => Method::Adams,
-            Strategy::Fixed(m, _) => m,
+            Strategy::Fixed(m, _) | Strategy::Implicit(m) => m,
         };
         let mut history = [[0.0; N]; 13];
         history[0] = initial;
@@ -318,7 +350,7 @@ impl<const N: usize> Stepper<N> {
             bandwidth,
             refresh: matches!(
                 strategy,
-                Strategy::Fixed(_, Iteration::Chord | Iteration::Diagonal)
+                Strategy::Fixed(_, Iteration::Chord | Iteration::Diagonal) | Strategy::Implicit(_)
             ),
             last_jac: 0,
             coefficient_ratio: 0.0,
@@ -487,6 +519,7 @@ impl<const N: usize> Stepper<N> {
         let functional = match self.strategy {
             Strategy::Auto => self.method == Method::Adams,
             Strategy::Fixed(_, iteration) => iteration == Iteration::Functional,
+            Strategy::Implicit(_) => unreachable!("implicit systems use the residual corrector"),
         };
         loop {
             let fresh = !functional && self.refresh;
@@ -649,9 +682,11 @@ impl<const N: usize> Stepper<N> {
         } else {
             0.0
         };
+        let implicit = matches!(self.strategy, Strategy::Implicit(_));
+        let scale = if implicit { self.h } else { 1. };
         let mut up = if failures == 0 && q < limit {
             let change = std::array::from_fn(|i| correction[i] - self.history[limit][i]);
-            let du = self.strategy.norm(&change, weights) / test[2];
+            let du = scale.abs() * self.strategy.norm(&change, weights) / test[2];
             1.0 / (1.4 * du.powf(1.0 / (q + 2) as f64) + 0.0000014)
         } else {
             0.0
@@ -679,7 +714,7 @@ impl<const N: usize> Stepper<N> {
                 self.order_wait = 3;
                 return;
             }
-            let r = table.el[q][q] / (q + 1) as f64;
+            let r = scale * table.el[q][q] / (q + 1) as f64;
             self.history[order] = correction.map(|v| v * r);
         } else {
             if order < q && failures > 0 {
@@ -693,7 +728,7 @@ impl<const N: usize> Stepper<N> {
                 return;
             }
             if failures >= 2 {
-                ratio = ratio.min(0.2);
+                ratio = ratio.min(if implicit { 0.1 } else { 0.2 });
             }
         }
         self.set_order(order);
@@ -703,7 +738,11 @@ impl<const N: usize> Stepper<N> {
         }
     }
 
-    fn step(&mut self, system: &impl System<N>, weights: &[f64; N]) -> bool {
+    fn step(
+        &mut self,
+        problem: &impl StepProblem<N>,
+        weights: &[f64; N],
+    ) -> Result<(), SolverError> {
         let start = self.time;
         let mut failures = 0;
         let mut convergence_failures = 0;
@@ -713,26 +752,30 @@ impl<const N: usize> Stepper<N> {
             }
             self.time = start + self.h;
             if self.time == start {
-                return false;
+                return Err(SolverError::StepFailed);
             }
             self.predict(false);
             let pnorm = self.strategy.norm(&self.history[0], weights);
-            let Some((correction, error)) = self.correct(system, weights, pnorm) else {
+            let result = problem.correct(self, weights, pnorm);
+            let Ok(Some((correction, error))) = result else {
                 self.time = start;
                 self.predict(true);
+                self.refresh = true;
+                if matches!(result, Err(SolverError::ResidualStop)) {
+                    return Err(SolverError::ResidualStop);
+                }
                 self.growth_limit = 2.0;
                 convergence_failures += 1;
                 if convergence_failures == 10 {
-                    return false;
+                    return Err(result.err().unwrap_or(SolverError::StepFailed));
                 }
-                self.refresh = true;
                 self.rescale(0.25);
                 continue;
             };
             if !error.is_finite() {
                 self.time = start;
                 self.predict(true);
-                return false;
+                return Err(SolverError::StepFailed);
             }
             if error <= 1.0 {
                 self.steps += 1;
@@ -742,8 +785,13 @@ impl<const N: usize> Stepper<N> {
                 let q = self.order;
                 let table = self.method.table();
                 for j in 0..=q {
+                    let coefficient = if matches!(self.strategy, Strategy::Implicit(_)) {
+                        table.el[q][j] * self.h
+                    } else {
+                        table.el[q][j]
+                    };
                     for i in 0..N {
-                        self.history[j][i] += table.el[q][j] * correction[i];
+                        self.history[j][i] += coefficient * correction[i];
                     }
                 }
                 if self.strategy != Strategy::Auto || !self.switch_method(error, pnorm) {
@@ -754,21 +802,26 @@ impl<const N: usize> Stepper<N> {
                         self.history[self.method.max_order()] = correction;
                     }
                 }
-                return true;
+                return Ok(());
             }
             self.time = start;
             self.predict(true);
             failures += 1;
             self.growth_limit = 2.0;
-            if failures < 3 {
+            if matches!(self.strategy, Strategy::Implicit(_)) {
+                if failures == 7 {
+                    return Err(SolverError::StepFailed);
+                }
+                self.select_order(&correction, error, weights, failures);
+            } else if failures < 3 {
                 self.select_order(&correction, error, weights, failures);
             } else {
                 if failures == 10 {
-                    return false;
+                    return Err(SolverError::StepFailed);
                 }
                 self.h *= 0.1;
                 self.rhs_calls += 1;
-                self.history[1] = system.rhs(start, &self.history[0]).map(|v| v * self.h);
+                self.history[1] = problem.restart(start, &self.history[0]).map(|v| v * self.h);
                 self.refresh = true;
                 self.order_wait = 5;
                 self.set_order(1);

@@ -13,6 +13,9 @@
     "dlsode.txt": {
       "sha256": "213f576a80a1e0d0856133194c760cf7ecb8a6984700680273c7e9168e022fa4"
     },
+    "dlsodi.txt": {
+      "sha256": "a0722d3af2d487aacdec331c563f77e53e20a5d52779a90dafdd292632b0f100"
+    },
     "ffjet_pixel6035_geodebug.txt": {
       "sha256": "c6aad7c99ced4f2ced54d89a16d9d10ed758bf95640be306ce1789cbc9bb0c81"
     },
