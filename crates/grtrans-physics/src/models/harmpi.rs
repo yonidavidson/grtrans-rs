@@ -1,5 +1,6 @@
 //! HARMPI full and small dumps from fluid_model_harmpi.f90.
 mod bl3;
+pub mod coordinates;
 mod grid;
 mod header;
 use super::{
@@ -86,9 +87,6 @@ impl Header {
             .try_fold(1usize, usize::checked_mul)
             .ok_or_else(|| "HARMPI grid too large".into())
     }
-    fn theta(&self, x2: f64) -> f64 {
-        PI / 2. * (1. + x2) + (1. - self.slope) * 0.5 * (PI * (1. + x2)).sin()
-    }
     fn derivatives(&self, xyz: &[f32; 6], geometry: Option<&Geometry>) -> [f64; 3] {
         if let Some(bl3) = &self.bl3 {
             return geometry.map_or_else(
@@ -97,8 +95,11 @@ impl Header {
             );
         }
         // c76cb11 passes x1_arr as the radial multiplier to umksh2uks.
-        let dt = (PI / 2. * (1. + (1. - self.slope) * (PI * f64::from(1. + xyz[1])).cos())) as f32;
-        [f64::from(xyz[0]), 0., f64::from(dt)]
+        [
+            f64::from(xyz[0]),
+            0.,
+            coordinates::polar_derivative(xyz[1], self.slope),
+        ]
     }
     fn vector(&self, v: [f64; 4], xyz: &[f32; 6], derivatives: [f64; 3]) -> [f64; 4] {
         let [dr, tx, ty] = derivatives;
@@ -313,18 +314,16 @@ impl Series {
         for (i, p) in ray.iter().enumerate() {
             let s = start.map_or(self.window.newest(), |t| self.window.for_point(p, a, t, 0.));
             let [_, r, theta, ph] = p.data.map(|v| v as f32);
-            let target = f64::from(theta).clamp(0., PI);
             let (x1, x2) = if let Some(bl3) = &self.h.bl3 {
+                let target = f64::from(theta).clamp(0., PI);
                 let r = f64::from(r);
                 (
                     bl3.radial_coordinate(r) as f32,
                     zbrent(|y| target - bl3.theta(y, r), -1., 1., 1e-6) as f32,
                 )
             } else {
-                (
-                    r.ln(),
-                    zbrent(|y| target - self.h.theta(y), -1., 1., 1e-6) as f32,
-                )
+                let [x1, x2, _] = coordinates::grid_coordinates(r, theta, ph, self.h.slope);
+                (x1, x2)
             };
             let phi = (bl2ks_phi(f64::from(r), f64::from(ph), f64::from(a)) as f32)
                 .rem_euclid(std::f32::consts::TAU);
