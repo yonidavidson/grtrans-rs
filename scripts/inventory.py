@@ -286,6 +286,7 @@ for model in ("thindisk", "numdisk", "phatdisk", "hotspot", "schnittman_hotspot"
     DIRECT_CHECKS.setdefault(f"fluid_model_{module}.f90", []).append(
         (f"read_{model}_inputs", "crates/grtrans/tests/model_inputs.rs")
     )
+DIRECT_CHECKS["fluid_model_ffjet.f90"].append(("init_ffjet_data del_ffjet_data initialize_ffjet_model ffjet_vals", "crates/grtrans-physics/tests/ffjet_profiles.rs"))
 DIRECT_CHECKS["fluid_model_phatdisk.f90"].append(("init_phatdisk phatdisk_vals del_phatdisk", "crates/grtrans-physics/tests/phatdisk_profiles.rs"))
 DIRECT_CHECKS["fluid_model_thindisk.f90"].append(("init_thindisk thindisk_vals", "crates/grtrans-physics/tests/phatdisk_profiles.rs"))
 DIRECT_CHECKS["fluid_model_numdisk.f90"].append(("initialize_numdisk_model numdisk_vals", "crates/grtrans-physics/tests/numdisk_table.rs"))

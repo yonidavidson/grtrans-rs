@@ -64,8 +64,17 @@
     "emis_historical.txt": {
       "sha256": "61ffc07a5f7b5497ec921d13c447ce14da5f6fa324b76d274340ae7d4723f735"
     },
+    "ffjet_big_split.dat": {
+      "sha256": "35f374fe1fd0141c473f4f24634e54d4c9f76b37c18b75bfde0f9b2fa77b38bd"
+    },
+    "ffjet_little.dat": {
+      "sha256": "404a4ee52966a84b6d196e6600540e8185c7a77e3ae380bada12aacc41a9dc4c"
+    },
     "ffjet_pixel6035_geodebug.txt": {
       "sha256": "c6aad7c99ced4f2ced54d89a16d9d10ed758bf95640be306ce1789cbc9bb0c81"
+    },
+    "ffjet_profiles.txt": {
+      "sha256": "7cc4fabadb8395bac1fd4d2cbd6e712366e7d261c0b5d7c00ed6ebafba71ab42"
     },
     "fits_images.fits": {
       "sha256": "c32d236440af428507cfd58d8e5559d3644e44778f7e8f3a80075274f1946aee"
