@@ -10,6 +10,7 @@
 //! 6 = pressure; 14-17 = u^t, u^r, u^theta, u^phi (MKS); 22-25 = b^t, b^r,
 //! b^theta, b^phi (MKS); 34 = sqrt(-g).
 
+use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
 use grtrans_core::constants::G as GC;
 use grtrans_core::constants::{C2, K, MP, MSUN, PI};
 use grtrans_core::four_vector::FourVector;
@@ -243,9 +244,7 @@ fn sample_harm(
     let mut u = vec![FourVector::flat([0.0; 4]); npts];
     let mut b = vec![FourVector::flat([0.0; 4]); npts];
 
-    let reference_time = series.and_then(|_| x0.first()).map_or(0.0, |x| {
-        grtrans_core::kerr::bl2ks_time(f64::from(x.data[1] as f32), 0.0, f64::from(a))
-    });
+    let window_time = series.and_then(|s| s.window.reference_time(x0, a).map(|t| (&s.window, t)));
     for i in 0..npts {
         let zr = x0[i].data[1] as f32;
         let theta = x0[i].data[2] as f32;
@@ -298,8 +297,8 @@ fn sample_harm(
         let inside = x1 > uniqx1[0];
         // Upstream computes a fractional time distance, then sets the temporal
         // interpolation weight to zero. Spatial interpolation stays bilinear.
-        let data = series.map_or(data, |series| {
-            series.snapshot_for_point(&x0[i], a, reference_time)
+        let data = window_time.map_or(data, |(window, start)| {
+            window.for_point(&x0[i], a, start, 1e-8)
         });
         let rho_v = bil(get4(&data.rho_arr));
         rho[i] = if inside { rho_v } else { 0.0 };
@@ -357,118 +356,47 @@ pub fn get_harm_fluidvars(data: &HarmData, x0: &[FourVector], a: f32, f: &mut cr
     f.b = b;
 }
 
+impl TimedSnapshot for HarmData {
+    const MODEL: &'static str = "HARM";
+    fn time(&self) -> Option<f64> {
+        Some(self.time)
+    }
+    fn same_grid(&self, other: &Self) -> bool {
+        self.nx1 == other.nx1
+            && self.nx2 == other.nx2
+            && self.x1_arr == other.x1_arr
+            && self.x2_arr == other.x2_arr
+            && self.h == other.h
+            && self.asim == other.asim
+    }
+}
+
 /// Rolling HARM snapshot window, newest first. Cloned ray states share the data.
 #[derive(Clone, Debug)]
 pub struct HarmSeries {
-    frames: Vec<std::sync::Arc<HarmData>>,
+    window: SnapshotWindow<HarmData>,
     prefix: String,
-    index: i32,
-    step: f32,
-    offset: f32,
 }
 
 impl HarmSeries {
     pub fn load(prefix: &str, index: i32, count: i32) -> Result<Self, String> {
-        if count < 1 || index < count - 1 {
-            return Err("HARM requires a positive fnt and nonnegative snapshot indices".into());
-        }
-        let mut window = Self {
-            frames: Vec::new(),
+        let window = SnapshotWindow::load(index, count, |i| Self::read(prefix, i))?;
+        Ok(Self {
+            window,
             prefix: prefix.into(),
-            index,
-            step: 20.0,
-            offset: 0.0,
-        };
-        for k in 0..count {
-            let data = window.read_frame(index - k)?;
-            window.frames.push(data);
-        }
-        window.update_spacing(count as usize)?;
-        Ok(window)
+        })
     }
 
-    fn read_frame(&self, index: i32) -> Result<std::sync::Arc<HarmData>, String> {
-        let path = format!("{}{index:03}", self.prefix);
-        let data = read_harm_snapshot(Path::new(&path))?;
-        if let Some(grid) = self.frames.first() {
-            if grid.nx1 != data.nx1
-                || grid.nx2 != data.nx2
-                || grid.x1_arr != data.x1_arr
-                || grid.x2_arr != data.x2_arr
-                || grid.h != data.h
-                || grid.asim != data.asim
-            {
-                return Err(format!("incompatible HARM snapshot grid in {path}"));
-            }
-        }
-        Ok(std::sync::Arc::new(data))
-    }
-
-    fn update_spacing(&mut self, new_frames: usize) -> Result<(), String> {
-        if new_frames > 1 {
-            self.step = (self.frames[0].time - self.frames[1].time) as f32;
-            if !self.step.is_finite() || self.step <= 0.0 {
-                return Err("HARM dump times must increase with snapshot index".into());
-            }
-        }
-        Ok(())
+    fn read(prefix: &str, index: i32) -> Result<HarmData, String> {
+        read_harm_snapshot(Path::new(&format!("{prefix}{index:03}")))
     }
 
     pub fn advance(&mut self, dt: f64) -> Result<(), String> {
-        if !dt.is_finite() || dt < 0.0 {
-            return Err("HARM dt must be finite and nonnegative".into());
-        }
-        let step = f64::from(self.step);
-        let whole = (dt / step).floor();
-        let offset = (f64::from(self.offset) + dt - whole * step) as f32;
-        let carry = (offset / self.step).floor();
-        let shifts = whole + f64::from(carry);
-        if shifts > f64::from(i32::MAX - self.index) {
-            return Err("HARM snapshot index overflows".into());
-        }
-        let shift = shifts as usize;
-        let index = self.index + shift as i32;
-        let offset = offset - carry * self.step;
-        if shift > 0 {
-            let count = self.frames.len();
-            let new_count = shift.min(count);
-            let mut frames = Vec::with_capacity(count);
-            for i in 0..new_count {
-                frames.push(self.read_frame(index - i as i32)?);
-            }
-            frames.extend_from_slice(&self.frames[..count - new_count]);
-            let mut next = Self {
-                frames,
-                index,
-                offset,
-                prefix: self.prefix.clone(),
-                step: self.step,
-            };
-            next.update_spacing(new_count)?;
-            *self = next;
-        } else {
-            self.offset = offset;
-        }
-        Ok(())
-    }
-
-    fn snapshot_for_point(&self, x: &FourVector, a: f32, start: f64) -> &HarmData {
-        use grtrans_core::kerr::bl2ks_time;
-        let point = &x.data;
-        let time = bl2ks_time(
-            f64::from(point[1] as f32),
-            f64::from(point[0] as f32),
-            f64::from(a),
-        );
-        let elapsed = (time - start) as f32;
-        let delay = (1e-8 - f64::from(elapsed)) as f32;
-        let index = (delay / self.step).floor() as usize;
-        &self.frames[index.min(self.frames.len() - 1)]
+        self.window.advance(dt, |i| Self::read(&self.prefix, i))
     }
 
     pub fn fluid_vars(&self, x: &[FourVector], a: f32, f: &mut crate::fluid::Fluid) {
-        let series = (self.frames.len() > 1).then_some(self);
-        (f.rho, f.p, f.bmag, f.u, f.b) = sample_harm(&self.frames[0], x, a, series);
+        (f.rho, f.p, f.bmag, f.u, f.b) = sample_harm(self.window.newest(), x, a, Some(self));
     }
 }
 

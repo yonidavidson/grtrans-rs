@@ -12,3 +12,5 @@ pub mod schnittman;
 pub mod sphacc;
 pub mod thindisk;
 pub mod toy;
+
+mod snapshot_window;

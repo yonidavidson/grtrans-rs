@@ -5,7 +5,7 @@ import tempfile
 import numpy as np
 
 
-def write_snapshot(directory, field_scale=1.0):
+def write_snapshot(directory, field_scale=1.0, *, index=40, evolving=False):
     # Axisymmetric velocity field with an azimuth-dependent density and field.
     nx, ny, nz = 12, 8, 6
     spin = 0.9375
@@ -22,7 +22,9 @@ def write_snapshot(directory, field_scale=1.0):
     gphiphi = (r**2 + spin**2 + 2 * spin**2 * r * sin2 / sigma) * sin2
     grr = sigma / delta
 
-    vr, omega = -.015, .4 / (r**1.5 + spin)
+    phase = index - 40 if evolving else 0
+    vr = -.015 * (1 + .05 * phase)
+    omega = .4 * (1 + .04 * phase) / (r**1.5 + spin)
     ut = 1 / np.sqrt(-(gtt + 2*gtphi*omega + grr*vr**2 + gphiphi*omega**2))
     ur, uphi = ut*vr, ut*omega
     br = .005 * np.cos(phi)
@@ -34,18 +36,19 @@ def write_snapshot(directory, field_scale=1.0):
     rows[..., :3] = np.indices((nx, ny, nz)).transpose(1, 2, 3, 0)
     rows[..., 3:9] = np.stack((x1, x2, phi, r, theta, phi), axis=-1)
     rows[..., 9] = (1 + .22*np.cos(phi) + .4*x2) * np.exp(-r / 25)
-    rows[..., 10] = rows[..., 9] * .05
+    rows[..., 10] = rows[..., 9] * .05 * (1 + .05 * phase)
+    rows[..., 9] *= 1 + .13 * phase
     # Convert BL four-vectors into the MKS components stored by HARM3D.
     rows[..., 18:22] = np.stack((ut + 2*r/delta*ur, ur/r, np.zeros_like(r),
                                  uphi + spin/delta*ur), axis=-1)
     rows[..., 26:30] = np.stack((bt + 2*r/delta*br, br/r, btheta/np.pi,
                                  bphi + spin/delta*br), axis=-1)
-    rows[..., 26:30] *= field_scale
-    header = " ".join(str(v) for v in [800, nx, ny, nz, x1[0,0,0], x2[0,0,0],
+    rows[..., 26:30] *= field_scale * (1 + .09 * phase)
+    header = " ".join(str(v) for v in [20 * index, nx, ny, nz, x1[0,0,0], x2[0,0,0],
                       phi[0,0,0], x1[1,0,0]-x1[0,0,0], 1/ny, 2*np.pi/nz,
                       spin, 4/3, 0, 1, 0]) + "\n"
     (directory / "header").write_text(header)
-    (directory / "dump040.bin").write_bytes(header.encode() + rows.tobytes())
+    (directory / f"dump{index:03}.bin").write_bytes(header.encode() + rows.tobytes())
 
 
 def check_harm3d(root):
@@ -69,8 +72,26 @@ def check_harm3d(root):
         _, cut, _ = gt.run_image(**{**params, "ename": "RHO", "nvals": 1, "sigcut": 0.0})
         np.testing.assert_array_equal(cut, 0.0)
         path = directory / "dump040.bin"
-        for overrides, message in [({"spin": .4}, "spin"), ({"nt": 2}, "nt=1"),
-                                   ({"fnt": 2}, "fnt=1")]:
+        for index in range(38, 47):
+            write_snapshot(directory, index=index, evolving=True)
+        for count, dt, lookback in [(1, 10, 1), (2, 20, 2), (3, 60, 1)]:
+            fixture = root / f"reference/fixtures/fortran/harm3d_series_{count}_{dt}_{lookback}.txt"
+            # File rows are ordered by frame then pixel. The five columns are density and I,Q,U,V.
+            expected = np.loadtxt(fixture).reshape(3, 16, 5)
+            for mode, channels, ref in [("RHO", 1, expected[:, :, :1]),
+                                        ("POLSYNCHTH", 4, expected[:, :, 1:])]:
+                settings = {**params, "nt": 3, "fnt": count, "dt": dt, "nload": lookback,
+                            "ename": mode, "nvals": channels}
+                _, image, _ = gt.run_image(**settings)
+                assert image.shape == (16, channels, 3)
+                errors = np.abs(image.transpose(2, 0, 1) - ref).sum(axis=1) / np.abs(ref).sum(axis=1)
+                assert np.all(errors < 1e-5), (settings, errors)
+        # The oldest frame must also carry a valid, ordered time when fnt > 1.
+        older = directory / "dump039.bin"
+        header, payload = older.read_bytes().split(b"\n", 1)
+        older.write_bytes(b"810 " + header.split(b" ", 1)[1] + b"\n" + payload)
+        for overrides, message in [({"spin": .4}, "spin"), ({"nt": 3, "dt": -1.0}, "dt"),
+                                   ({"fnt": 2}, "dump times"), ({"fnt": 0}, "positive fnt")]:
             try:
                 gt.run_image(**{**params, **overrides})
             except ValueError as error:

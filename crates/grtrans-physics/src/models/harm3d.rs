@@ -1,4 +1,5 @@
-//! Single-snapshot HARM3D reader for the Chris White binary layout in c76cb11.
+//! HARM3D snapshot reader for the Chris White binary layout in c76cb11.
+use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
 use crate::fluid::{Fluid, FluidArgs, SourceParams};
 use crate::models::{harm::scale_sim_units, powerlaw::monika_e};
 use grtrans_core::constants::{C, G, MP, MSUN, PI};
@@ -11,6 +12,7 @@ use std::io::{BufRead, BufReader, Read, Seek};
 
 #[derive(Clone, Debug)]
 pub struct Snapshot {
+    time: Option<f64>,
     log_r: Vec<f32>,
     x2: Vec<f32>,
     phi: Vec<f32>,
@@ -23,6 +25,10 @@ impl Snapshot {
         if args.nt != 1 {
             return Err("HARM3D currently supports fnt=1".into());
         }
+        Self::read_at(args, spin, args.indf)
+    }
+
+    fn read_at(args: &FluidArgs, spin: f64, index: i32) -> Result<Self, String> {
         let mut header = String::new();
         BufReader::new(File::open(&args.hfile).map_err(|e| format!("HARM3D {}: {e}", args.hfile))?)
             .read_line(&mut header)
@@ -56,7 +62,7 @@ impl Snapshot {
         }
         let a = values[10] as f32;
         let gamma = values[11] as f32;
-        let path = format!("{}{:03}.bin", args.dfile, args.indf);
+        let path = format!("{}{index:03}.bin", args.dfile);
         let mut file =
             BufReader::new(File::open(&path).map_err(|e| format!("HARM3D {path}: {e}"))?);
         // Each stream begins with its own newline-terminated header.
@@ -78,7 +84,18 @@ impl Snapshot {
                 "HARM3D {path}: expected {n} cells of 35 float32 values"
             ));
         }
+        // c76cb11 skips the metadata line on binary reads, leaving tcur
+        // unassigned. The first field is simulation time on the ASCII path.
+        let time = std::str::from_utf8(&line)
+            .ok()
+            .and_then(|s| {
+                s.split(|c: char| c.is_whitespace() || c == ',')
+                    .find(|v| !v.is_empty())
+            })
+            .and_then(|v| v.replace(['D', 'd'], "e").parse::<f64>().ok())
+            .filter(|t| t.is_finite());
         let mut snapshot = Self {
+            time,
             log_r: vec![0.; nx],
             x2: vec![0.; ny],
             phi: vec![0.; nz],
@@ -153,6 +170,17 @@ impl Snapshot {
     }
 
     pub fn fluid_vars(&self, x: &[FourVector], a: f32, f: &mut Fluid) {
+        self.sample(x, a, f, None);
+    }
+
+    fn sample(
+        &self,
+        x: &[FourVector],
+        a: f32,
+        f: &mut Fluid,
+        window: Option<&SnapshotWindow<Self>>,
+    ) {
+        let window_time = window.and_then(|w| w.reference_time(x, a).map(|t| (w, t)));
         let ny = self.x2.len();
         let nz = self.phi.len();
         let lower = |val: f32, axis: &[f32]| {
@@ -193,7 +221,8 @@ impl Snapshot {
                 (r - r0) / (self.log_r[lr + 1].exp() - r0)
             };
             let scale = if damp { 1e-6 } else { 1.0 };
-            let at = |ir: usize, it: usize, ip: usize| &self.cells[(ir * ny + it) * nz + ip];
+            let snapshot = window_time.map_or(self, |(w, start)| w.for_point(point, a, start, 0.0));
+            let at = |ir: usize, it: usize, ip: usize| &snapshot.cells[(ir * ny + it) * nz + ip];
             let mix = |x: f32, y: f32, d: f32| (1.0 - d) * x + d * y;
             let value = |c: usize| {
                 let slice = |ip| {
@@ -227,6 +256,42 @@ impl Snapshot {
             f.b[i].assign_metric(metric);
             f.bmag[i] = (f.b[i].dot(&f.b[i]) as f32).max(0.0).sqrt() * scale;
         }
+    }
+}
+
+impl TimedSnapshot for Snapshot {
+    const MODEL: &'static str = "HARM3D";
+    fn time(&self) -> Option<f64> {
+        self.time
+    }
+    fn same_grid(&self, other: &Self) -> bool {
+        self.log_r == other.log_r && self.x2 == other.x2 && self.phi == other.phi
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Series {
+    window: SnapshotWindow<Snapshot>,
+    args: FluidArgs,
+    spin: f64,
+}
+
+impl Series {
+    pub fn load(args: &FluidArgs, spin: f64) -> Result<Self, String> {
+        let window =
+            SnapshotWindow::load(args.indf, args.nt, |i| Snapshot::read_at(args, spin, i))?;
+        Ok(Self {
+            window,
+            args: args.clone(),
+            spin,
+        })
+    }
+    pub fn advance(&mut self, dt: f64) -> Result<(), String> {
+        self.window
+            .advance(dt, |i| Snapshot::read_at(&self.args, self.spin, i))
+    }
+    pub fn fluid_vars(&self, x: &[FourVector], a: f32, f: &mut Fluid) {
+        self.window.newest().sample(x, a, f, Some(&self.window))
     }
 }
 
