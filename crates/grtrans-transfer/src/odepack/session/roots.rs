@@ -1,6 +1,6 @@
 //! DLSODAR event checking (DRCHEK) and modified secant search (DROOTS).
 use super::{OdeSession, Options, SolverError, Task};
-use crate::odepack::System;
+use crate::odepack::{Explicit, StepProblem, System};
 
 #[derive(Clone, Debug)]
 pub struct RootOutput<const N: usize, const G: usize> {
@@ -62,6 +62,15 @@ impl<const N: usize, const G: usize> Lsodar<N, G> {
         options: Options,
     ) -> Result<Self, SolverError> {
         let solver = OdeSession::new(system, start, y, first_target, rtol, atol, options)?;
+        Self::from_solver(solver, events, start, y)
+    }
+
+    pub(in crate::odepack) fn from_solver(
+        solver: OdeSession<N>,
+        events: &impl Fn(f64, &[f64; N]) -> [f64; G],
+        start: f64,
+        y: [f64; N],
+    ) -> Result<Self, SolverError> {
         let mut calls = 0;
         let mut left = start;
         let mut values = [0.; G];
@@ -183,14 +192,24 @@ impl<const N: usize, const G: usize> Lsodar<N, G> {
         target: f64,
         task: Task,
     ) -> Result<RootOutput<N, G>, SolverError> {
-        let output = self.advance_inner(system, events, target, task)?;
+        self.advance_for(&Explicit(system), events, target, task)
+    }
+
+    pub(in crate::odepack) fn advance_for(
+        &mut self,
+        problem: &impl StepProblem<N>,
+        events: &impl Fn(f64, &[f64; N]) -> [f64; G],
+        target: f64,
+        task: Task,
+    ) -> Result<RootOutput<N, G>, SolverError> {
+        let output = self.advance_inner(problem, events, target, task)?;
         self.last_return = output.time;
         Ok(output)
     }
 
     fn advance_inner(
         &mut self,
-        system: &impl System<N>,
+        problem: &impl StepProblem<N>,
         events: &impl Fn(f64, &[f64; N]) -> [f64; G],
         target: f64,
         task: Task,
@@ -201,7 +220,7 @@ impl<const N: usize, const G: usize> Lsodar<N, G> {
             roots: [false; G],
         };
         if G == 0 {
-            let (t, y) = self.solver.advance(system, target, task)?;
+            let (t, y) = self.solver.advance_problem(problem, target, task)?;
             return Ok(plain(t, y));
         }
         let h = self.solver.state.h;
@@ -264,7 +283,7 @@ impl<const N: usize, const G: usize> Lsodar<N, G> {
                 }
             }
             if !one && (t - target) * sign >= 0. {
-                let (t, y) = self.solver.advance(system, target, task)?;
+                let (t, y) = self.solver.advance_problem(problem, target, task)?;
                 return Ok(plain(t, y));
             }
             if let Some(limit) = barrier {
@@ -278,8 +297,11 @@ impl<const N: usize, const G: usize> Lsodar<N, G> {
             if self.solver.steps() - prior >= self.solver.max_steps {
                 return Err(SolverError::ExcessWork);
             }
-            self.solver
-                .advance(system, target, barrier.map_or(Task::Step, Task::StepBefore))?;
+            self.solver.advance_problem(
+                problem,
+                target,
+                barrier.map_or(Task::Step, Task::StepBefore),
+            )?;
         }
     }
 }

@@ -1,0 +1,142 @@
+//! DLSODKR shares DRCHEK with DLSODAR and DSOLPK with DLSODPK.
+use super::{Equations, KrylovOptions, KrylovStats, KrylovSystem};
+use crate::odepack::{
+    Lsodar, Method, OdeSession, Options, RootOutput, SolverError, Strategy, Task,
+};
+
+#[derive(Clone, Copy, Default)]
+pub(in crate::odepack) struct CorrectorSwitch {
+    pub(super) newton: bool,
+    pub(super) stiffness: f64,
+    pub(super) last_fresh: usize,
+    pub(super) fresh_setups: usize,
+    pub(in crate::odepack) failure: usize,
+    functional_steps: usize,
+}
+impl CorrectorSwitch {
+    pub(in crate::odepack) fn accept_step(&mut self) {
+        if self.newton {
+            if self.stiffness < 1.5 {
+                self.newton = false;
+            }
+        } else {
+            self.functional_steps += 1;
+        }
+    }
+}
+
+/// DLHIN estimates the initial second derivative using forward trial evaluations.
+fn initial_step<const N: usize>(
+    system: &dyn KrylovSystem<N>,
+    start: f64,
+    y: &[f64; N],
+    rhs: &[f64; N],
+    target: f64,
+    atol: &[f64; N],
+    w: &[f64; N],
+) -> (f64, usize) {
+    let distance = target - start;
+    let lower = 100. * (f64::EPSILON * start.abs().max(target.abs()));
+    let mut upper = 0.1 * distance.abs();
+    for i in 0..N {
+        let limit = 0.1 * y[i].abs() + atol[i];
+        if rhs[i].abs() * upper > limit {
+            upper = limit / rhs[i].abs();
+        }
+    }
+    let mut guess = (lower * upper).sqrt();
+    if upper < lower {
+        return (guess.copysign(distance), 0);
+    }
+    for iter in 1..=4 {
+        let trial = std::array::from_fn(|i| y[i] + guess * rhs[i]);
+        let shifted = system.rhs(start + guess, &trial);
+        let second = std::array::from_fn(|i| (shifted[i] - rhs[i]) / guess);
+        let norm = super::linear::norm(&second, w);
+        let mut next = if norm * upper * upper > 2. {
+            (2. / norm).sqrt()
+        } else {
+            (guess * upper).sqrt()
+        };
+        let ratio = next / guess;
+        let cancellation = iter >= 2 && next > 2. * guess;
+        if iter == 4 || (ratio > 0.5 && ratio < 2.) || cancellation {
+            if iter < 4 && cancellation {
+                next = guess;
+            }
+            return ((0.5 * next).clamp(lower, upper).copysign(distance), iter);
+        }
+        guess = next;
+    }
+    unreachable!()
+}
+
+/// Adaptive functional/Newton iteration with roots of user-supplied event functions.
+#[derive(Clone)]
+pub struct Lsodkr<'a, const N: usize, const G: usize> {
+    roots: Lsodar<N, G>,
+    eq: Equations<'a, N>,
+}
+impl<'a, const N: usize, const G: usize> Lsodkr<'a, N, G> {
+    pub fn new(
+        system: &'a dyn KrylovSystem<N>,
+        events: &impl Fn(f64, &[f64; N]) -> [f64; G],
+        start: f64,
+        y: [f64; N],
+        target: f64,
+        rtol: [f64; N],
+        atol: [f64; N],
+        options: Options,
+        method: Method,
+        krylov: KrylovOptions,
+    ) -> Result<Self, SolverError> {
+        if options.bandwidth.is_some() {
+            return Err(SolverError::InvalidInput);
+        }
+        let eq = Equations {
+            system,
+            options: krylov.normalized::<N>()?,
+        };
+        let estimate =
+            |rhs: &[f64; N], w: &[f64; N]| initial_step(system, start, &y, rhs, target, &atol, w);
+        let mut solver = OdeSession::initialize_with_step(
+            || Ok(system.rhs(start, &y)),
+            start,
+            y,
+            target,
+            rtol,
+            atol,
+            options,
+            Strategy::Krylov(method),
+            Some(&estimate),
+        )?;
+        solver.state.krylov_stats = Some(KrylovStats::default());
+        solver.state.corrector_switch = Some(CorrectorSwitch::default());
+        Ok(Self {
+            roots: Lsodar::from_solver(solver, events, start, y)?,
+            eq,
+        })
+    }
+    pub fn solver(&self) -> &OdeSession<N> {
+        self.roots.solver()
+    }
+    pub fn statistics(&self) -> KrylovStats {
+        self.solver().state.krylov_stats.unwrap()
+    }
+    /// NSFI and NJEV: accepted functional steps and setups requesting a fresh Jacobian.
+    pub fn corrector_statistics(&self) -> (usize, usize) {
+        let s = self.solver().state.corrector_switch.unwrap();
+        (s.functional_steps, s.fresh_setups)
+    }
+    pub fn event_evaluations(&self) -> usize {
+        self.roots.event_evaluations()
+    }
+    pub fn advance(
+        &mut self,
+        events: &impl Fn(f64, &[f64; N]) -> [f64; G],
+        target: f64,
+        task: Task,
+    ) -> Result<RootOutput<N, G>, SolverError> {
+        self.roots.advance_for(&self.eq, events, target, task)
+    }
+}

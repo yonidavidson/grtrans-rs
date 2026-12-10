@@ -4,6 +4,9 @@ use super::{
 };
 mod arnoldi;
 mod linear;
+mod roots;
+pub(super) use roots::CorrectorSwitch;
+pub use roots::Lsodkr;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KrylovMethod {
@@ -45,6 +48,18 @@ pub trait KrylovSystem<const N: usize>: System<N> {
         _hl: f64,
     ) -> Result<(), PreconditionerError> {
         Ok(())
+    }
+    /// DLSODKR passes JOK=1 when the previous Jacobian may be reused.
+    fn setup_with_reuse(
+        &self,
+        t: f64,
+        y: &[f64; N],
+        weights: &[f64; N],
+        rhs: &[f64; N],
+        hl: f64,
+        _reuse: bool,
+    ) -> Result<(), PreconditionerError> {
+        self.setup(t, y, weights, rhs, hl)
     }
     fn precondition(
         &self,
@@ -133,27 +148,52 @@ impl<const N: usize> StepProblem<N> for Equations<'_, N> {
         let el0 = table.el[q][0];
         let test = table.test[q][1];
         let epcon = 0.5 / (q + 2) as f64 * test;
-        let func = self.options.iteration == KrylovMethod::Functional;
-        if !self.options.setup {
+        let switching = state.corrector_switch.is_some();
+        let mut drc = (state.coefficient_ratio - 1.).abs();
+        if !self.options.setup || state.corrector_switch.is_some_and(|s| !s.newton) {
+            drc = 0.;
             state.refresh = false;
             state.convergence_rate = 0.7;
         }
         loop {
-            let fresh = state.refresh && !func && self.options.setup;
+            let func = state
+                .corrector_switch
+                .map_or(self.options.iteration == KrylovMethod::Functional, |s| {
+                    !s.newton
+                });
+            // DSTOKA requests an initial setup when switching to Newton,
+            // even when JACFLG disables subsequent scheduled updates.
+            let setup = state.refresh && !func && (switching || self.options.setup);
+            let mut fresh = setup;
+            let mut stiffness = 0_f64;
+            let mut slow = 0;
             let mut y = state.history[0];
             let mut rhs = self.system.rhs(state.time, &y);
             state.rhs_calls += 1;
-            if fresh {
+            if setup {
+                if let Some(s) = &mut state.corrector_switch {
+                    fresh = state.steps == 0
+                        || state.steps > s.last_fresh + 50
+                        || (s.failure == 1 && drc < 0.2)
+                        || s.failure == 2;
+                    if fresh {
+                        s.last_fresh = state.steps;
+                        s.fresh_setups += 1;
+                    }
+                    drc = 0.;
+                }
                 state.jac_calls += 1;
                 state.refresh = false;
                 state.coefficient_ratio = 1.;
                 state.last_jac = state.steps;
                 state.convergence_rate = 0.7;
-                if self
-                    .system
-                    .setup(state.time, &y, w, &rhs, state.h * el0)
-                    .is_err()
-                {
+                let result = if switching {
+                    self.system
+                        .setup_with_reuse(state.time, &y, w, &rhs, state.h * el0, !fresh)
+                } else {
+                    self.system.setup(state.time, &y, w, &rhs, state.h * el0)
+                };
+                if result.is_err() {
                     return Ok(None);
                 }
             }
@@ -169,6 +209,11 @@ impl<const N: usize> StepProblem<N> for Equations<'_, N> {
                     let b = std::array::from_fn(|i| {
                         state.h * rhs[i] - (state.history[1][i] + correction[i])
                     });
+                    let rhs_norm = if switching {
+                        state.strategy.norm(&b, w)
+                    } else {
+                        0.
+                    };
                     let mut linear = linear::Linear {
                         system: self.system,
                         time: state.time,
@@ -190,6 +235,12 @@ impl<const N: usize> StepProblem<N> for Equations<'_, N> {
                             break;
                         }
                     };
+                    if switching {
+                        let delta = state.strategy.norm(&v, w);
+                        if delta > 1e-8 {
+                            stiffness = stiffness.max(rhs_norm / delta);
+                        }
+                    }
                     for i in 0..N {
                         correction[i] += v[i];
                     }
@@ -199,10 +250,20 @@ impl<const N: usize> StepProblem<N> for Equations<'_, N> {
                     y[i] = state.history[0][i] + el0 * correction[i];
                 }
                 let delta = state.strategy.norm(&change, w);
+                let mut rate = 0.05;
                 if m > 0 {
-                    state.convergence_rate = (0.2 * state.convergence_rate).max(delta / previous);
+                    rate = delta / previous;
+                    if switching {
+                        rate = rate.max(0.05);
+                    }
+                    state.convergence_rate = (0.2 * state.convergence_rate).max(rate);
                 }
                 if delta * (1.5 * state.convergence_rate).min(1.) / epcon <= 1. {
+                    if let Some(s) = &mut state.corrector_switch {
+                        if s.newton {
+                            s.stiffness = 0.5 * (s.stiffness + stiffness);
+                        }
+                    }
                     let err = if m == 0 {
                         delta
                     } else {
@@ -210,12 +271,27 @@ impl<const N: usize> StepProblem<N> for Equations<'_, N> {
                     };
                     return Ok(Some((correction, err / test)));
                 }
-                if m == 2 || (m >= 1 && delta > 2. * previous) {
+                if rate > 0.8 {
+                    slow += 1;
+                }
+                if m == 2
+                    || (m >= 1 && delta > 2. * previous)
+                    || (switching && (rate > 10. || slow >= 2))
+                {
                     break;
                 }
                 previous = delta;
                 rhs = self.system.rhs(state.time, &y);
                 state.rhs_calls += 1;
+            }
+            if let Some(s) = &mut state.corrector_switch {
+                s.failure = 1;
+                if func && state.steps > 0 && self.options.iteration != KrylovMethod::Functional {
+                    s.newton = true;
+                    s.stiffness = 1023.;
+                    state.refresh = true;
+                    continue;
+                }
             }
             if func || fresh || !self.options.setup {
                 return Ok(None);

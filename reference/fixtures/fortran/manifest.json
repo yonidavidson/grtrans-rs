@@ -22,6 +22,9 @@
     "dlsodis.txt": {
       "sha256": "c8e66fae871eef96c9cdf1b7f045e945263501c3ccc2f58347434da256c8c96c"
     },
+    "dlsodkr.txt": {
+      "sha256": "d8faeb1991f239a58fbfab941da6953ad806af17d79a30baf53da1b8af56a123"
+    },
     "dlsodpk.txt": {
       "sha256": "cf11971c18dde8821d11b752ae19f3c5eb4271d2bd0514dcff61597032cc3717"
     },
