@@ -98,6 +98,7 @@ impl<const N: usize> OdeSession<N> {
             history_rows: self.history_rows,
             max_steps: self.max_steps,
             tolerance_scale: self.tolerance_scale,
+            time_resolution_warnings: self.time_resolution_warnings,
         };
         reduced.reconfigure_dlsode(method, iteration, options, limits)?;
         Ok(reduced)
