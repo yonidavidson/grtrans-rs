@@ -120,10 +120,7 @@ fn schnittman_matches_reference() {
         .map(|(a, b)| (a - b).abs())
         .sum();
     let den3: f64 = ours2.iter().map(|b| b.abs()).sum();
-    println!(
-        "SCHNITTMAN LSODA vs DELO: {:e}",
-        num3 / den3
-    );
+    println!("SCHNITTMAN LSODA vs DELO: {:e}", num3 / den3);
     // compare our delo to the upstream delo reference (both unshifted/exact)
     let dref: Vec<f64> = std::fs::read(format!(
         "{}/../../reference/fixtures/schnittman/delo_ivals.f64.bin",

@@ -56,12 +56,10 @@ defect.
 | --- | --- | --- | --- |
 | THINDISK (100×100, 4 Stokes, 25 ν) | Σ|ΔI|/Σ|I| | 1e-2 | **1.2e-7** |
 | FFJET (`POLSYNCHPL`, 100×100, 4 Stokes) | Σ|ΔI|/Σ|I| | 1e-2 | **3.91e-5** |
-| SPHACC (`SYNCHTHAV`, 10000 rays, 25 ν) | Σ|ΔI|/Σ|I| | 1e-1 | **6.3e-4** image, **5.2e-4** spectrum |
+| SPHACC (`SYNCHTHAV`, 10000 rays, 25 ν) | Σ|ΔI|/Σ|I| | 1e-1 | **1.49e-4** image, **5.12e-4** spectrum |
 | POWERLAW (`POLSYNCHTH`, 200×200, 4 Stokes) | Σ|ΔI|/Σ|I| | 2e-2 | **2.06e-7** |
 | HARM (150×150, Stokes I) | Σ|ΔI|/Σ|I| | 1e-2 | **5.99e-4** (see §3.1) |
 | SARIAF (`POLSYNCHTH`, 100×100, Stokes I) | Σ|ΔI|/Σ|I| | 1e-2 | **2.36e-6** (see §3.2) |
-| SPHACC profile + spectrum | Σ|ΔI|/Σ|I| | 1e-1 | pending (model not yet ported) |
-| POWERLAW toroidal | Σ|ΔI|/Σ|I| | 2e-2 | pending (model not yet ported) |
 
 ## 3. Transfer integration: the `radtrans_aux` interpolation quirk
 
