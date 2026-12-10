@@ -10,6 +10,7 @@ pub mod blas;
 mod block;
 mod implicit;
 mod krylov;
+pub mod linpack;
 pub use band::BandMatrix;
 pub use implicit::{
     dlsodis, dlsoibt, FixedImplicitDriver, ImplicitMatrix, ImplicitSparseSource, ImplicitSystem,
@@ -199,54 +200,17 @@ impl Chord {
         Self::factor_rows(N, matrix.into_iter().flatten().collect()).ok()
     }
     fn factor_rows(n: usize, mut lu: Vec<f64>) -> Result<Self, usize> {
-        let mut singular = None;
-        let mut pivot = vec![0; n];
-        for k in 0..n {
-            let mut p = k;
-            for i in k + 1..n {
-                if lu[i * n + k].abs() > lu[p * n + k].abs() {
-                    p = i;
-                }
-            }
-            pivot[k] = p;
-            let diagonal = lu[p * n + k];
-            if diagonal == 0. {
-                // LINPACK continues and reports the last zero pivot.
-                singular = Some(k + 1);
-                continue;
-            }
-            lu.swap(p * n + k, k * n + k);
-            let scale = -1. / diagonal;
-            for i in k + 1..n {
-                lu[i * n + k] *= scale;
-            }
-            for j in k + 1..n {
-                lu.swap(p * n + j, k * n + j);
-                let value = lu[k * n + j];
-                for i in k + 1..n {
-                    lu[i * n + j] += value * lu[i * n + k];
-                }
-            }
+        let result = linpack::Layout::rows(n).factor(&mut lu);
+        if result.info != 0 {
+            return Err(result.info);
         }
-        match singular {
-            Some(column) => Err(column),
-            None => Ok(Self { lu, pivot }),
-        }
+        Ok(Self {
+            lu,
+            pivot: result.pivots,
+        })
     }
     fn solve(&self, b: &mut [f64]) {
-        let n = self.pivot.len();
-        for k in 0..n - 1 {
-            b.swap(k, self.pivot[k]);
-            for i in k + 1..n {
-                b[i] += b[k] * self.lu[i * n + k];
-            }
-        }
-        for k in (0..n).rev() {
-            b[k] /= self.lu[k * n + k];
-            for i in 0..k {
-                b[i] -= b[k] * self.lu[i * n + k];
-            }
-        }
+        linpack::Layout::rows(self.pivot.len()).solve(&self.lu, &self.pivot, b, false);
     }
 }
 

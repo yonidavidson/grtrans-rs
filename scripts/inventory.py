@@ -169,6 +169,7 @@ DIRECT_CHECKS = {
          "trilininterp dtrilininterp quadlininterp dquadlininterp", "crates/grtrans-core/tests/interpolation_kernels.rs"),
     ],
     "opkda2.f": [
+        ("dgefa dgesl dgbfa dgbsl", "crates/grtrans-transfer/tests/odepack_linpack.rs"),
         ("daxpy dcopy ddot dnrm2 dscal idamax", "crates/grtrans-transfer/tests/odepack_blas.rs"),
     ],
     "fluid_model_harmpi.f90": [
