@@ -14,42 +14,13 @@ pub(super) struct Linear<'a, const N: usize> {
     pub stats: &'a mut KrylovStats,
 }
 pub(super) fn dot<const N: usize>(a: &[f64; N], b: &[f64; N]) -> f64 {
-    a.iter().zip(b).map(|(x, y)| x * y).sum()
+    super::super::blas::ddot(N, a, 1, b, 1).expect("unit-stride arrays have N entries")
 }
 pub(super) fn norm<const N: usize>(a: &[f64; N], w: &[f64; N]) -> f64 {
     (a.iter().zip(w).map(|(x, y)| (x * y).powi(2)).sum::<f64>() / N as f64).sqrt()
 }
-// DNRM2 uses an unscaled sum in the ordinary range and rescales extreme terms.
 pub(super) fn euclidean<const N: usize>(x: &[f64; N]) -> f64 {
-    let mut sum = 0.;
-    let mut largest = 0_f64;
-    let mut normal = false;
-    let mut large = false;
-    for &v in x {
-        let abs = v.abs();
-        if !normal && abs > 8.232e-11 {
-            sum = (sum * largest) * largest;
-            normal = true;
-        }
-        if normal && !large && abs >= 1.304e19 / N as f64 {
-            sum = (sum / v) / v;
-            largest = abs;
-            large = true;
-        }
-        if normal && !large {
-            sum += v * v;
-        } else if abs > largest {
-            sum = 1. + sum * (largest / v).powi(2);
-            largest = abs;
-        } else if largest != 0. {
-            sum += (v / largest).powi(2);
-        }
-    }
-    if normal && !large {
-        sum.sqrt()
-    } else {
-        largest * sum.sqrt()
-    }
+    super::super::blas::norm_values(x.iter().copied())
 }
 impl<const N: usize> Linear<'_, N> {
     pub(super) fn pre(
