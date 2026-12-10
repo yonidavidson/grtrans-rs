@@ -187,6 +187,9 @@
     "iharm_1_rho_1.txt": {
       "sha256": "96bfe7ddd93b0ad316e49fdb6c33c0fbe76f620e4d6f0ef9acca594a18e77748"
     },
+    "iharm_coordinates.txt": {
+      "sha256": "64fe76a25cfff42bdb30952d13deb23c6addd54d0de89a0135bb7bf1f622d2e9"
+    },
     "iharm_grid.txt": {
       "sha256": "42c0d0e1734135f26d8c3b46cc34e9d4ddb74990dbe68202219705a10b15c1ad"
     },
