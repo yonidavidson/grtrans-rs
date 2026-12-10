@@ -106,7 +106,7 @@ To regenerate, link the reference program with `geodesics.o`, `geokerr_wrapper.o
 
 | Upstream | Rust item | Status | Notes |
 | --- | --- | --- | --- |
-| `emis.f90` dispatch, BB/FBB/BBPOL, lambda | `physics::emissivity` | done | THINDISK validated end-to-end at 1.2e-7 |
+| `emis.f90` dispatch, BB/FBB/BBPOL, lambda | `physics::emissivity` | done | THINDISK has a four-Stokes, 25-frequency [camera comparison](../README.md#validation) |
 | `polsynchemis.f90` `polsynchpl` | `physics::polsynch` | done | matches Fortran to all printed digits on the fixture grid |
 | `polsynchemis.f90` `synchpl` | `physics::polsynch` | done | columns 1/5 compared (others uninitialized upstream) |
 | `bnu` | `physics::polsynch::bnu` | done | |
@@ -133,21 +133,22 @@ To regenerate, compile the historical module in its own build directory with the
 
 ## Fluid models
 
+The [camera validation table](../README.md#validation) gives the measured end-to-end errors for THINDISK, FFJET, SPHACC, POWERLAW, HARM and SARIAF.
+
 | Upstream | Rust item | Status | Notes |
 | --- | --- | --- | --- |
 | `fluid.f90` dispatch/geometry | `physics::fluid` | done (ported models) | explicit state instead of module globals |
-| `THINDISK` | `physics::models::thindisk` | done | end-to-end 1.2e-7 vs reference |
-| `FFJET` | `physics::models::ffjet` | done | fluid fixture at f32 precision; end-to-end within the measured LSODA deviation |
-| `SPHACC` | `physics::models::sphacc` | done | stored profile tables embedded; end-to-end image 1.8e-2 / spectrum 7.0e-3 |
-| `SPHACC` | `physics::models::sphacc` | done | end-to-end image 6.3e-4 / spectrum 5.2e-4 |
-| `POWERLAW` | `physics::models::powerlaw` | done | end-to-end 7.4e-4 (nrotype=1 circular camera validated here too) |
-| `SARIAF` | `physics::models::sariaf` | done | self-contained; fluid fixture 2.3e-6; intensity-only image within 3.90e-4 (VALIDATION_PLAN §3.2) |
+| `THINDISK` | `physics::models::thindisk` | done | four-Stokes images at 25 frequencies |
+| `FFJET` | `physics::models::ffjet` | done | single-precision fluid fixture and four-Stokes image comparison |
+| `SPHACC` | `physics::models::sphacc` | done | embedded profile tables, radial intensity profile, intensity cube and integrated spectrum |
+| `POWERLAW` | `physics::models::powerlaw` | done | four-Stokes image on the nrotype=1 circular camera |
+| `SARIAF` | `physics::models::sariaf` | done | fluid fixture at 2.3e-6 plus an intensity-only camera comparison (VALIDATION_PLAN §3.2) |
 | `PHATDISK` | `physics::models::phatdisk` | done (intended no-absorption) | table/vals/fluid fixtures exact (4.4e-22 / 1.2e-7 / 4.3e-18); INTERP end-to-end self-consistent. Two upstream defects documented in VALIDATION_PLAN §3.4 (unallocated optional-arg arrays, uninitialized absorption) |
 | `HOTSPOT` | `physics::models::hotspot` | done | fluid fixture 1.0e-7 (all four bl06 field models); POLSYNCHPL end-to-end 1.0e-3 |
 | `SCHNITTMAN` | `physics::models::schnittman` | done | fluid fixture 1.3e-8; DELO end-to-end 3.05e-7 and native LSODA 5.27e-5 (VALIDATION_PLAN §3.5) |
 | `TOY` | `physics::models::toy` | done (documented aleph/bb choices) | toy_vals 1.6e-17, four-velocity 6.7e-17; upstream aleph/bb garbage (VALIDATION_PLAN §3.6), self-consistency end-to-end |
 | `NUMDISK` | `physics::models::numdisk` | tested on the distributed and generated tables | Four-byte Fortran records, f32 scales, lower-cell temperature lookup and zero-angle polarization. The Rust reader extends the upstream inner temperature floor outside the radial grid where upstream subscripts are undefined. An 8×8 table produced an identical 4×4 FITS image on Linux. The 136×136 table shipped upstream also has a [two-inclination reference case](#numdisk-distributed-temperature-table). |
-| `HARM` | `physics::models::harm` | done | formatted dump reader, MKS→KS→BL transforms, LNRF velocities, 2D interpolation and rolling snapshot selection; fluid fixture 7.6e-6; intensity-only 150×150 image within 4.98e-4 (VALIDATION_PLAN §3.1) |
+| `HARM` | `physics::models::harm` | done | formatted dump reader, MKS→KS→BL transforms, LNRF velocities, 2D interpolation and rolling snapshot selection; fluid fixture 7.6e-6; 150×150 Stokes I image (VALIDATION_PLAN §3.1) |
 | `HARM3D` | `physics::models::harm3d` | partial | Single and rolling Chris White snapshots. Outer-grid samples use the last radius where upstream can index beyond the grid. [File format and test case](#harm3d-snapshot) |
 | `KORAL`, `KORALNTH` | `physics::models::koral` | tested on generated data | Single and rolling axisymmetric snapshots with stored electron temperature. [Format and comparison](#axisymmetric-koral) |
 | `KORAL3D`, `KORAL3D_DISK`, `KORAL3D_TOPJET`, `KORAL3D_BOTJET` | `physics::models::koral` | tested on generated 23- and 38-column volumes | [Comparisons and original-code conventions](#three-dimensional-koral) |
