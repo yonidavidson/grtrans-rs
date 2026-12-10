@@ -31,6 +31,10 @@ impl<const N: usize> OdeSession<N> {
         {
             return Err(SolverError::InvalidInput);
         }
+        if let Some(capacity) = self.workspace_limit {
+            let needed = self.fixed_work_lengths(method, iteration, limits, options.bandwidth);
+            Self::require_fixed_capacity(capacity, needed)?;
+        }
         self.max_steps = options.max_steps;
         self.method_change = Some(MethodChange {
             method,
@@ -175,6 +179,16 @@ impl<const N: usize> OdeSession<N> {
             .map_or((m, it, self.state.limits, self.state.bandwidth), |c| {
                 (c.method, c.iteration, c.limits, c.options.bandwidth)
             });
+        Some(self.fixed_work_lengths(method, iteration, limits, band))
+    }
+
+    pub(super) fn fixed_work_lengths(
+        &self,
+        method: Method,
+        iteration: Iteration,
+        limits: StepLimits,
+        band: Option<(usize, usize)>,
+    ) -> (usize, usize) {
         let matrix = match iteration {
             Iteration::Functional => 0,
             Iteration::Diagonal => N + 2,
@@ -186,7 +200,7 @@ impl<const N: usize> OdeSession<N> {
         } else {
             20
         };
-        Some((real, integer))
+        (real, integer)
     }
 
     pub(super) fn apply_method_change(

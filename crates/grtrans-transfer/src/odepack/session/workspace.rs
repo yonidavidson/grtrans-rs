@@ -1,4 +1,4 @@
-//! Native DLSODA work-array lengths and the recoverable ISTATE=-7 return.
+//! Fixed and switching solver work-array lengths and their native error returns.
 use super::{Method, OdeSession, SolverError, Strategy};
 
 impl<const N: usize> OdeSession<N> {
@@ -17,6 +17,34 @@ impl<const N: usize> OdeSession<N> {
                 (base + matrix + 2, 20 + N)
             }
         }
+    }
+
+    /// Apply DLSODE's LRW and LIW bounds to the active or pending fixed-method
+    /// configuration. An undersized bound is illegal input (ISTATE=-3).
+    pub fn set_dlsode_work_lengths(
+        &mut self,
+        real: usize,
+        integer: usize,
+    ) -> Result<(), SolverError> {
+        let needed = self
+            .dlsode_work_lengths()
+            .ok_or(SolverError::InvalidInput)?;
+        Self::require_fixed_capacity((real, integer), needed)?;
+        self.workspace_limit = Some((real, integer));
+        if self.steps() != 0 {
+            self.restart_after_parameter_change();
+        }
+        Ok(())
+    }
+
+    pub(super) fn require_fixed_capacity(
+        (real, integer): (usize, usize),
+        (needed_real, needed_integer): (usize, usize),
+    ) -> Result<(), SolverError> {
+        if real < needed_real || integer < needed_integer {
+            return Err(SolverError::InvalidInput);
+        }
+        Ok(())
     }
 
     /// IWORK(17:18), sufficient real and integer words for either method.
@@ -57,6 +85,9 @@ impl<const N: usize> OdeSession<N> {
     }
 
     pub(super) fn check_work_lengths(&self, capacity: (usize, usize)) -> Result<(), SolverError> {
+        if let Some(needed) = self.dlsode_work_lengths() {
+            return Self::require_fixed_capacity(capacity, needed);
+        }
         self.check_work_lengths_for(capacity, self.state.bandwidth)
     }
 

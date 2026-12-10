@@ -323,6 +323,12 @@ impl<const N: usize> OdeSession<N> {
         if self.steps() != 0 || !limits.min_step.is_finite() || limits.min_step < 0. {
             return Err(SolverError::InvalidInput);
         }
+        if let (Some(capacity), Strategy::Fixed(method, iteration)) =
+            (self.workspace_limit, self.state.strategy)
+        {
+            let needed = self.fixed_work_lengths(method, iteration, limits, self.state.bandwidth);
+            Self::require_fixed_capacity(capacity, needed)?;
+        }
         self.state.limits = limits;
         Ok(())
     }
