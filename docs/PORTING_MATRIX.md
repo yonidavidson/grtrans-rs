@@ -680,6 +680,14 @@ The wheel function `grtrans_python.mb09_jet_wind_power(grid, dump_prefix, index,
 
 To reproduce these fixtures, build two copies of c76cb11, applying `mb09-series.patch` to the second before building. Compile `reference/upstream/mb09_power.f90` against the first copy's GRTRANS library and module files. With NumPy and Astropy installed, run `python reference/upstream/regenerate_mb09.py ORIGINAL_GRTRANS PATCHED_GRTRANS POWER_DRIVER --out /tmp/mb09-reference`. The [wheel tests](../tests/python/test_mb09.py) also cover big-endian records and a truncated dump.
 
+### MB09 coordinate transforms
+
+`mb09::coordinates` provides the default defcoord=9 polar map in single and double precision and the alternative MKS6 polar map present in the same upstream module. Despite its name, the original `findx2mks6` evaluates the single-precision default map. The regular camera evaluates the double-precision default map when solving for its polar grid coordinate. MB09 and THICKDISK use the same radial stretching, inverse brackets and finite-difference increments. Their vector transforms and inverses select the polar map belonging to each model.
+
+Twelve positions at five breakpoints exercise the scalar and array routines, including the default MB09 breakpoint of 25. Across 1,200 values, the largest differences scaled by `max(1, |reference|)` were 3.46×10⁻¹⁶ in radius or its residual, 1.51×10⁻¹⁶ in the double-precision polar results, 7.59×10⁻⁸ in the single-precision polar results and 1.88×10⁻¹² in transformed vectors. All 180 inverse coordinates matched exactly on Linux. With that inverse in the camera, the largest per-Stokes error was 1.15×10⁻⁷ for a single frame and 1.11×10⁻⁷ for the three-frame fixture in each byte order.
+
+To regenerate, link the driver with the MB09, interpolation, four-vector, Kerr, constants and math objects with OpenMP. Run it in a writable directory to produce `mb09_coordinates.txt`. [Native driver](../reference/upstream/mb09_coordinates.f90) · [Rust regression](../crates/grtrans-physics/tests/mb09_coordinates.rs)
+
 ### HARMPI metric grids
 
 Use `harmpi::read_grid(reader, dimensions, order)` to inspect a compact dump’s `gdump` geometry file. The writer emits a newline-terminated prefix and 58 float32 words per cell. Each returned point contains the three computational coordinates, physical r, theta and phi, ten coefficients of each symmetric metric, the metric determinant, and the sixteen coordinate derivatives in the original DRDX order. Metrics use upper-triangle row order. The standalone reader accepts either byte order and consumes precisely the requested cells. The camera continues to read little-endian HARMPI exports and retains the components used to transform compact-dump velocities and fields.
