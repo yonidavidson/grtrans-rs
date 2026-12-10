@@ -33,6 +33,22 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y libcfitsio-dev
           cargo test --locked -p grtrans-io --features cfitsio --release
+      - name: Check out the pinned Fortran sources for the parity inventory
+        if: runner.os == 'Linux'
+        uses: actions/checkout@v4
+        with:
+          repository: jadexter/grtrans
+          ref: c76cb11fa1396516f38ba6f972c68fbb5b5ae984
+          path: upstream-parity
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            *.f
+            *.f90
+            *.py
+      - name: Verify the source inventory and README parity summary
+        if: runner.os == 'Linux'
+        run: python3 scripts/inventory.py --upstream upstream-parity --readme README.md --check
       - name: Fixture checksums
         run: python3 scripts/verify_fixtures.py
 

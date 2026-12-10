@@ -2,7 +2,7 @@
 """Generate docs/SOURCE_INVENTORY.md from an upstream grtrans checkout.
 
 Usage:
-    python3 scripts/inventory.py --upstream /path/to/upstream [--out docs/SOURCE_INVENTORY.md]
+    python3 scripts/inventory.py --upstream /path/to/upstream [--out docs/SOURCE_INVENTORY.md] [--readme README.md]
 
 Line counts are computed live from the checkout so the document is always
 consistent with the recorded revision (see docs/UPSTREAM.md).
@@ -285,7 +285,7 @@ def definitions(path: str, source: str):
                     scope.pop()
 
 
-def procedure_inventory(sources: dict[str, str], commit: str) -> list[str]:
+def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str], str]:
     root = Path(__file__).resolve().parents[1]
     routines = {name: list(definitions(name, content)) for name, content in sorted(sources.items())
                 if Path(name).suffix.lower() in FORTRAN_SUFFIXES}
@@ -328,13 +328,23 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> list[str]:
         raise ValueError(f"sources missing from checkout: {sorted(missing)}")
     lines.extend([f"The inventory links individual reference checks for {reconciled} of {count} definitions. "
                   "The README lists scientific feature coverage.", ""])
-    return lines
+    summary = (f"The source audit covers {count} definitions in {len(routines)} Fortran files. "
+               f"{reconciled} definitions have individual reference checks linked in the inventory.")
+    return lines, summary
+
+
+def readme_with_summary(content: str, summary: str) -> str:
+    begin, end = "<!-- fortran-inventory:start -->", "<!-- fortran-inventory:end -->"
+    if content.count(begin) != 1 or content.count(end) != 1 or content.index(begin) >= content.index(end):
+        raise ValueError("README needs one ordered pair of Fortran inventory markers")
+    return content.split(begin)[0] + begin + "\n" + summary + "\n" + end + content.split(end)[1]
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--upstream", required=True)
     ap.add_argument("--out", default="docs/SOURCE_INVENTORY.md")
+    ap.add_argument("--readme", type=Path, help="also update or check the marked audit summary in this README")
     ap.add_argument("--check", action="store_true", help="fail if the saved inventory differs; leave it untouched")
     args = ap.parse_args()
     up = Path(args.upstream)
@@ -368,18 +378,23 @@ def main() -> int:
             total += loc
             lines.append(f"- `{fn}` ({loc} lines)")
     lines.append(f"\n**Total source lines (categorized Files): {total}**\n")
-    lines.extend(procedure_inventory(sources, commit))
+    procedure_lines, summary = procedure_inventory(sources, commit)
+    lines.extend(procedure_lines)
     out = Path(args.out)
     generated = "\n".join(lines) + "\n"
-    if args.check:
-        if not out.is_file() or out.read_bytes() != generated.encode("utf-8"):
-            print(f"{out} is missing or stale. Regenerate it with scripts/inventory.py.", file=sys.stderr)
-            return 1
-        print(f"{out} matches upstream {commit or up}")
-        return 0
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(generated, encoding="utf-8")
-    print(f"wrote {out} ({total} lines counted)")
+    documents = {out: generated}
+    if args.readme:
+        documents[args.readme] = readme_with_summary(args.readme.read_text(encoding="utf-8"), summary)
+    for path, content in documents.items():
+        if args.check:
+            if not path.is_file() or path.read_bytes() != content.encode("utf-8"):
+                print(f"{path} is missing or stale. Run the inventory command without --check.", file=sys.stderr)
+                return 1
+            print(f"{path} matches upstream {commit or up}")
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+            print(f"wrote {path}")
     return 0
 
 
