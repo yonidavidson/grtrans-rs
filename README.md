@@ -101,7 +101,7 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 
 | Feature | Rust status | Evidence or remaining work |
 | --- | --- | --- |
-| Inputs, outputs and Python | Partial | The CLI reads namelists and writes FITS or sequential binary records, including image dimensions and observing frequency. The wheel provides `grtrans_python.run_image`, `geodesic_ray`, and the original `from pgrtrans import pgrtrans` camera interface. The upstream batch driver ran unchanged on a two-frequency, two-inclination SARIAF case with custom Maxwellian weights. Per-Stokes errors were below 3.3×10⁻⁷. The CLI reads all 84 fields in the six main Fortran namelists. A two-frequency comparison covers numeric array sections, character substrings, repeated values and quoted paths. [Input syntax and limits](docs/PORTING_MATRIX.md#fortran-input-decks) [Python interface and array order](docs/PORTING_MATRIX.md#python-camera-entry-points) |
+| Inputs, outputs and Python | Partial | The CLI reads namelists and writes FITS or sequential binary records, including image dimensions and observing frequency. The wheel provides `grtrans_python.run_image`, `geodesic_ray`, and the original `from pgrtrans import pgrtrans` camera interface. The upstream batch driver ran unchanged on a two-frequency, two-inclination SARIAF case with custom Maxwellian weights. Per-Stokes errors were below 3.3×10⁻⁷. The CLI reads all 84 fields in the six main Fortran namelists. A two-frequency comparison covers numeric array sections, character substrings, repeated values and quoted paths. Six POWERLAW images using two, four or six weights for MAXJUTT and MAXCOMP reproduced all 384 single-precision Stokes values on Linux. [Input syntax and limits](docs/PORTING_MATRIX.md#fortran-input-decks) [Python interface and array order](docs/PORTING_MATRIX.md#python-camera-entry-points) |
 | Public Kerr ray diagnostic | Reproduces the upstream thin-disk test | Writes the full ray and all five polarization and geometry residuals for pixel 6258. A second case checks 16 samples along a volume ray using a documented correction to the Fortran caller. [Run the diagnostic and interpret the residuals](docs/PORTING_MATRIX.md#public-kerr-ray-diagnostic) |
 | Public fluid plane diagnostics | HARM, FFJET and HOTSPOT compared | The example reproduces the 128×128 cylindrical maps, a 20-frame hotspot orbit and the corresponding summary files. The largest peak-scaled field differences were 3.11×10⁻⁶ for HARM and 1.81×10⁻⁶ for FFJET. [Run the diagnostics](docs/PORTING_MATRIX.md#public-fluid-plane-diagnostics) |
 | Polarized surface diagnostics | CLI output and both local driver routines compared | The camera saves the emitted Stokes vector before applying the Chandrasekhar polarization law for the diagnostic output. A 3×4 THINDISK run reproduced all 132 saved values on Linux, including its seven diagnostics per pixel. The Python camera and its array cleanup also have an independent native comparison. [Surface camera and driver entry points](docs/PORTING_MATRIX.md#surface-camera-and-driver-entry-points) |
@@ -166,7 +166,7 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 564 have individual reference checks linked in the inventory. 163 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 566 have individual reference checks linked in the inventory. 161 still need individual checks.
 
 | Source area | Definitions | Individually checked | Still to check |
 | --- | ---: | ---: | ---: |
@@ -175,7 +175,7 @@ The source audit covers 727 definitions in 59 Fortran files. 564 have individual
 | Emissivity | 83 | 60 | 23 |
 | Radiative transfer | 133 | 77 | 56 |
 | Fluid models | 266 | 186 | 80 |
-| Driver, IO, program | 47 | 43 | 4 |
+| Driver, IO, program | 47 | 45 | 2 |
 | Fortran tests | 4 | 4 | 0 |
 <!-- fortran-inventory:end -->
 

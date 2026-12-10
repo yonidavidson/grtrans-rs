@@ -424,6 +424,9 @@
     "math_operations.txt": {
       "sha256": "b60d8c64d542a7cf468a42518417da8323d76147d4b8e098abc53d545802b409"
     },
+    "maxwellian_cameras.txt": {
+      "sha256": "3fa4a8c37ab7368dbd066287dfa8f863c440e7c765010e396c8db7f26bfc1342"
+    },
     "mb09_coordinates.txt": {
       "sha256": "71daabb6403dbc8fb052ab447c8e61c3f0b9a34a077ac04fd3dca77117d95798"
     },
@@ -453,6 +456,9 @@
     },
     "namelist_canonical.txt": {
       "sha256": "00c02f54294f4f0c3f9b645aece80dc127c1c4de0622d4fdcf047f85e60e4360"
+    },
+    "namelist_grids.txt": {
+      "sha256": "8f47e5214012a8a28175936b9d7767d1d2d464ef6d9233207189ed4f7a511983"
     },
     "namelist_thindisk.txt": {
       "sha256": "ad325cece19d02004815df3a621ee04543f47aafd9c7f4e12c854b472c574c90"

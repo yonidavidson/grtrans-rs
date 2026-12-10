@@ -3,7 +3,7 @@
 //! Mirrors the inclination, time, accretion-rate and frequency loops in upstream GRTRANS.
 
 use crate::driver::{trace_ray_with_diagnostics, TraceOptions};
-use crate::inputs::{freqs, mdots, mus, Inputs};
+use crate::inputs::{emissivity_arguments, freqs, mdots, mus, Inputs};
 use grtrans_geodesics::rays::{initialize_geodesic, initialize_pixels, GeokerrArgs};
 use grtrans_physics::fluid::{
     try_load_fluid_model, FluidArgs, ModelState, SourceParams, CONSTANT_SOURCE, TAIL_SOURCE,
@@ -212,19 +212,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     let freq_grid = freqs(inp);
     let mdot_grid = mdots(inp);
     let mu_grid = mus(inp);
-    // upstream read_inputs: epotherargs = [delta, weights...] (one weight
-    // when nweights==1, else the six defaults).
-    let otherargs = inp.epotherargs.clone().unwrap_or_else(|| {
-        let mut args = vec![inp.delta];
-        if inp.nweights == 1 {
-            args.push(1.0);
-        } else {
-            args.extend_from_slice(&[
-                0.10714295, 0.4459917, 1.34219997, 2.17450422, 1.36515333, 0.52892829,
-            ]);
-        }
-        args
-    });
+    let otherargs = emissivity_arguments(inp)?;
     let min_args = match inp.ename.as_str() {
         "MAXJUTT" => 2,
         "MAXCOMP" => 3,

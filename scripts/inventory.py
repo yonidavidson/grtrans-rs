@@ -225,6 +225,7 @@ DIRECT_CHECKS = {
         ("besselk besselk0 besselk1 besseli0 besseli1", "crates/grtrans-core/src/bessel.rs"),
         ("poly poly_msk", "crates/grtrans-core/tests/bessel_limits.rs"),
     ],
+    "read_inputs.f90": [("read_inputs delete_inputs", "crates/grtrans/tests/namelist.rs")],
     "phys_constants.f90": [("phys_constants_dummy", "crates/grtrans-core/src/constants.rs")],
     "geokerr_wrapper.f": [
         ("geor", "crates/grtrans-geodesics/tests/inverse_radius.rs"),

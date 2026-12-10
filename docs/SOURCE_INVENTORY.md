@@ -972,7 +972,7 @@ Compared by [test_transfer_operators.py](../tests/python/test_transfer_operators
 
 <details><summary>read_inputs.f90 (2 definitions)</summary>
 
-Individual evidence under review
+Compared by [namelist.rs](../crates/grtrans/tests/namelist.rs)
 
 [`read_inputs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/read_inputs.f90#L47), [`delete_inputs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/read_inputs.f90#L102)
 
@@ -1010,5 +1010,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 564 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 566 of 727 definitions. The README lists scientific feature coverage.
 

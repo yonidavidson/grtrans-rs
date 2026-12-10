@@ -624,6 +624,21 @@ The primary CLI reads both names in `&files` and all 84 declared fields in the s
 
 The reader accepts assignments on one line, comma or whitespace delimiters, quoted filenames with doubled quote characters, D exponents, null elements and repeat counts. The three numeric arrays (`nn`, `gridvals`, `coefindx`) accept one-based indices and strided sections. Partial assignments retain the other values. Character fields accept one-based substring assignments with either bound omitted. Short values are blank-padded and long values are truncated to the selected width. The reference decks exercise that behavior in filenames, model names and simulation identifiers. The eight main strings have 250-byte widths and the two launcher filenames have 200-byte widths. Standalone model widths follow their own declarations. Standalone model files have a separate comparison below.
 
+For namelist cameras, `nweights=1` selects a unit weight. With two through six weights the camera uses that many entries from the original six-element table, rounded to Fortran default real precision. Explicit Python weight arrays retain their supplied double precision. MAXJUTT requires at least one weight and MAXCOMP at least two. The grid reader comparison includes empty, singleton and multiple frequency, accretion-rate and inclination grids, followed by release and reinitialization of the original module in the same process.
+
+Six 4×4 POWERLAW cameras compare MAXJUTT and MAXCOMP with two, four and six weights at 345 GHz. All 384 single-precision Stokes values matched the pinned executable exactly on Linux. The regression limit for each nonzero Stokes image is a relative L1 error of 2×10⁻⁵.
+
+To regenerate both comparisons from the upstream build produced by `scripts/build_upstream.sh`, set `upstream` to its built source directory and run from the Rust repository root.
+
+```bash
+repo=$PWD
+work=$(mktemp -d)
+(cd "$work" && gfortran -fcheck=all "$upstream/read_inputs.f90" "$repo/reference/upstream/namelist_grids.f90" -o grids && ./grids > grids.txt)
+cmp "$work/grids.txt" reference/fixtures/fortran/namelist_grids.txt
+python3 reference/upstream/maxwellian_cameras.py "$upstream/grtrans" "$work/maxwellian_cameras.txt"
+cargo test --release -p grtrans --test namelist
+```
+
 The [reference deck](../reference/upstream/namelist_inputs.in) and the [Fortran readback](../reference/fixtures/fortran/namelist_canonical.txt) produce the same Rust input structure. The 3×4 THINDISK camera produced two images. The largest normalized per-Stokes difference from the upstream FITS data was 1.63×10⁻⁷. Stokes V was zero in both. To regenerate the readback, link the [driver](../reference/upstream/namelist_roundtrip.f90) with the original `read_inputs.o`, copy the reference deck to `inputs.in` and run the driver in that directory. The fixture strips trailing spaces from output records. To regenerate the camera, put upstream's `ch24_vals.txt` beside the deck and copy the [launcher deck](../reference/upstream/namelist_files.in) to `files.in` and run its `grtrans`. The fixture stores each frequency's FITS extension as 12 rows of four Stokes values.
 
 ### Standalone fluid model inputs
