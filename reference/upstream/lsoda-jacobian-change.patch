@@ -1,0 +1,16 @@
+--- a/opkdmain.f
++++ b/opkdmain.f
+@@ -4914,2 +4914,6 @@
+       JSTART = -1
++      IF (METH .EQ. 2) THEN
++        MITER = JTYP
++        RWORK(LWM) = SQRT(UROUND)
++      ENDIF
+       IF (N .EQ. NYH) GO TO 200
+@@ -6694,2 +6698,6 @@
+       JSTART = -1
++      IF (METH .EQ. 2) THEN
++        MITER = JTYP
++        RWORK(LWM) = SQRT(UROUND)
++      ENDIF
+       IF (N .EQ. NYH) GO TO 200

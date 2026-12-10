@@ -2,16 +2,18 @@
 use super::{Method, OdeSession, SolverError, Strategy};
 
 impl<const N: usize> OdeSession<N> {
-    fn work_lengths_for(&self, method: Method) -> (usize, usize) {
+    fn work_lengths_for(
+        &self,
+        method: Method,
+        bandwidth: Option<(usize, usize)>,
+    ) -> (usize, usize) {
         let s = &self.state;
         let history = (s.limits.order(method) + 1) * self.history_rows;
         let base = 20 + history + 3 * N;
         match method {
             Method::Adams => (base, 20),
             Method::Bdf => {
-                let matrix = s
-                    .bandwidth
-                    .map_or_else(|| N * N, |(l, u)| (2 * l + u + 1) * N);
+                let matrix = bandwidth.map_or_else(|| N * N, |(l, u)| (2 * l + u + 1) * N);
                 (base + matrix + 2, 20 + N)
             }
         }
@@ -22,8 +24,11 @@ impl<const N: usize> OdeSession<N> {
         if self.state.strategy != Strategy::Auto {
             return None;
         }
-        let (stiff, integer) = self.work_lengths_for(Method::Bdf);
-        Some((stiff.max(self.work_lengths_for(Method::Adams).0), integer))
+        let (stiff, integer) = self.work_lengths_for(Method::Bdf, self.state.bandwidth);
+        Some((
+            stiff.max(self.work_lengths_for(Method::Adams, self.state.bandwidth).0),
+            integer,
+        ))
     }
 
     /// Apply native LRW and LIW limits. The default Rust session owns sufficient
@@ -51,11 +56,16 @@ impl<const N: usize> OdeSession<N> {
         self.state.order_wait = self.state.order_wait.max(2);
     }
 
-    pub(super) fn check_work_lengths(
+    pub(super) fn check_work_lengths(&self, capacity: (usize, usize)) -> Result<(), SolverError> {
+        self.check_work_lengths_for(capacity, self.state.bandwidth)
+    }
+
+    pub(super) fn check_work_lengths_for(
         &self,
         (real, integer): (usize, usize),
+        bandwidth: Option<(usize, usize)>,
     ) -> Result<(), SolverError> {
-        let (needed_real, needed_integer) = self.work_lengths_for(self.method());
+        let (needed_real, needed_integer) = self.work_lengths_for(self.method(), bandwidth);
         if real >= needed_real && integer >= needed_integer {
             Ok(())
         } else if self.steps() == 0 {
