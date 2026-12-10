@@ -1,6 +1,6 @@
 //! Stateful DLSODA and DLSODE drivers. A session owns the step history that
 //! Fortran keeps in common blocks. Cloning it saves a continuation point.
-use super::{Iteration, Method, Stepper, Strategy, System};
+use super::{Explicit, Iteration, Method, StepProblem, Stepper, Strategy, System};
 use std::fmt;
 mod roots;
 pub use roots::{Lsodar, RootOutput};
@@ -47,11 +47,19 @@ pub enum SolverError {
     HistoryRange,
     InitialRoot,
     EventFunction,
+    SingularMass,
+    ResidualStop,
+    ResidualRetry,
 }
 impl fmt::Display for SolverError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
             Self::InitialRoot => "DLSODAR event remains zero near the initial time",
+            Self::SingularMass => {
+                "singular initial mass matrix; supply a consistent initial derivative"
+            }
+            Self::ResidualStop => "residual function requested an immediate return",
+            Self::ResidualRetry => "residual function rejected the trial state",
             Self::EventFunction => "DLSODAR event function returned a nonfinite value",
             Self::InvalidInput => "invalid ODEPACK dimensions, time, tolerance or step option",
             Self::NonpositiveWeight => "ODEPACK error weight is not positive and finite",
@@ -69,7 +77,7 @@ impl std::error::Error for SolverError {}
 
 #[derive(Clone)]
 pub struct OdeSession<const N: usize> {
-    state: Stepper<N>,
+    pub(super) state: Stepper<N>,
     rtol: [f64; N],
     atol: [f64; N],
     max_steps: usize,
@@ -107,7 +115,7 @@ pub fn dlsode<const N: usize>(
         return Err(SolverError::InvalidInput);
     }
     OdeSession::initialize(
-        system,
+        || Ok(system.rhs(start, &y)),
         start,
         y,
         first_target,
@@ -132,7 +140,7 @@ impl<const N: usize> OdeSession<N> {
         options: Options,
     ) -> Result<Self, SolverError> {
         Self::initialize(
-            system,
+            || Ok(system.rhs(start, &y)),
             start,
             y,
             first_target,
@@ -142,8 +150,8 @@ impl<const N: usize> OdeSession<N> {
             Strategy::Auto,
         )
     }
-    fn initialize(
-        system: &impl System<N>,
+    pub(super) fn initialize(
+        initial_derivative: impl FnOnce() -> Result<[f64; N], SolverError>,
         start: f64,
         y: [f64; N],
         first_target: f64,
@@ -175,7 +183,7 @@ impl<const N: usize> OdeSession<N> {
             return Err(SolverError::InvalidInput);
         }
         let w = weights(&y, &rtol, &atol)?;
-        let rhs = system.rhs(start, &y);
+        let rhs = initial_derivative()?;
         let mut h = options.initial_step;
         if h == 0. {
             let scale = start.abs().max(first_target.abs());
@@ -279,6 +287,18 @@ impl<const N: usize> OdeSession<N> {
         target: f64,
         task: Task,
     ) -> Result<(f64, [f64; N]), SolverError> {
+        if matches!(self.state.strategy, Strategy::Implicit(_)) {
+            return Err(SolverError::InvalidInput);
+        }
+        self.advance_problem(&Explicit(system), target, task)
+    }
+
+    pub(super) fn advance_problem(
+        &mut self,
+        problem: &impl StepProblem<N>,
+        target: f64,
+        task: Task,
+    ) -> Result<(f64, [f64; N]), SolverError> {
         let sign = self.state.h.signum();
         let barrier = match task {
             Task::AtBefore(t) | Task::StepBefore(t) => Some(t),
@@ -331,9 +351,7 @@ impl<const N: usize> OdeSession<N> {
             if self.state.strategy.norm(&self.state.history[0], &w) * f64::EPSILON > 1. {
                 return Err(SolverError::ExcessAccuracy);
             }
-            if !self.state.step(system, &w) {
-                return Err(SolverError::StepFailed);
-            }
+            self.state.step(problem, &w)?;
         }
     }
 }

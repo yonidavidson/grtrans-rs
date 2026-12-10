@@ -1,0 +1,326 @@
+//! DLSODI for linearly implicit systems A(t,y) y' = g(t,y).
+use super::{
+    BandMatrix, Chord, Factorization, Method, OdeSession, Options, SolverError, StepProblem,
+    Stepper, Strategy, Task,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResidualPurpose {
+    /// IRES=1, the residual g(t,y) - A(t,y) s.
+    Full,
+    /// IRES=-1, only differences in y at fixed s are needed for the Jacobian.
+    Difference,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResidualError {
+    /// IRES=2, return control to the caller.
+    Stop,
+    /// IRES=3, reject the trial state.
+    Retry,
+}
+impl From<ResidualError> for SolverError {
+    fn from(error: ResidualError) -> Self {
+        match error {
+            ResidualError::Stop => Self::ResidualStop,
+            ResidualError::Retry => Self::ResidualRetry,
+        }
+    }
+}
+
+/// Matrix passed to the ADDA and JAC callbacks. Coordinates use zero-based
+/// mathematical row and column indices in both dense and compact band storage.
+pub struct ImplicitMatrix<const N: usize>(Storage<N>);
+enum Storage<const N: usize> {
+    Dense(Box<[[f64; N]; N]>),
+    Band(BandMatrix),
+}
+impl<const N: usize> ImplicitMatrix<N> {
+    fn zero(widths: Option<(usize, usize)>) -> Self {
+        Self(match widths {
+            Some((lower, upper)) => Storage::Band(BandMatrix::new(N, lower, upper)),
+            None => Storage::Dense(Box::new([[0.; N]; N])),
+        })
+    }
+
+    pub fn add(&mut self, row: usize, col: usize, value: f64) {
+        match &mut self.0 {
+            Storage::Dense(a) => a[row][col] += value,
+            Storage::Band(a) => a.add(row, col, value),
+        }
+    }
+
+    fn scale(&mut self, factor: f64) {
+        match &mut self.0 {
+            Storage::Dense(a) => {
+                for v in a.iter_mut().flatten() {
+                    *v *= factor;
+                }
+            }
+            Storage::Band(a) => {
+                for v in &mut a.data {
+                    *v *= factor;
+                }
+            }
+        }
+    }
+
+    fn factor(self) -> Option<Factorization<N>> {
+        match self.0 {
+            Storage::Dense(a) => Chord::factor(*a).map(|lu| Factorization::Dense(Box::new(lu))),
+            Storage::Band(a) => a.factor().map(Factorization::Band),
+        }
+    }
+}
+
+pub trait ImplicitSystem<const N: usize> {
+    fn residual(
+        &self,
+        time: f64,
+        y: &[f64; N],
+        derivative: &[f64; N],
+        purpose: ResidualPurpose,
+    ) -> Result<[f64; N], ResidualError>;
+    /// Add A(t,y) to the entries already present in the matrix.
+    fn add_mass(&self, time: f64, y: &[f64; N], matrix: &mut ImplicitMatrix<N>);
+}
+
+/// Add the partial derivative of the residual with respect to y at fixed y'.
+pub type ResidualJacobian<'a, const N: usize> =
+    dyn Fn(f64, &[f64; N], &[f64; N], &mut ImplicitMatrix<N>) + 'a;
+
+#[derive(Clone, Copy)]
+struct Equations<'a, const N: usize> {
+    system: &'a dyn ImplicitSystem<N>,
+    jacobian: Option<&'a ResidualJacobian<'a, N>>,
+}
+
+impl<const N: usize> Equations<'_, N> {
+    fn residual(
+        &self,
+        t: f64,
+        y: &[f64; N],
+        s: &[f64; N],
+        purpose: ResidualPurpose,
+        calls: &mut usize,
+    ) -> Result<[f64; N], SolverError> {
+        *calls += 1;
+        self.system.residual(t, y, s, purpose).map_err(Into::into)
+    }
+
+    fn initial(
+        &self,
+        t: f64,
+        y: &[f64; N],
+        widths: Option<(usize, usize)>,
+    ) -> Result<[f64; N], SolverError> {
+        let mut rhs = self
+            .system
+            .residual(t, y, &[0.; N], ResidualPurpose::Full)?;
+        let mut matrix = ImplicitMatrix::zero(widths);
+        self.system.add_mass(t, y, &mut matrix);
+        matrix
+            .factor()
+            .ok_or(SolverError::SingularMass)?
+            .solve(&mut rhs, 0.);
+        Ok(rhs)
+    }
+
+    /// DPREPJI forms P = A - h*el0*dr/dy and returns the full residual.
+    fn prepare(
+        &self,
+        state: &mut Stepper<N>,
+        weights: &[f64; N],
+        derivative: &[f64; N],
+        hl: f64,
+    ) -> Result<[f64; N], SolverError> {
+        let y = state.history[0];
+        let t = state.time;
+        state.jac_calls += 1;
+        let mut p = ImplicitMatrix::zero(state.bandwidth);
+        let rhs = if let Some(jac) = self.jacobian {
+            let rhs = self.residual(
+                t,
+                &y,
+                derivative,
+                ResidualPurpose::Full,
+                &mut state.rhs_calls,
+            )?;
+            jac(t, &y, derivative, &mut p);
+            p.scale(-hl);
+            rhs
+        } else {
+            let base = self.residual(
+                t,
+                &y,
+                derivative,
+                ResidualPurpose::Difference,
+                &mut state.rhs_calls,
+            )?;
+            let delta = std::array::from_fn::<_, N, _>(|j| {
+                (f64::EPSILON.sqrt() * y[j].abs()).max(0.01 / weights[j])
+            });
+            let (lower, upper) = state.bandwidth.unwrap_or((N - 1, N - 1));
+            let width = state.bandwidth.map_or(N, |(l, u)| (l + u + 1).min(N));
+            for first in 0..width {
+                let mut next = y;
+                for j in (first..N).step_by(width) {
+                    next[j] += delta[j];
+                }
+                let shifted = self.residual(
+                    t,
+                    &next,
+                    derivative,
+                    ResidualPurpose::Difference,
+                    &mut state.rhs_calls,
+                )?;
+                for j in (first..N).step_by(width) {
+                    for i in j.saturating_sub(upper)..=(j + lower).min(N - 1) {
+                        p.add(i, j, (shifted[i] - base[i]) * (-hl / delta[j]));
+                    }
+                }
+            }
+            self.residual(
+                t,
+                &y,
+                derivative,
+                ResidualPurpose::Full,
+                &mut state.rhs_calls,
+            )?
+        };
+        self.system.add_mass(t, &y, &mut p);
+        state.chord = p.factor();
+        state.refresh = false;
+        state.last_jac = state.steps;
+        state.coefficient_ratio = 1.;
+        state.convergence_rate = 0.7;
+        Ok(rhs)
+    }
+}
+
+impl<const N: usize> StepProblem<N> for Equations<'_, N> {
+    fn correct(
+        &self,
+        state: &mut Stepper<N>,
+        weights: &[f64; N],
+        _: f64,
+    ) -> Result<Option<([f64; N], f64)>, SolverError> {
+        let q = state.order;
+        let table = state.method.table();
+        let hl = state.h * table.el[q][0];
+        let test = table.test[q][1];
+        let conit = 0.5 / (q + 2) as f64;
+        let predicted = state.history[1].map(|v| v / state.h);
+        loop {
+            let fresh = state.refresh;
+            let mut y = state.history[0];
+            let mut derivative = predicted;
+            let mut residual = if fresh {
+                self.prepare(state, weights, &derivative, hl)?
+            } else {
+                self.residual(
+                    state.time,
+                    &y,
+                    &derivative,
+                    ResidualPurpose::Full,
+                    &mut state.rhs_calls,
+                )?
+            };
+            let Some(matrix) = state.chord.as_mut() else {
+                return Ok(None);
+            };
+            let mut correction = [0.; N];
+            let mut previous = 0.;
+            for m in 0..3 {
+                matrix.solve(&mut residual, hl);
+                let delta = state.strategy.norm(&residual, weights) * state.h.abs();
+                for i in 0..N {
+                    correction[i] += residual[i];
+                    derivative[i] = correction[i] + predicted[i];
+                    y[i] = state.history[0][i] + hl * correction[i];
+                }
+                if m > 0 {
+                    state.convergence_rate = (0.2 * state.convergence_rate).max(delta / previous);
+                }
+                if delta * (1.5 * state.convergence_rate).min(1.) / (test * conit) <= 1. {
+                    let err = if m == 0 {
+                        delta
+                    } else {
+                        state.h.abs() * state.strategy.norm(&correction, weights)
+                    };
+                    return Ok(Some((correction, err / test)));
+                }
+                if m == 2 || (m >= 1 && delta > 2. * previous) {
+                    break;
+                }
+                previous = delta;
+                match self.residual(
+                    state.time,
+                    &y,
+                    &derivative,
+                    ResidualPurpose::Full,
+                    &mut state.rhs_calls,
+                ) {
+                    Ok(next) => residual = next,
+                    Err(SolverError::ResidualRetry) if !fresh => break,
+                    Err(e) => return Err(e),
+                }
+            }
+            if fresh {
+                return Ok(None);
+            }
+            state.refresh = true;
+        }
+    }
+    fn restart(&self, _: f64, _: &[f64; N]) -> [f64; N] {
+        unreachable!("DSTODI reduces order without restarting from an explicit derivative")
+    }
+}
+
+/// DLSODI integration session for a dense or banded mass matrix.
+#[derive(Clone)]
+pub struct Lsodi<'a, const N: usize> {
+    equations: Equations<'a, N>,
+    solver: OdeSession<N>,
+}
+impl<'a, const N: usize> Lsodi<'a, N> {
+    /// With an initial derivative, A may be singular if the initial conditions
+    /// are consistent. Otherwise DAINVG solves for it. Pass a Jacobian for
+    /// MF=11/14/21/24, or None for MF=12/15/22/25.
+    pub fn new(
+        system: &'a dyn ImplicitSystem<N>,
+        jacobian: Option<&'a ResidualJacobian<'a, N>>,
+        start: f64,
+        y: [f64; N],
+        derivative: Option<[f64; N]>,
+        first_target: f64,
+        rtol: [f64; N],
+        atol: [f64; N],
+        options: Options,
+        method: Method,
+    ) -> Result<Self, SolverError> {
+        let equations = Equations { system, jacobian };
+        let mut solver = OdeSession::initialize(
+            || match derivative {
+                Some(d) if d.iter().all(|v| v.is_finite()) => Ok(d),
+                Some(_) => Err(SolverError::InvalidInput),
+                None => equations.initial(start, &y, options.bandwidth),
+            },
+            start,
+            y,
+            first_target,
+            rtol,
+            atol,
+            options,
+            Strategy::Implicit(method),
+        )?;
+        solver.state.rhs_calls = usize::from(derivative.is_none());
+        Ok(Self { equations, solver })
+    }
+    pub fn solver(&self) -> &OdeSession<N> {
+        &self.solver
+    }
+    pub fn advance(&mut self, target: f64, task: Task) -> Result<(f64, [f64; N]), SolverError> {
+        self.solver.advance_problem(&self.equations, target, task)
+    }
+}

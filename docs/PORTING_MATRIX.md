@@ -105,7 +105,7 @@ Rust callers can use `grtrans_transfer::odepack::{Lsoda, Options, System, Task}`
 
 All 80 reported states from a stiff two-component problem are checked against c76cb11 in both directions. The reference includes the state, first and higher interpolated derivatives, last step size, current and last orders, number of evaluations, current and last methods and switch time. The step, method, order and evaluation counts matched exactly. The regression permits 5×10⁻⁸ times one plus the absolute reference for floating-point outputs. Camera calls use the same session with their original scalar tolerances and critical-time boundary.
 
-Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. DLSODE and DLSODAR are covered below. The six sparse, Krylov and implicit drivers and additional ODEPACK controls are outstanding.
+Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. DLSODE, DLSODAR and DLSODI are covered below. DLSODES, DLSODPK, DLSODKR, DLSOIBT and DLSODIS and additional ODEPACK controls are outstanding.
 
 Set `Options::bandwidth` to `Some((ml, mu))` for a Jacobian with `ml` lower and `mu` upper diagonals. For an analytic band (JT=4), implement `System::banded_jacobian` and fill the matrix by mathematical row and column. With an RHS alone (JT=5), the solver evaluates disjoint columns together. Both use compact LINPACK band storage and partial pivoting. The dense camera path retains its original analytic Jacobian.
 
@@ -122,6 +122,12 @@ The [native driver](../reference/upstream/dlsode.f90) exercises all 12 flags for
 Use `grtrans_transfer::odepack::Lsodar<N, G>` with an RHS and a function returning an array of `G` event values. Each `advance` returns the time, state and flags for the events found there. After a root, call `advance` again to search the rest of the step. As in DROOTS, sign changes and exact zeros at sampled points are detectable. A tangency between samples can be missed.
 
 The [Fortran program](../reference/upstream/dlsodar.f90) uses a two-component oscillator with five event functions. It checks a zero at the initial time, simultaneous state-dependent events, nearby crossings, and repeated crossings of the same function. Compile against c76cb11’s `odepack_aux.o` with `-fopenmp`. Its 204 returns cover all five tasks forward and backward. The regression requires identical event flags, event evaluation counts and step counts, and an absolute difference of at most 2×10⁻¹² for time and state.
+
+### Linearly implicit systems with DLSODI
+
+Use `grtrans_transfer::odepack::Lsodi` for equations of the form A(t,y)y′ = g(t,y). Implement `ImplicitSystem` to return the residual g − A y′ and add the mass matrix A. Supply a residual Jacobian at fixed y′, or let the solver difference the residual. Both paths support dense and compact band matrices with Adams or BDF integration. For a nonsingular A, the solver can compute the initial derivative. With an algebraic constraint, supply a consistent initial state and derivative. The residual callback can request that a trial state be retried or that integration return control to the caller.
+
+The [Fortran reference](../reference/upstream/dlsodi.f90) links against c76cb11’s `odepack_aux.o` with `-fopenmp`. A five-component problem tests a state-dependent mass matrix, off-diagonal coupling and both directions. The 160 outputs include all eight method flags on nonsingular systems and all four BDF flags on a system with one algebraic constraint. On x86-64 Linux the reported states matched exactly. The regression allows 2×10⁻⁸ absolute state error and requires identical steps, residual and Jacobian evaluations, and last and next orders. These cases use interpolated output (ITASK=1).
 
 ## Driver, IO, bindings
 

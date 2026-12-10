@@ -7,10 +7,10 @@ pub struct BandMatrix {
     lower: usize,
     upper: usize,
     leading: usize,
-    data: Vec<f64>,
+    pub(super) data: Vec<f64>,
 }
 impl BandMatrix {
-    fn new(n: usize, lower: usize, upper: usize) -> Self {
+    pub(super) fn new(n: usize, lower: usize, upper: usize) -> Self {
         let leading = 2 * lower + upper + 1;
         Self {
             n,
@@ -28,6 +28,14 @@ impl BandMatrix {
         );
         let pos = self.index(row, col);
         self.data[pos] = value;
+    }
+    pub(super) fn add(&mut self, row: usize, col: usize, value: f64) {
+        assert!(
+            row < self.n && col < self.n && self.row_range(col).contains(&row),
+            "matrix entry outside declared band"
+        );
+        let pos = self.index(row, col);
+        self.data[pos] += value;
     }
     fn index(&self, row: usize, col: usize) -> usize {
         col * self.leading + (self.lower + self.upper + row - col)
@@ -91,7 +99,7 @@ impl BandMatrix {
         (jac.factor(), pdnorm, calls)
     }
 
-    fn factor(mut self) -> Option<BandLu> {
+    pub(super) fn factor(mut self) -> Option<BandLu> {
         let n = self.n;
         let m = self.lower + self.upper;
         let mut pivot: Vec<_> = (0..n).collect();
