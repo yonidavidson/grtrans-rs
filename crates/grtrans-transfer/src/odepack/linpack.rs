@@ -201,7 +201,12 @@ impl Layout {
         Ok(())
     }
 }
-fn check_matrix(len: usize, n: usize, lda: usize, rows: usize) -> Result<(), MatrixError> {
+pub(super) fn check_matrix(
+    len: usize,
+    n: usize,
+    lda: usize,
+    rows: usize,
+) -> Result<(), MatrixError> {
     if n == 0 || lda < rows {
         return Err(MatrixError::InvalidDimensions);
     }

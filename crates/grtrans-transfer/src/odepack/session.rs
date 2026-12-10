@@ -230,7 +230,11 @@ pub(super) fn weights<const N: usize>(
     rtol: &[f64; N],
     atol: &[f64; N],
 ) -> Result<[f64; N], SolverError> {
-    let w = std::array::from_fn(|i| 1. / (atol[i] + rtol[i] * y[i].abs()));
+    let mut w = [0.; N];
+    super::norms::dewset(y, rtol, atol, &mut w);
+    for value in &mut w {
+        *value = 1. / *value;
+    }
     if w.iter().all(|v| v.is_finite() && *v > 0.) {
         Ok(w)
     } else {

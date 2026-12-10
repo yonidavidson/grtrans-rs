@@ -1080,3 +1080,11 @@ gfortran -O0 -std=legacy -fopenmp -fcheck=bounds -I"$upstream" "$upstream/odepac
 /tmp/grtrans-odepack-history > /tmp/grtrans-odepack-history.txt
 cmp /tmp/grtrans-odepack-history.txt reference/fixtures/fortran/odepack_history.txt
 ```
+
+### ODEPACK error weights and weighted norms
+
+The `odepack::norms` module exposes DEWSET, DVNORM, DMNORM, DFNORM and DBNORM. A one-element tolerance slice supplies the same tolerance for every equation. A full-length slice supplies per-equation values. DEWSET returns relative tolerance times the absolute state plus absolute tolerance. The drivers take the reciprocal before passing weights to their norm routines. DVNORM computes the weighted root-mean-square value. The automatic switching driver uses the weighted maximum DMNORM. The dense and banded Jacobian paths use the corresponding maximum row sum after weighting. DBNORM reads compact columns with the diagonal in zero-based row MU and accepts additional column padding.
+
+The native test uses orders 1, 3, 5, 7 and 9, all four tolerance modes, zero and signed state values, unequal component weights, every valid pair of upper and lower bandwidths, and both minimal and padded storage. Padding is filled with a large sentinel to expose accidental reads. All 1,131 finite values matched the pinned Fortran on x86-64 Linux. Four weighted RMS comparisons overflowed during squaring in both implementations. The finite nonzero results have a relative test tolerance of 2×10⁻¹⁴. [Fortran driver](../reference/upstream/odepack_norms.f90) · [Reference values](../reference/fixtures/fortran/odepack_norms.txt) · [Rust comparison](../crates/grtrans-transfer/tests/odepack_norms.rs)
+
+To regenerate, use the [coefficient and history build command](#odepack-method-coefficients-and-dense-output) with `odepack_norms.f90` as the driver and compare its standard output with `odepack_norms.txt`.

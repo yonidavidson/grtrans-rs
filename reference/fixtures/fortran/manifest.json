@@ -463,6 +463,9 @@
     "odepack_linpack.txt": {
       "sha256": "f0afb328afe8c132b84e9c910ce92b2eb120e4e53ff027bc9b83bff512c6156d"
     },
+    "odepack_norms.txt": {
+      "sha256": "2dddaaa946798baf1cb73fad15c1bf0844a9b92f2591b085681f30ca5cb53363"
+    },
     "odepack_session.txt": {
       "sha256": "66025526a5c6a15e92a33965576e7c3a02e3d347c3116dd8ba62934a2ed2dd91"
     },

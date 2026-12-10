@@ -51,7 +51,7 @@ fn initial_step<const N: usize>(
     for iter in 1..=4 {
         let trial = std::array::from_fn(|i| y[i] + guess * rhs[i]);
         let shifted = system.rhs(start + guess, &trial);
-        let second = std::array::from_fn(|i| (shifted[i] - rhs[i]) / guess);
+        let second: [f64; N] = std::array::from_fn(|i| (shifted[i] - rhs[i]) / guess);
         let norm = super::linear::norm(&second, w);
         let mut next = if norm * upper * upper > 2. {
             (2. / norm).sqrt()
