@@ -2,10 +2,8 @@
 //!
 //! Direct translation of `fluid_model_harm.f90` (upstream GRTRANS) and the
 //! `get_harm_fluidvars` / `convert_fluidvars_harm` / `scale_sim_units`
-//! routines from `fluid.f90`. Only single-snapshot (`nt=1`) data is
-//! supported, which is what the upstream regression case uses; multi-file
-//! time interpolation is documented as not ported in
-//! docs/PORTING_MATRIX.md.
+//! routines from `fluid.f90`. A snapshot window follows the upstream
+//! look-back convention for time-dependent rays.
 //!
 //! The data file is a formatted HARM dump (34 columns per line, `nx2` lines
 //! per radial block). Columns (1-based): 1-4 = x1, x2, r, theta; 5 = rho;
@@ -24,6 +22,7 @@ use std::path::Path;
 /// Upstream module state for HARM.
 #[derive(Clone, Debug, Default)]
 pub struct HarmData {
+    pub time: f64,
     pub nx1: usize,
     pub nx2: usize,
     pub x1_arr: Vec<f32>,
@@ -76,24 +75,46 @@ fn transformbl2mksh(r: f32, theta: f32, h: f32) -> (f32, f32) {
 
 /// Read the HARM dump (single snapshot).
 pub fn initialize_harm_model(path: &Path) -> HarmData {
-    let text = std::fs::read_to_string(path)
-        .unwrap_or_else(|e| panic!("cannot read HARM dump {}: {e}", path.display()));
+    read_harm_snapshot(path).unwrap_or_else(|err| panic!("HARM dump {}: {err}", path.display()))
+}
+
+pub(crate) fn read_harm_snapshot(path: &Path) -> Result<HarmData, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut lines = text.lines();
+    let parse = |t: &str| {
+        t.replace(['d', 'D'], "e")
+            .parse::<f64>()
+            .map_err(|_| format!("invalid number {t:?} in {}", path.display()))
+    };
     let header: Vec<f64> = lines
         .next()
-        .expect("empty HARM dump")
+        .unwrap_or_default()
         .split_whitespace()
         .take(26)
-        .map(|t| t.replace(['d', 'D'], "e").parse().unwrap())
-        .collect();
-    assert_eq!(header.len(), 26, "HARM header must have 26 values");
+        .map(parse)
+        .collect::<Result<_, _>>()?;
+    if header.len() != 26 || !header[0].is_finite() {
+        return Err(format!("invalid HARM header in {}", path.display()));
+    }
     let nx1 = header[1] as usize;
     let nx2 = header[2] as usize;
     let asim = header[9] as f32;
-    let h = header[24] as f32; // header(nhead-1), nhead=26
+    let h = header[24] as f32;
     let gam = header[10] as f32;
-    let n = nx1 * nx2;
+    let n = nx1.checked_mul(nx2).ok_or("invalid HARM grid size")?;
+    if nx1 < 2
+        || nx2 < 2
+        || n > text.len() / 34
+        || nx1 as f64 != header[1]
+        || nx2 as f64 != header[2]
+    {
+        return Err(format!(
+            "invalid HARM grid dimensions in {}",
+            path.display()
+        ));
+    }
     let mut data = HarmData {
+        time: header[0],
         nx1,
         nx2,
         h,
@@ -112,23 +133,31 @@ pub fn initialize_harm_model(path: &Path) -> HarmData {
         if toks.len() < 34 {
             continue;
         }
-        let v: Vec<f32> = toks[..34]
-            .iter()
-            .map(|t| t.replace(['d', 'D'], "e").parse().unwrap())
-            .collect();
+        let mut v = [0.0f32; 34];
+        for (out, token) in v.iter_mut().zip(&toks) {
+            *out = token
+                .replace(['d', 'D'], "e")
+                .parse::<f32>()
+                .map_err(|_| format!("invalid number {token:?} in {}", path.display()))?;
+        }
+        let p_raw = parse(toks[5])?;
         data.x1_arr.push(v[0]);
         data.x2_arr.push(v[1]);
         data.r_arr.push(v[2]);
         data.th_arr.push(v[3]);
         data.rho_arr.push(v[4]);
         // the dump column is internal energy; upstream stores p*(gam-1)
-        let p_raw: f64 = toks[5].replace(['d', 'D'], "e").parse().unwrap();
         data.p_arr.push((p_raw * (gam as f64 - 1.0)) as f32);
         raw_u[idx] = [v[13], v[14], v[15], v[16]];
         raw_b[idx] = [v[21], v[22], v[23], v[24]];
         idx += 1;
     }
-    assert_eq!(idx, n, "HARM dump has {idx} of {n} rows");
+    if idx != n {
+        return Err(format!(
+            "HARM dump {} has {idx} of {n} rows",
+            path.display()
+        ));
+    }
 
     // transforms: MKS -> KS -> BL, then LNRF velocities
     data.u0_arr = vec![0.0; n];
@@ -166,7 +195,7 @@ pub fn initialize_harm_model(path: &Path) -> HarmData {
         data.bth_arr[i] = bbl.data[2] as f32;
         data.bph_arr[i] = bbl.data[3] as f32;
     }
-    data
+    Ok(data)
 }
 
 /// Upstream `harm_vals` for a single snapshot: interpolate the fluid
@@ -175,6 +204,21 @@ pub fn harm_vals(
     data: &HarmData,
     x0: &[FourVector],
     a: f32,
+) -> (
+    Vec<f32>,
+    Vec<f32>,
+    Vec<f32>,
+    Vec<FourVector>,
+    Vec<FourVector>,
+) {
+    sample_harm(data, x0, a, None)
+}
+
+fn sample_harm(
+    data: &HarmData,
+    x0: &[FourVector],
+    a: f32,
+    series: Option<&HarmSeries>,
 ) -> (
     Vec<f32>,
     Vec<f32>,
@@ -199,6 +243,9 @@ pub fn harm_vals(
     let mut u = vec![FourVector::flat([0.0; 4]); npts];
     let mut b = vec![FourVector::flat([0.0; 4]); npts];
 
+    let reference_time = series.and_then(|_| x0.first()).map_or(0.0, |x| {
+        grtrans_core::kerr::bl2ks_time(f64::from(x.data[1] as f32), 0.0, f64::from(a))
+    });
     for i in 0..npts {
         let zr = x0[i].data[1] as f32;
         let theta = x0[i].data[2] as f32;
@@ -249,6 +296,11 @@ pub fn harm_vals(
         let get4 =
             |arr: &[f32]| -> [f32; 4] { [arr[idx[0]], arr[idx[1]], arr[idx[2]], arr[idx[3]]] };
         let inside = x1 > uniqx1[0];
+        // Upstream computes a fractional time distance, then sets the temporal
+        // interpolation weight to zero. Spatial interpolation stays bilinear.
+        let data = series.map_or(data, |series| {
+            series.snapshot_for_point(&x0[i], a, reference_time)
+        });
         let rho_v = bil(get4(&data.rho_arr));
         rho[i] = if inside { rho_v } else { 0.0 };
         let p_v = bil(get4(&data.p_arr));
@@ -303,6 +355,121 @@ pub fn get_harm_fluidvars(data: &HarmData, x0: &[FourVector], a: f32, f: &mut cr
     f.bmag = bmag;
     f.u = u;
     f.b = b;
+}
+
+/// Rolling HARM snapshot window, newest first. Cloned ray states share the data.
+#[derive(Clone, Debug)]
+pub struct HarmSeries {
+    frames: Vec<std::sync::Arc<HarmData>>,
+    prefix: String,
+    index: i32,
+    step: f32,
+    offset: f32,
+}
+
+impl HarmSeries {
+    pub fn load(prefix: &str, index: i32, count: i32) -> Result<Self, String> {
+        if count < 1 || index < count - 1 {
+            return Err("HARM requires a positive fnt and nonnegative snapshot indices".into());
+        }
+        let mut window = Self {
+            frames: Vec::new(),
+            prefix: prefix.into(),
+            index,
+            step: 20.0,
+            offset: 0.0,
+        };
+        for k in 0..count {
+            let data = window.read_frame(index - k)?;
+            window.frames.push(data);
+        }
+        window.update_spacing(count as usize)?;
+        Ok(window)
+    }
+
+    fn read_frame(&self, index: i32) -> Result<std::sync::Arc<HarmData>, String> {
+        let path = format!("{}{index:03}", self.prefix);
+        let data = read_harm_snapshot(Path::new(&path))?;
+        if let Some(grid) = self.frames.first() {
+            if grid.nx1 != data.nx1
+                || grid.nx2 != data.nx2
+                || grid.x1_arr != data.x1_arr
+                || grid.x2_arr != data.x2_arr
+                || grid.h != data.h
+                || grid.asim != data.asim
+            {
+                return Err(format!("incompatible HARM snapshot grid in {path}"));
+            }
+        }
+        Ok(std::sync::Arc::new(data))
+    }
+
+    fn update_spacing(&mut self, new_frames: usize) -> Result<(), String> {
+        if new_frames > 1 {
+            self.step = (self.frames[0].time - self.frames[1].time) as f32;
+            if !self.step.is_finite() || self.step <= 0.0 {
+                return Err("HARM dump times must increase with snapshot index".into());
+            }
+        }
+        Ok(())
+    }
+
+    pub fn advance(&mut self, dt: f64) -> Result<(), String> {
+        if !dt.is_finite() || dt < 0.0 {
+            return Err("HARM dt must be finite and nonnegative".into());
+        }
+        let step = f64::from(self.step);
+        let whole = (dt / step).floor();
+        let offset = (f64::from(self.offset) + dt - whole * step) as f32;
+        let carry = (offset / self.step).floor();
+        let shifts = whole + f64::from(carry);
+        if shifts > f64::from(i32::MAX - self.index) {
+            return Err("HARM snapshot index overflows".into());
+        }
+        let shift = shifts as usize;
+        let index = self.index + shift as i32;
+        let offset = offset - carry * self.step;
+        if shift > 0 {
+            let count = self.frames.len();
+            let new_count = shift.min(count);
+            let mut frames = Vec::with_capacity(count);
+            for i in 0..new_count {
+                frames.push(self.read_frame(index - i as i32)?);
+            }
+            frames.extend_from_slice(&self.frames[..count - new_count]);
+            let mut next = Self {
+                frames,
+                index,
+                offset,
+                prefix: self.prefix.clone(),
+                step: self.step,
+            };
+            next.update_spacing(new_count)?;
+            *self = next;
+        } else {
+            self.offset = offset;
+        }
+        Ok(())
+    }
+
+    fn snapshot_for_point(&self, x: &FourVector, a: f32, start: f64) -> &HarmData {
+        use grtrans_core::kerr::bl2ks_time;
+        let point = &x.data;
+        let time = bl2ks_time(
+            f64::from(point[1] as f32),
+            f64::from(point[0] as f32),
+            f64::from(a),
+        );
+        let elapsed = (time - start) as f32;
+        let delay = (1e-8 - f64::from(elapsed)) as f32;
+        let index = (delay / self.step).floor() as usize;
+        &self.frames[index.min(self.frames.len() - 1)]
+    }
+
+    pub fn fluid_vars(&self, x: &[FourVector], a: f32, f: &mut crate::fluid::Fluid) {
+        let series = (self.frames.len() > 1).then_some(self);
+        (f.rho, f.p, f.bmag, f.u, f.b) = sample_harm(&self.frames[0], x, a, series);
+    }
 }
 
 /// Upstream `scale_sim_units`: code units -> cgs.

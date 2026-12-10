@@ -177,6 +177,7 @@ pub enum ModelState {
     Sphacc,
     Powerlaw(PowerlawState),
     Harm(Arc<HarmData>),
+    HarmSeries(Arc<harm::HarmSeries>),
     Sariaf(SariafState),
     Phatdisk(Arc<PhatdiskState>),
     Hotspot(HotspotState),
@@ -337,10 +338,11 @@ pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<Loa
             name: fname.to_string(),
             state: ModelState::Sphacc,
         },
+        "HARM" if args.nt != 1 => load_harm_series(args)?,
         "HARM" => {
             // upstream reads dfile + a 3-digit snapshot index (indf)
             let path = format!("{}{:03}", args.dfile, args.indf);
-            let data = harm::initialize_harm_model(std::path::Path::new(&path));
+            let data = harm::read_harm_snapshot(std::path::Path::new(&path))?;
             LoadedFluid {
                 name: fname.to_string(),
                 state: ModelState::Harm(Arc::new(data)),
@@ -447,6 +449,17 @@ pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<Loa
     })
 }
 
+pub fn load_harm_series(args: &FluidArgs) -> Result<LoadedFluid, String> {
+    Ok(LoadedFluid {
+        name: "HARM".into(),
+        state: ModelState::HarmSeries(Arc::new(harm::HarmSeries::load(
+            &args.dfile,
+            args.indf,
+            args.nt,
+        )?)),
+    })
+}
+
 /// Upstream `get_fluid_vars` (array version): fill fluid variables along a
 /// ray.
 pub fn get_fluid_vars(
@@ -475,6 +488,7 @@ pub fn get_fluid_vars(
         (ModelState::Powerlaw(state), model::POWERLAW) => {
             powerlaw::get_powerlaw_fluidvars(state, x, a as f32, f);
         }
+        (ModelState::HarmSeries(window), model::HARM) => window.fluid_vars(x, a as f32, f),
         (ModelState::Harm(data), model::HARM) => {
             harm::get_harm_fluidvars(data, x, a as f32, f);
         }
