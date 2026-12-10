@@ -116,6 +116,11 @@ def check_koral(root):
             assert np.all(error < 1e-5), (model,mode,gmin,error)
         for index in range(39, 43):
             write_snapshot(directory, index, False, volume=True, long_format=True)
+        # A native list-directed READ can continue the header on another line.
+        for path in (directory / "header", directory / "dump0041"):
+            first, rest = path.read_text().split("\n", 1)
+            fields = first.split()
+            path.write_text(", ".join(fields[:4]) + ",\n" + " ".join(fields[4:]) + "\n" + rest)
         reference = np.loadtxt(root / "reference/fixtures/fortran/koral3d_long.txt").reshape(3, 16, 9)
         for mode, gmin, ref in [("RHO", -1, reference[:, :, :1]),
                                 ("POLSYNCHTH", -1, reference[:, :, 1:5]),

@@ -217,6 +217,9 @@
     "koral_bins_3.txt": {
       "sha256": "597f4c57984ddcd6e09b486fe96489fb30b980cbf33aab4ad517f1760fdc0b57"
     },
+    "koral_headers.txt": {
+      "sha256": "35ccb8470eb061fde3521cadfab6e0b01fd43c3010c9d9acca84703162e831c8"
+    },
     "koral_thermal_1.txt": {
       "sha256": "46d9f8169b8aaafd38b9f5fa10a4b5e9e60e82a820b587caad78d6c0e1dce5ee"
     },
