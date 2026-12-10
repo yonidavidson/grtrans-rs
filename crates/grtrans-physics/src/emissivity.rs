@@ -7,7 +7,7 @@
 
 use crate::maxwell::{calc_maxcomp, calc_maxjutt};
 use crate::polsynch::{
-    bnu, brememis_heroic, polsynchpl, polsynchth, sympolemisth, synchemis, synchpl,
+    brememis_heroic, planck_at, polsynchpl, polsynchth, sympolemisth, synchemis, synchpl,
 };
 use grtrans_core::chandra::{interp_chandra_tab24_f32, ChandraTableF32};
 
@@ -305,37 +305,26 @@ impl Emis {
         // [jI, jQ, jU, jV, alphaI, alphaQ, alphaU, alphaV, rhoQ, rhoU, rhoV]
         let mut kb = vec![0.0f64; npts * 11];
         match self.type_ {
-            etype::EBB => {
-                for i in 0..npts {
-                    kb[i * 11] = bnu(&self.tcgs[i..i + 1], nu[i])[0];
-                }
-            }
-            etype::EFBB => {
-                for i in 0..npts {
-                    let f = self.fcol;
-                    kb[i * 11] = f.powf(-4.0) * bnu(&[(self.tcgs[i] * f)], nu[i])[0];
-                }
-            }
-            etype::EBBPOL => {
-                // fbbpolemis: f is hardcoded to 1.8 upstream
-                let f = 1.8f64;
-                for i in 0..npts {
-                    let mut v = f.powf(-4.0) * bnu(&[self.tcgs[i] * f], nu[i])[0];
-                    let cosine = self.cosne[i] as f32;
-                    let (interp_i, interp_del) = atmosphere.map_or_else(
-                        || interp_chandra_tab24_f32(cosine),
-                        |table| table.interpolate(cosine),
-                    );
-                    v *= interp_i as f64;
-                    kb[i * 11] = v;
-                    kb[i * 11 + 1] = v * interp_del as f64;
-                }
-            }
-            etype::ERHO => {
-                for (i, row) in kb.chunks_exact_mut(11).enumerate() {
-                    row[0] = self.ncgs[i] * self.rshift[i];
-                }
-            }
+            etype::EBB => bbemis(&nu[..npts], &self.tcgs[..npts], kb.as_chunks_mut().0),
+            etype::EFBB => fbbemis(
+                &nu[..npts],
+                &self.tcgs[..npts],
+                self.fcol,
+                kb.as_chunks_mut().0,
+            ),
+            etype::EBBPOL => fbbpolemis(
+                &nu[..npts],
+                &self.tcgs[..npts],
+                &mut self.fcol,
+                &self.cosne[..npts],
+                atmosphere,
+                kb.as_chunks_mut().0,
+            ),
+            etype::ERHO => rhoemis(
+                &self.ncgs[..npts],
+                &self.rshift[..npts],
+                kb.as_chunks_mut().0,
+            ),
             etype::ELAMBDA => {
                 // lambda(e): e%j=1, e%K=0
                 for i in 0..npts {
@@ -575,6 +564,55 @@ pub fn assign_emis_params(e: &mut Emis, tcgs: &[f64]) {
 /// Upstream `calc_emissivity`.
 pub fn calc_emissivity(nu: &[f64], e: &mut Emis, _ep: &EmisParams) {
     e.calc_emissivity(nu);
+}
+
+/// Density emissivity including the redshift factor for frequency integration.
+pub fn rhoemis(density: &[f64], redshift: &[f64], out: &mut [[f64; 11]]) {
+    assert_eq!(out.len(), density.len());
+    assert_eq!(out.len(), redshift.len());
+    for (i, row) in out.iter_mut().enumerate() {
+        *row = [0.; 11];
+        row[0] = density[i] * redshift[i];
+    }
+}
+
+/// Unpolarized Planck intensity for one observing frequency per plasma sample.
+pub fn bbemis(nu: &[f64], temperature: &[f64], out: &mut [[f64; 11]]) {
+    fbbemis(nu, temperature, 1., out);
+}
+
+/// Color-corrected unpolarized blackbody. All eleven coefficients are assigned.
+pub fn fbbemis(nu: &[f64], temperature: &[f64], fcol: f64, out: &mut [[f64; 11]]) {
+    assert_eq!(out.len(), nu.len());
+    assert_eq!(out.len(), temperature.len());
+    let scale = fcol.powf(-4.);
+    for (i, row) in out.iter_mut().enumerate() {
+        *row = [0.; 11];
+        row[0] = scale * planck_at(temperature[i] * fcol, nu[i]);
+    }
+}
+
+/// Polarized blackbody using a Chandrasekhar atmosphere. The native routine
+/// sets the caller's color factor to 1.8, including on an empty ray.
+pub fn fbbpolemis(
+    nu: &[f64],
+    temperature: &[f64],
+    fcol: &mut f64,
+    cosine: &[f64],
+    atmosphere: Option<&ChandraTableF32>,
+    out: &mut [[f64; 11]],
+) {
+    assert_eq!(out.len(), cosine.len());
+    *fcol = 1.8;
+    fbbemis(nu, temperature, *fcol, out);
+    for (row, &mu) in out.iter_mut().zip(cosine) {
+        let (intensity, polarization) = atmosphere.map_or_else(
+            || interp_chandra_tab24_f32(mu as f32),
+            |table| table.interpolate(mu as f32),
+        );
+        row[0] *= f64::from(intensity);
+        row[1] = row[0] * f64::from(polarization);
+    }
 }
 
 /// Upstream `interpemis_noabs` (emis.f90): log-log interpolate the per-point

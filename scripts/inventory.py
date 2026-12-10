@@ -309,6 +309,8 @@ DIRECT_CHECKS["fluid_model_thickdisk.f90"].append((
 ))
 
 
+for module in ("emis.f90", "emis_old.f90"):
+    DIRECT_CHECKS[module].append(("bbemis fbbemis fbbpolemis rhoemis", "crates/grtrans-physics/tests/blackbody_coefficients.rs"))
 DIRECT_CHECKS["emis.f90"].append(("interpemis_noabs", "crates/grtrans-physics/tests/interp_fixture.rs"))
 
 
