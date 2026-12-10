@@ -133,6 +133,9 @@
     "iharm_1_rho_1.txt": {
       "sha256": "96bfe7ddd93b0ad316e49fdb6c33c0fbe76f620e4d6f0ef9acca594a18e77748"
     },
+    "interpolation_kernels.txt": {
+      "sha256": "e1b7cd9ae127e1ad72d615f51b344c94d323f061af8a020b659951eba79e9edf"
+    },
     "kerr_frame_output.txt": {
       "sha256": "ae3a224b6681cdb6867cb7f332843ed989bd0dbe6697ecaeba3ff4d3196dfcef"
     },
