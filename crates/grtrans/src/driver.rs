@@ -119,7 +119,9 @@ pub fn trace_ray(
     let mut r = RadTrans::new(&opts.iname, npts, nvals);
     let _ = extra;
     e.initialize(npts, &rshift, &ang, &cosne);
-    let (ncgs, ncgsnth, bcgs, tcgs) = convert_fluid_vars(&f, sp);
+    let (ncgs, mut ncgsnth, bcgs, tcgs) = convert_fluid_vars(&f, sp);
+    let tail_gmin = (sp.type_ == grtrans_physics::fluid::TAIL_SOURCE)
+        .then(|| sp.assign_tail(&ncgs, &tcgs, &mut ncgsnth));
     // assign_emis_params (all ported types)
     e.assign_params(&tcgs);
     e.assign_synch_params(&ncgs, &ncgsnth, &bcgs, &tcgs);
@@ -135,10 +137,13 @@ pub fn trace_ray(
         || e.type_ == grtrans_physics::emissivity::etype::EHYBRIDTH
         || e.type_ == grtrans_physics::emissivity::etype::EHYBRIDPL
     {
-        let mut gmin = sp.gmin.clone();
-        if gmin.len() < npts {
-            gmin = vec![sp.gminval; npts];
-        }
+        let gmin = tail_gmin.unwrap_or_else(|| {
+            if sp.gmin.len() < npts {
+                vec![sp.gminval; npts]
+            } else {
+                sp.gmin.clone()
+            }
+        });
         e.set_synchpl_model(sp.p1, &gmin, sp.gmax);
     }
     let lbh = G * sp.mbh * MSUN / C2;

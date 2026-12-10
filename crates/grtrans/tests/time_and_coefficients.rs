@@ -101,3 +101,52 @@ fn partial_camera_uses_zero_for_untraced_arrival_times() {
         check_sum(image, 0, expected);
     }
 }
+
+#[test]
+fn electron_tail_stokes_match_fortran() {
+    let mut inp = deck("sariaf");
+    inp.ename = "POLSYNCHPL".into();
+    inp.stype = "tail".into();
+    inp.nvals = 4;
+    // p1 stays at 3.5 in the deck. p2 controls the tail fit only.
+    // For the final row, compile upstream calcgmin.f90 with -finit-local-zero.
+    for (p2, gmax, sums) in [
+        (
+            3.0,
+            100.0,
+            [
+                0.0085864087054688,
+                -0.0009244881525774,
+                0.0007284513265802,
+                -0.0002956018629661,
+            ],
+        ),
+        (
+            3.0,
+            1e5,
+            [
+                0.0098433416451371,
+                -0.0010004219691382,
+                0.0007482220125894,
+                -0.0003017860214398,
+            ],
+        ),
+        (
+            3.5,
+            1e5,
+            [
+                0.010171211693887,
+                -0.0012265861428205,
+                0.0008011041267082,
+                -0.0002515378440933,
+            ],
+        ),
+    ] {
+        inp.p2 = p2;
+        inp.gmax = gmax;
+        let images = run::try_run(&inp).unwrap();
+        for (component, sum) in sums.into_iter().enumerate() {
+            check_sum(&images[0], component, sum);
+        }
+    }
+}
