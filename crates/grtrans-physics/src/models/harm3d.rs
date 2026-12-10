@@ -1,14 +1,14 @@
 //! HARM3D snapshot reader for the Chris White binary and formatted layouts in c76cb11.
 mod input;
+mod snapshot;
 use super::records::{invalid, Records};
 use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
 use crate::fluid::{Fluid, FluidArgs, SourceParams};
 use crate::models::{harm::scale_sim_units, powerlaw::monika_e};
 use grtrans_core::constants::{C, G, MP, MSUN, PI};
 use grtrans_core::four_vector::FourVector;
-use grtrans_core::kerr::{
-    bl2ks_phi, blmetric_cov_f32, lnrf_frame_f32, lnrf_frame_inv_f32, uks2ubl,
-};
+use grtrans_core::kerr::{bl2ks_phi, blmetric_cov_f32, lnrf_frame_f32, lnrf_frame_inv_f32};
+pub use snapshot::{read_binary_primitives, read_formatted_snapshot, BinaryCell, SnapshotCell};
 use std::fs::File;
 use std::io::{self, BufRead, BufReader};
 
@@ -171,16 +171,9 @@ impl Snapshot {
                         ));
                     }
                     let (r, theta) = (cell.radius, cell.theta);
-                    let to_bl = |data| {
-                        uks2ubl(
-                            &grid_vector_to_ks(FourVector::flat(data), r),
-                            f64::from(r),
-                            f64::from(a),
-                        )
-                        .data
-                    };
-                    let u = to_bl(cell.velocity);
-                    let b = to_bl(cell.field);
+                    let bl = cell.to_snapshot(a);
+                    let u = bl.velocity.data;
+                    let b = bl.magnetic.data;
                     let (vr, vt, vp) = lnrf_frame_f32(
                         (u[1] / u[0]) as f32,
                         (u[2] / u[0]) as f32,
@@ -190,8 +183,8 @@ impl Snapshot {
                         theta,
                     );
                     snapshot.cells.push([
-                        cell.density as f32,
-                        (cell.energy.max(1e-18) * f64::from(gamma - 1.0)) as f32,
+                        bl.density as f32,
+                        (bl.energy * f64::from(gamma - 1.0)) as f32,
                         u[0] as f32,
                         vr,
                         vt,

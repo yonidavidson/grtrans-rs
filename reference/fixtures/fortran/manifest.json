@@ -112,6 +112,12 @@
     "harm3d_series_3_60_1.txt": {
       "sha256": "59a0e4a1b2d4ed1c5fcda35d3843eb8ad3ff1e8e59ed37bc09e430fb5216c11e"
     },
+    "harm3d_snapshot_binary.txt": {
+      "sha256": "31c9485b8b8d7613f8c3df67e40198e7980565fa8c0c93dddc898c952e0bdfbd"
+    },
+    "harm3d_snapshot_formatted.txt": {
+      "sha256": "4170d0d90d3c62e2c8ee07a806339541a6725aae804cfdd81e1e44ee9231f74e"
+    },
     "harm_camera_spin.txt": {
       "sha256": "b61e722f10a07c5f79d70d1c153a2c0fe5a79658984ea206d5f4d3511496fd3d"
     },
