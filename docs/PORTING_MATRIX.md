@@ -261,7 +261,7 @@ The upstream camera always selects binary input. To reproduce its formatted read
 
 Install the wheel and import `from geokerr import class_geokerr`. The module provides the array allocation, pixel initialization, ray calculation and cleanup calls used by upstream’s `geokerr_interface.py`. For an existing copy of that driver, `geokerr().run_camera(...)` returns the original nine arrays. The low-level module exposes the radial case in `ncase` and per-sample turning counts in `tpmi` and `tpri`. Array views remain valid during each calculation.
 
-The reference covers nine rays from 3×3 cameras with spin 0.9375, using rectangular GEOR, circular GEOMU with turning-point refinement and circular GEOMU with coordinate-time integration disabled. Turning counts and radial cases matched exactly. The largest absolute differences were 7.0×10⁻¹⁰ for time, 4.7×10⁻¹⁰ for affine parameter, and 2.0×10⁻¹⁴ for azimuth. Disabled integrals have no defined upstream value. Rust initializes those outputs to zero. The original Python wrapper can pass extra-point parameters while allocating only the unrefined length. Rust ignores these parameters when refinement is disabled. The interactive upstream input mode 99 is outside these comparisons. File-mode 0 has its input reads commented out at c76cb11.
+The reference covers nine rays from 3×3 cameras with spin 0.9375, using rectangular GEOR, circular GEOMU with turning-point refinement and circular GEOMU with coordinate-time integration disabled. Turning counts and radial cases matched exactly. The largest absolute differences were 7.0×10⁻¹⁰ for time, 4.7×10⁻¹⁰ for affine parameter, and 2.0×10⁻¹⁴ for azimuth. Disabled integrals have no defined upstream value. Rust initializes those outputs to zero. The original Python wrapper can pass extra-point parameters while allocating only the unrefined length. Rust ignores these parameters when refinement is disabled. File-mode 0 has its input reads commented out at c76cb11.
 
 To regenerate the fixture with GNU Fortran, run the following from a scratch directory. Set `UPSTREAM` to the pinned checkout and `PORT` to this repository. The driver seeds fields the original leaves unassigned and reserves space for its turning-point writes.
 
@@ -271,3 +271,11 @@ gfortran -O2 -fopenmp "$UPSTREAM/class_geokerr.f90" "$PORT/reference/upstream/ge
 OMP_NUM_THREADS=1 ./reference_driver > geokerr_module.txt
 PYTHONPATH="$UPSTREAM" python "$PORT/tests/python/test_geokerr_api.py"
 ```
+
+### Interactive geokerr camera
+
+With CLI `standard=99`, the dialogue reads spin, inclination cosine, grid, pixel counts, samples per ray and the optional saved-parameter filename. It resolves to a single-inclination standard-1 camera. The circular grid takes its inner radius from the first `gridvals` entry. The original output-file prompt has no active file writer. The GRTRANS CLI writes its usual camera output to `ofile`. An equivalent explicit deck produces the same Rust image bytes.
+
+In Python, pass the returned settings to the original driver as `geokerr().run_camera(**prompt_camera())`, after `from geokerr import prompt_camera` and `from geokerr_interface import geokerr`. This lets the driver allocate buffers for the selected grid. For existing low-level calls, `class_geokerr.pixel(99, ...)` fills an already allocated, matching-size pixel grid.
+
+For a direct reference, link the [prompt driver](../reference/upstream/geokerr_prompt.f90) with c76cb11's `geokerr_wrapper.o`. Run it with each dialogue from [the Python regression](../tests/python/test_geokerr_prompt.py). The two resulting `pixels.txt` arrays, in circular then rectangular order, form the fixture. All 12 camera quantities for each of the 18 pixels agreed within 2×10⁻¹² absolute plus 2×10⁻¹³ relative. Tests also check that spin and inclination retries consume the next input and that saved files preserve the original seven numeric records.

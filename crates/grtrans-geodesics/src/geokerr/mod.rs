@@ -29,6 +29,7 @@ pub mod phitime;
 pub mod radial;
 pub mod special;
 
+pub mod prompt;
 pub use camera::{initialize_camera_geokerr, CameraArgs, CameraPixel};
 pub use driver::{geokerr, GeokerrResult};
 pub use geomu::{findmroots, indep_muf, GeomuResult};

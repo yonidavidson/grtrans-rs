@@ -1,7 +1,7 @@
 """Allocation and array interface of the original class_geokerr Fortran module."""
 
 import numpy as np
-from grtrans_python._native import _geokerr_pixel, _geokerr_path
+from grtrans_python._native import _geokerr_pixel, _geokerr_path, _geokerr_prompt
 
 _PIXELS = (
     "aarr",
@@ -50,7 +50,22 @@ def del_geokerr_data():
     globals().update(dict.fromkeys(_RAY))
 
 
+def prompt_camera(avals=(1.0, 10.0, -10.0, 10.0), rcut=100.0):
+    """Read the STANDARD=99 dialogue and return keywords for run_camera."""
+    return _geokerr_prompt(avals, rcut)
+
+
 def pixel(standard, a1, a2, b1, b2, rcut, nrotype, nro, nphi, nup, uout, mu0, a):
+    if standard == 99:
+        settings = prompt_camera((a1, a2, b1, b2), rcut)
+        a1, a2, b1, b2 = settings["avals"]
+        standard, nrotype, rcut = (
+            settings["standard"],
+            settings["nrotype"],
+            settings["rcut"],
+        )
+        nro, nphi, nup = settings["n"]
+        mu0, a = settings["mu0"], settings["a"]
     if aarr is None or len(aarr) != nro * nphi:
         raise ValueError("allocate nro*nphi pixels with init_pix_data")
     data = _geokerr_pixel(

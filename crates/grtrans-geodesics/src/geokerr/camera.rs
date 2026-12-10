@@ -1,11 +1,8 @@
 //! INITIALIZE_CAMERA_GEOKERR: camera pixels to impact parameters and
 //! constants of motion. Translation of `geokerr_wrapper.f` lines 1-354.
 //!
-//! GRTRANS only uses `standard = 1` (radial tracing) and `standard = 2`
-//! (polar-angle tracing to the equatorial plane); the manual/interactive
-//! `standard = 0/99` paths of the original geokerr program are not
-//! reachable from GRTRANS and are not ported (documented in
-//! docs/PORTING_MATRIX.md).
+//! Computational camera modes are 1 (radial tracing) and 2 (equatorial
+//! plane tracing). The interactive prompt resolves mode 99 to mode 1.
 //!
 //! Note on determinism: for `standard = 2`, upstream never assigns TPRARR,
 //! so the turning-point parity read by GEOKERR is undefined memory. The

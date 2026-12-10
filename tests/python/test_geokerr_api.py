@@ -24,6 +24,9 @@ def _references(root):
 
 
 def check_geokerr_api(root):
+    from test_geokerr_prompt import check_prompt
+
+    check_prompt(root)
     pixels, rays = _references(root)
     for mode in (1, 2, 3):
         bounds = (
