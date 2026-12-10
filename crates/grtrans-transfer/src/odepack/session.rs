@@ -101,6 +101,14 @@ pub enum SolverError {
         required: usize,
         preprocess_flag: i32,
     },
+    /// Native IWORK(17), IWORK(18) and matrix preprocessing flag when both
+    /// array sizes are provided. The bounds describe the stage first reached.
+    SparseWorkArrays {
+        short: super::SparseWorkArray,
+        required_real: usize,
+        required_integer: usize,
+        preprocess_flag: i32,
+    },
     StepFailed,
     HistoryRange,
     InitialRoot,
@@ -135,6 +143,7 @@ impl fmt::Display for SolverError {
                 "sparse preprocessing flag {preprocess_flag}, reported real workspace {required}"
             )
             }
+            Self::SparseWorkArrays {short,required_real,required_integer,preprocess_flag} => return write!(f,"short {short:?} sparse work array (LRW {required_real}, LIW {required_integer}, preprocessing flag {preprocess_flag})"),
             Self::InsufficientWorkspace => "ODEPACK workspace is too short for the current method",
             Self::ExcessWork => "ODEPACK internal step limit reached",
             Self::StepFailed => "ODEPACK could not take an internal step",

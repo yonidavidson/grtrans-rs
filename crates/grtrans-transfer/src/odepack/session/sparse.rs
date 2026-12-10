@@ -1,6 +1,6 @@
 //! DLSODES ISTATE=3 sparse matrix preprocessing and history changes.
 use super::{Iteration, Method, OdeSession, Options, SolverError, StepLimits, Strategy, System};
-use crate::odepack::sparse::{MatrixCapacity, PreprocessPhase, SparseAllocation, SparseState};
+use crate::odepack::sparse::{PreprocessPhase, SparseAllocation, SparseState};
 use crate::odepack::{SparseCorrector, SparseSource};
 
 impl<const N: usize> OdeSession<N> {
@@ -51,18 +51,13 @@ impl<const N: usize> OdeSession<N> {
         {
             return Err(SolverError::InvalidInput);
         }
-        let (source, real_words) = source.into().change()?;
-        let capacity = MatrixCapacity::check_initial_size(
-            real_words,
-            N,
+        let (source, capacity) = source.into().prepare_explicit::<N>(
             self.history_rows,
             limits.order(method),
             PreprocessPhase::Continued {
                 order: self.order(),
             },
             corrector,
-            source.moss(),
-            false,
         )?;
         let previous = self.sparse_stats().unwrap();
         let iteration = corrector.iteration();
