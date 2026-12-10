@@ -341,6 +341,17 @@ impl<'a, const N: usize> Lsodpk<'a, N> {
             },
         })
     }
+    /// Set HMIN and order limits before starting integration.
+    pub fn set_step_limits(
+        &mut self,
+        limits: crate::odepack::StepLimits,
+    ) -> Result<(), SolverError> {
+        self.solver.set_step_limits(limits)
+    }
+    /// Change the per-component tolerances for continuation.
+    pub fn set_tolerances(&mut self, rtol: [f64; N], atol: [f64; N]) -> Result<(), SolverError> {
+        self.solver.set_tolerances(rtol, atol)
+    }
     pub fn solver(&self) -> &OdeSession<N> {
         &self.solver
     }
