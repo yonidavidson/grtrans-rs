@@ -376,13 +376,17 @@ Compared by [koral_dumps.rs](../crates/grtrans-physics/tests/koral_dumps.rs)
 
 [`read_koral3d_data_file`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L397)
 
+Compared by [koral_volume_electrons.rs](../crates/grtrans-physics/tests/koral_volume_electrons.rs)
+
+[`initialize_koral3d_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L516), [`koral3d_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L83)
+
 Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 [`read_koral3d_inputs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L350)
 
 Individual evidence under review
 
-[`transformbl2mksh3`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L62), [`transformmksh32bl`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L72), [`koral3d_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L83), [`initialize_koral3d_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L516), [`load_koral3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L568), [`advance_koral3d_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L635), [`update_koral3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L647), [`init_koral3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L672), [`del_koral3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L691)
+[`transformbl2mksh3`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L62), [`transformmksh32bl`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L72), [`load_koral3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L568), [`advance_koral3d_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L635), [`update_koral3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L647), [`init_koral3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L672), [`del_koral3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral3d.f90#L691)
 
 </details>
 
@@ -798,5 +802,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 281 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 283 of 727 definitions. The README lists scientific feature coverage.
 

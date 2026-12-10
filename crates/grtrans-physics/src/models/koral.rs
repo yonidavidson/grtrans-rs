@@ -280,7 +280,9 @@ fn read_cell_lines(
     let first = numbers(&next_line(&mut lines)?)?;
     // The two volume layouts share a header. Use the first cell to
     // choose the layout, then enforce that width throughout the dump.
-    let layout = if volume {
+    let layout = if volume && grid.bins > 0 {
+        DumpLayout::VolumeLong
+    } else if volume {
         match first.len() {
             23 => DumpLayout::VolumeShort,
             38 => DumpLayout::VolumeLong,
@@ -367,6 +369,10 @@ impl Series {
     }
     pub fn load_volume(args: &FluidArgs, spin: f64) -> Result<Self, String> {
         Self::load_grid(args, spin, false, true)
+    }
+    /// The standalone KORAL3D initializer with doingnth enabled.
+    pub(crate) fn load_binned_volume(args: &FluidArgs, spin: f64) -> Result<Self, String> {
+        Self::load_grid(args, spin, true, true)
     }
     fn load_grid(args: &FluidArgs, spin: f64, binned: bool, volume: bool) -> Result<Self, String> {
         let file = File::open(&args.hfile).map_err(|e| format!("{}: {e}", args.hfile))?;
@@ -464,8 +470,11 @@ impl Series {
             // Upstream masks electron bins only on the lower polar boundary.
             if inside {
                 for bin in 0..g.bins {
-                    f.nnth[i * g.bins + bin] =
-                        bilinear(indices.map(|index| s.electrons[index * g.bins + bin]));
+                    // KORAL3D sets the third interpolation weight to zero for bins,
+                    // selecting the lower azimuth plane throughout the cell.
+                    f.nnth[i * g.bins + bin] = bilinear(
+                        indices.map(|index| s.electrons[(index + plane * stride) * g.bins + bin]),
+                    );
                 }
             }
             let region = match f.model {
@@ -474,7 +483,8 @@ impl Series {
                 model::KORAL3D_BOTJET => f64::from(th) > PI / 2.0 && f64::from(th) < PI,
                 _ => true,
             };
-            let trusted = inside && x2 < s.x2[g.nth - 1 - pole] && region;
+            let polar_trusted = x2 > s.x2[pole] && x2 < s.x2[g.nth - 1 - pole] && region;
+            let trusted = x1 > s.x1[0] && polar_trusted;
             let taper = if volume && (l == 0 || rl <= 1.0 + (1.0 - a * a).sqrt()) {
                 0.001
             } else {
@@ -488,7 +498,14 @@ impl Series {
                 };
             }
             f.rho[i] = if trusted { value(0) * taper } else { 0.0 };
-            f.p[i] = if trusted { value(1) * taper } else { 1.0 };
+            f.p[i] = if trusted {
+                value(1) * taper
+            } else if polar_trusted {
+                // The radial temperature floor is applied before the innermost-zone taper.
+                taper
+            } else {
+                1.0
+            };
             let ut = if trusted { f64::from(value(2)) } else { 1.0 };
             let [vr, vt, vp] = if trusted {
                 [value(3), value(4), value(5)]

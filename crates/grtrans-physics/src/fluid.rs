@@ -613,6 +613,14 @@ pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<Loa
     })
 }
 
+/// Standalone KORAL3D with nonthermal electron-bin interpolation enabled.
+pub fn load_koral3d_binned_series(args: &FluidArgs, spin: f64) -> Result<LoadedFluid, String> {
+    Ok(LoadedFluid {
+        name: "KORAL3D".into(),
+        state: ModelState::Koral(Arc::new(koral::Series::load_binned_volume(args, spin)?)),
+    })
+}
+
 pub fn load_harm3d_series(args: &FluidArgs, spin: f64) -> Result<LoadedFluid, String> {
     Ok(LoadedFluid {
         name: "HARM3D".into(),

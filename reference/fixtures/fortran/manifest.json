@@ -238,6 +238,9 @@
     "koral_thermal_3.txt": {
       "sha256": "26faf05be86de39c2a81ab5a7752f3562ef15a6b424b86f0168445f1763bbf96"
     },
+    "koral_volume_electrons.txt": {
+      "sha256": "f4cf35fd84673ec8e58387f14b83d9ff538684c3111fe6bbd8e826a21fcb8a5e"
+    },
     "krylov_workspace.txt": {
       "sha256": "210e097eeadab2dcc0c99970d5fab5b3acc5671536ecd39bb0226ec3b40dd4bc"
     },
