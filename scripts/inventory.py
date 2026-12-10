@@ -135,6 +135,10 @@ def read_sources(up: Path, commit: str) -> dict[str, str]:
 # These names have individual comparisons against the original procedures.
 # Add entries with their evidence when an individual check is reconciled.
 DIRECT_CHECKS = {
+    "fluid_model_harm3d.f90": [
+        ("read_harm3d_data_header read_harm3d_grid_file findx2harm transformbl2mksh umksh2uks",
+         "crates/grtrans-physics/tests/harm3d_grid.rs"),
+    ],
     "kerr.f90": [
         ("surf_integral th_integral ph_integral", "crates/grtrans-core/src/kerr.rs"),
         ("ledd calc_rms krolikc uks2ubl bl2ks_time bl2ks_phi bl2ks_time_single bl2ks_phi_single "
@@ -208,9 +212,9 @@ DIRECT_CHECKS = {
 for model in ("thindisk", "numdisk", "phatdisk", "hotspot", "schnittman_hotspot", "harm",
               "harm3d", "harmpi", "iharm", "koral", "koral3d", "mb09", "thickdisk", "ffjet"):
     module = "hotspot_schnittman" if model == "schnittman_hotspot" else model
-    DIRECT_CHECKS[f"fluid_model_{module}.f90"] = [
+    DIRECT_CHECKS.setdefault(f"fluid_model_{module}.f90", []).append(
         (f"read_{model}_inputs", "crates/grtrans/tests/model_inputs.rs")
-    ]
+    )
 DIRECT_CHECKS["fluid_model_mb09.f90"].append(("calc_mb09_jet_power", "tests/python/test_mb09.py"))
 DIRECT_CHECKS["fluid_model_thickdisk.f90"].append((
     "calc_thickdisk_mdot calc_thickdisk_jet_power calc_thickdisk_shellavg_properties",

@@ -1,0 +1,81 @@
+//! Fortran list-directed real records shared by ray and simulation readers.
+use std::io::{self, BufRead};
+
+fn invalid(message: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, message)
+}
+
+/// Read one list, continuing onto following lines until the destination is full.
+pub fn read_real_record(
+    reader: &mut impl BufRead,
+    values: &mut [f64],
+    retain_omitted: bool,
+) -> io::Result<()> {
+    let mut filled = 0;
+    let mut line = String::new();
+    while filled < values.len() {
+        line.clear();
+        if reader.read_line(&mut line)? == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "incomplete real record",
+            ));
+        }
+        let fields = line.split('!').next().unwrap();
+        let (fields, terminated) = fields
+            .split_once('/')
+            .map_or((fields, false), |(a, _)| (a, true));
+        let mut groups = fields.split(',').peekable();
+        while let Some(group) = groups.next() {
+            let omitted = group.trim().is_empty() && groups.peek().is_some();
+            let tokens = group.split_whitespace().chain(omitted.then_some(""));
+            for field in tokens {
+                let (count, number) = if let Some((count, number)) = field.split_once('*') {
+                    let count = count
+                        .parse::<usize>()
+                        .ok()
+                        .filter(|&n| n > 0)
+                        .ok_or_else(|| invalid("invalid repetition count in real record"))?;
+                    (count, number)
+                } else {
+                    (1, field)
+                };
+                let end = filled + count.min(values.len() - filled);
+                if number.is_empty() {
+                    if !retain_omitted {
+                        return Err(invalid("undefined initial real field"));
+                    }
+                } else {
+                    let normalized = number.replace(['D', 'd'], "e");
+                    let value = normalized
+                        .parse::<f64>()
+                        .or_else(|_| {
+                            // List-directed exponents can omit the exponent letter, e.g. 1.5-3.
+                            let offset = normalized
+                                .char_indices()
+                                .skip(1)
+                                .find_map(|(i, c)| matches!(c, '-' | '+').then_some(i));
+                            let mut text = normalized.clone();
+                            if let Some(i) = offset {
+                                text.insert(i, 'e');
+                            }
+                            text.parse::<f64>()
+                        })
+                        .map_err(|_| invalid("invalid number in real record"))?;
+                    values[filled..end].fill(value);
+                }
+                filled = end;
+                if filled == values.len() {
+                    return Ok(());
+                }
+            }
+        }
+        if terminated {
+            if !retain_omitted {
+                return Err(invalid("undefined initial real field"));
+            }
+            break;
+        }
+    }
+    Ok(())
+}
