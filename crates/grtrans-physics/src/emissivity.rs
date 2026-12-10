@@ -125,6 +125,7 @@ impl Emis {
             }
         };
         e.neq = match e.type_ {
+            etype::EINTERP if ename == "INTERPPOL" => 4,
             etype::EPOLSYNCHTH
             | etype::EPOLSYNCHSYMTH
             | etype::EPOLSYNCHPL

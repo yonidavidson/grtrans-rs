@@ -374,3 +374,32 @@ two-dump window. Upstream shifts stored velocity components on advance but
 omits the separate `u0_arr` copy. Rust keeps each complete snapshot together.
 The test keeps the original velocity field fixed. A production sequence with
 evolving velocities remains to be compared.
+
+### PHATDISK four-Stokes reference
+
+In `c76cb11`, `INTERPPOL` selects the same tabulated intensity as `INTERP`, with four equations and seven transfer coefficients. Only the Stokes I emissivity is assigned. Rust sets the other ten coefficient entries to zero. A reproducible Fortran comparison requires both a defined coefficient buffer and the namelist initialization path that allocates the PHATDISK grids.
+
+To reproduce the two cameras in `crates/grtrans/tests/reference_phatdisk.rs` with gfortran:
+
+1. In `emis.f90`, assign `K = 0d0` directly before the call to `interpemis_noabs` in the `einterp` branch of `calc_emissivity`.
+2. In the PHATDISK branch of `load_fluid_model` in `fluid.f90`, use the following calls in place of its positional initialization call. The first sets the inner and outer radius. The second loads the table grids from a file.
+
+   ```fortran
+   call init_thindisk(real(a),mdott=real(fargs%mdot),mbht=real(fargs%mbh), &
+                      rint=real(fargs%rin),routt=real(fargs%rout))
+   call init_phatdisk(real(a),'phatdisk_interp.in  ')
+   ```
+
+3. Rebuild and run with this `phatdisk_interp.in` in the working directory.
+
+   ```fortran
+   &phatdisk
+    nw=500, wmin=1e-4, wmax=1e4, nfreq_tab=100, fmin=1e10, fmax=1e15,
+    rmax=1e4, nr=500, sigt=0.4, fcol=1.7
+   /
+   &thindisk
+    mbh=620000000., mdot=1.57e15
+   /
+   ```
+
+4. Starting from the shipped PHATDISK deck, use `ename='INTERPPOL'`, `iname='delo'`, `cflag=1`, `nvals=4`, `i2=9` and `gridvals=5,15,5,15`. Run `standard=2, nn=3,3,1` and `standard=1, nn=3,3,200`. Across the nine pixels, normalized absolute Stokes I errors were 3.3e-8 and 4.2e-8 respectively. Q, U and V were zero in both cameras.

@@ -89,3 +89,61 @@ fn phatdisk_interp_self_consistent() {
     assert!(nonzero > npix / 2, "disk should emit at most pixels");
     assert!(max > 0.0 && max.is_finite(), "unphysical maximum");
 }
+
+#[test]
+fn interppol_matches_defined_fortran_coefficients() {
+    use grtrans::inputs::read_inputs;
+    use grtrans_physics::Emis;
+    let emission = Emis::select("INTERPPOL");
+    assert_eq!((emission.neq, emission.nk), (4, 7));
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../reference/fixtures/phatdisk/inputs.in");
+    let mut inp = read_inputs(&path);
+    inp.ename = "INTERPPOL".into();
+    inp.iname = "delo".into();
+    inp.nvals = 4;
+    inp.gridvals = [5., 15., 5., 15.];
+    inp.i2 = 9;
+    // Fortran coefficient initialization and PHATDISK setup are in VALIDATION_PLAN.
+    for (standard, steps, reference) in [
+        (
+            2,
+            1,
+            [
+                1.418095508e-6,
+                1.292721322e-6,
+                1.141802500e-6,
+                1.249818638e-6,
+                1.159625413e-6,
+                1.052745574e-6,
+                1.116183739e-6,
+                1.050495030e-6,
+                9.722716641e-7,
+            ],
+        ),
+        (
+            1,
+            200,
+            [
+                1.487334605e10,
+                1.410714624e10,
+                1.342018560e10,
+                1.413645210e10,
+                1.360742502e10,
+                1.305862349e10,
+                1.344816333e10,
+                1.306848768e10,
+                1.263587533e10,
+            ],
+        ),
+    ] {
+        inp.standard = standard;
+        inp.nn = [3, 3, steps];
+        let images = grtrans::run::try_run(&inp).unwrap();
+        assert_eq!(images[0].ivals.len(), 36);
+        for (pixel, expected) in images[0].ivals.chunks_exact(4).zip(reference) {
+            assert!((f64::from(pixel[0]) - expected).abs() < 1e-6 * expected);
+            assert_eq!(pixel[1..], [0.0; 3]);
+        }
+    }
+}
