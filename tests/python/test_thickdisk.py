@@ -1,5 +1,6 @@
 """Generated THICKDISK field-line dumps in the c76cb11 binary layouts."""
 
+import re
 import struct
 import numpy as np
 
@@ -129,6 +130,23 @@ def write_thickdisk(work, index):
         data.tofile(out)
 
 
+def write_formatted(source, dest, dtype):
+    """Express the same grid or field-line cells as Fortran list-directed rows."""
+    header, body = source.read_bytes().split(b"\n", 1)
+    columns = int(header.split()[-1])
+    rows = np.frombuffer(body, dtype=dtype).reshape(-1, columns)
+    with dest.open("w") as out:
+        out.write(header.decode() + "\n")
+        for row in rows:
+            words = ",".join(
+                "0" if v == 0 else f"{v:.17E}".replace("E", "D") for v in row
+            )
+            words = re.sub(
+                r"(?<![^,])0(?:,0)+(?=,|$)", lambda m: f"{1 + m[0].count(',')}*0", words
+            )
+            out.write(words + "\n")
+
+
 CASES = [
     ("grid_density", "grid", "RHO", 1, 1),
     ("grid_thermal", "grid", "POLSYNCHTH", 0, 1),
@@ -219,6 +237,30 @@ def check_thickdisk(root):
                 valid = np.isfinite(expected)
                 diff = np.abs(val[valid] - expected[valid]).sum()
                 assert diff <= 2e-6 * np.abs(expected[valid]).sum() + 1e-20, (key, diff)
+        write_formatted(work / "grid", work / "textgrid", "<f8")
+        for i in range(39, 44):
+            write_formatted(work / f"dump{i:04}.bin", work / f"text{i:04}.bin", "<f4")
+        opts = options("grid", "POLSYNCHTH", 1, 3)
+        opts.update(fgfile=str(work / "grid"), fdfile=str(work / "dump"))
+        reference = gt.run_image(**opts)[1]
+        for grid, prefix in [
+            ("textgrid", "text"),
+            ("grid", "text"),
+            ("textgrid", "dump"),
+        ]:
+            out = gt.run_image(
+                **{**opts, "fgfile": str(work / grid), "fdfile": str(work / prefix)}
+            )[1]
+            np.testing.assert_array_equal(out, reference)
+        raw = (work / "text0040.bin").read_bytes()
+        for bad in [raw[: raw.rfind(b"\n", 0, -1)], raw + b"1\n", raw + b"0*1\n"]:
+            (work / "text0040.bin").write_bytes(bad)
+            try:
+                gt.run_image(**{**opts, "fdfile": str(work / "text")})
+            except ValueError as error:
+                assert "formatted" in str(error)
+            else:
+                raise AssertionError("accepted a malformed formatted field-line file")
         (work / "dump0040.bin").write_bytes((work / "dump0040.bin").read_bytes()[:-4])
         try:
             gt.run_image(**opts)
