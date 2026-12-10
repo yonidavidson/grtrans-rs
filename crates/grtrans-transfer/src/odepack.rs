@@ -860,10 +860,10 @@ impl<const N: usize> Stepper<N> {
             if (self.coefficient_ratio - 1.0).abs() > 0.3 || self.steps >= self.last_jac + 20 {
                 self.refresh = true;
             }
-            self.time = start + self.h;
-            if self.time == start {
+            if self.h == 0. || !self.h.is_finite() {
                 return Err(SolverError::StepFailed);
             }
+            self.time = start + self.h;
             self.predict(false);
             let pnorm = self.strategy.norm(&self.history[0], weights);
             self.convergence_component = None;

@@ -136,6 +136,7 @@ pub struct OdeSession<const N: usize> {
     atol: [f64; N],
     max_steps: usize,
     tolerance_scale: Option<f64>,
+    time_resolution_warnings: usize,
     method_change: Option<MethodChange>,
     // NYH remains the original leading dimension on a reduced-size continuation.
     history_rows: usize,
@@ -306,6 +307,7 @@ impl<const N: usize> OdeSession<N> {
             atol,
             max_steps: options.max_steps,
             tolerance_scale: None,
+            time_resolution_warnings: 0,
             method_change: None,
             history_rows: N,
         })
@@ -323,6 +325,12 @@ impl<const N: usize> OdeSession<N> {
     /// Last RWORK(14) recommendation after ExcessAccuracy.
     pub fn tolerance_scale(&self) -> Option<f64> {
         self.tolerance_scale
+    }
+
+    /// NHNIL: number of proposed internal steps too small to change the mesh
+    /// timestamp in floating-point arithmetic. The driver still attempts them.
+    pub fn time_resolution_warnings(&self) -> usize {
+        self.time_resolution_warnings
     }
 
     /// Diagnostic from the most recent attempt to take an internal step.
@@ -481,6 +489,9 @@ impl<const N: usize> OdeSession<N> {
                 self.apply_method_change(change, &w, barrier_ratio);
             } else if let Some(ratio) = barrier_ratio {
                 self.state.rescale(ratio);
+            }
+            if self.time() + self.state.h == self.time() {
+                self.time_resolution_warnings += 1;
             }
             self.state.step(problem, &w)?;
         }

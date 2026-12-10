@@ -170,6 +170,12 @@ Set `Options::bandwidth` to `Some((ml, mu))` for a Jacobian with `ml` lower and 
 
 The [banded reference driver](../reference/upstream/odepack_band.f90) links against the same upstream object. It advances a stiff seven-equation system on upper, tridiagonal and lower bands. Both Jacobian modes enter BDF. The 24 outputs, step counts, RHS and Jacobian evaluation counts, and orders all matched the recorded Fortran values on x86-64 Linux. The portable regression allows an absolute error of 10⁻¹⁰ times one plus the absolute reference for each state component. A separate linear-system test forces a pivot that fills an extra diagonal.
 
+### Time steps below machine resolution
+
+A nonzero step can round the next mesh time to the current time in floating-point arithmetic. ODEPACK still attempts the step. An accepted step can change the solution and its derivative history while returning the same timestamp. Adaptive growth can eventually move the timestamp. If a maximum step size prevents that, the ordinary per-call step limit applies. `OdeSession::time_resolution_warnings()` reports the cumulative native NHNIL count.
+
+On the equation y′ = 1 starting at t = 2⁵⁰ with |H₀| = 2⁻¹², 80 returns matched Fortran exactly on Linux. The comparison exercises DLSODA, DLSODE, DLSODAR and DLSODPK in both integration directions. It checks mesh and output times, state, accepted and proposed step size, evaluation counts, integration orders, warning counts, and retry after excess work. Link the native driver against the pinned `odepack_aux.o` with OpenMP to reproduce the fixture. [Native driver](../reference/upstream/ode_time_resolution.f90) · [Rust regression](../crates/grtrans-transfer/tests/ode_time_resolution.rs)
+
 ### Fixed-method DLSODE
 
 Call `grtrans_transfer::odepack::dlsode` with the same state, tolerance and step options, plus `Method::Adams` or `Method::Bdf` and an `Iteration`. Functional iteration corresponds to MF=10/20. Chord iteration uses the full or banded Jacobian supplied by the system, or finite differences, for MF=11/12/14/15 and 21/22/24/25. Diagonal iteration implements MF=13/23. Fixed-method runs use the original weighted root-mean-square norm and corrector convergence test.

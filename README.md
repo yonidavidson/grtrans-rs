@@ -80,6 +80,8 @@ transfer code by [Jason Dexter](https://github.com/jadexter/grtrans)
 
 The [porting matrix](docs/PORTING_MATRIX.md#standalone-dlsoda) gives the public APIs, numerical tolerances, reference programs and remaining control options.
 
+Four drivers also reproduce accepted steps whose timestamps round back to the previous mesh time. All 80 returns matched Fortran for state, step size, counters and status on Linux. [Test conditions and retry behavior](docs/PORTING_MATRIX.md#time-steps-below-machine-resolution)
+
 ### Remaining parity work
 
 Open comparisons include the high-level ODEPACK drivers’ workspace and error reporting, structural changes during continuation for the other drivers, and standalone simulation-reader helpers. The original `COSMOS` and `MB` model initializers are commented out at the pinned revision.
