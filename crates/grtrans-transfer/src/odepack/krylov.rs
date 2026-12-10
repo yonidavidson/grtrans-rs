@@ -104,6 +104,9 @@ impl KrylovOptions {
         if N == 0 || !self.linear_tolerance.is_finite() || self.linear_tolerance < 0. {
             return Err(SolverError::InvalidInput);
         }
+        if self.iteration == KrylovMethod::Functional {
+            self.setup = false;
+        }
         self.max_dimension = if self.max_dimension == 0 {
             5
         } else {
@@ -134,6 +137,36 @@ struct Equations<'a, const N: usize> {
     system: &'a dyn KrylovSystem<N>,
     options: KrylovOptions,
     budget: Option<WorkBudget>,
+}
+
+impl<const N: usize> Equations<'_, N> {
+    fn reconfigure(
+        &mut self,
+        solver: &mut OdeSession<N>,
+        events: usize,
+        method: Method,
+        krylov: KrylovOptions,
+        options: Options,
+        limits: super::StepLimits,
+    ) -> Result<(), SolverError> {
+        if options.bandwidth.is_some() {
+            return Err(SolverError::InvalidInput);
+        }
+        let proposed = Self {
+            options: krylov.normalized::<N>()?,
+            ..*self
+        };
+        proposed.check_budget(method, limits, events)?;
+        solver.queue_method_change(Strategy::Krylov(method), options, limits)?;
+        if proposed.options.iteration == KrylovMethod::Functional {
+            if let Some(active) = &mut solver.state.corrector_switch {
+                // Functional iteration has no linear solver or Krylov workspace.
+                active.newton = false;
+            }
+        }
+        *self = proposed;
+        Ok(())
+    }
 }
 
 impl<const N: usize> StepProblem<N> for Equations<'_, N> {
@@ -346,6 +379,19 @@ impl<'a, const N: usize> Lsodpk<'a, N> {
             },
         })
     }
+    /// Continue on the accepted history with a new method, Krylov corrector,
+    /// preconditioning settings and order or step bounds (ISTATE=3).
+    pub fn reconfigure(
+        &mut self,
+        method: Method,
+        krylov: KrylovOptions,
+        options: Options,
+        limits: super::StepLimits,
+    ) -> Result<(), SolverError> {
+        self.eq
+            .reconfigure(&mut self.solver, 0, method, krylov, options, limits)
+    }
+
     /// Set HMIN and order limits before starting integration.
     pub fn set_step_limits(
         &mut self,

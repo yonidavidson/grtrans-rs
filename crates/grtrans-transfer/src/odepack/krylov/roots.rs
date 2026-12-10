@@ -118,6 +118,19 @@ impl<'a, const N: usize, const G: usize> Lsodkr<'a, N, G> {
             eq,
         })
     }
+    /// Change the fixed integration method and Krylov settings while retaining
+    /// the accepted solution, corrector statistics and event history (ISTATE=3).
+    pub fn reconfigure(
+        &mut self,
+        method: Method,
+        krylov: KrylovOptions,
+        options: Options,
+        limits: crate::odepack::StepLimits,
+    ) -> Result<(), SolverError> {
+        self.eq
+            .reconfigure(&mut self.roots.solver, G, method, krylov, options, limits)
+    }
+
     /// Set HMIN and order limits before starting integration.
     pub fn set_step_limits(
         &mut self,
@@ -132,8 +145,8 @@ impl<'a, const N: usize, const G: usize> Lsodkr<'a, N, G> {
     }
     /// Continue with a new number of event functions after a reported root.
     pub fn with_event_count<const H: usize>(&self) -> Result<Lsodkr<'a, N, H>, SolverError> {
-        self.eq
-            .check_budget(self.solver().method(), self.solver().state.limits, H)?;
+        let (method, limits) = self.solver().pending_method_limits();
+        self.eq.check_budget(method, limits, H)?;
         Ok(Lsodkr {
             roots: self.roots.with_event_count()?,
             eq: self.eq,
@@ -170,12 +183,8 @@ impl<const N: usize, const G: usize> Lsodkr<'_, N, G> {
         &self,
         preconditioner: (usize, usize),
     ) -> Result<(usize, usize), SolverError> {
-        self.eq.work_lengths(
-            self.solver().method(),
-            self.solver().state.limits,
-            G,
-            preconditioner,
-        )
+        let (method, limits) = self.solver().pending_method_limits();
+        self.eq.work_lengths(method, limits, G, preconditioner)
     }
 
     /// Apply native LRW/LIW bounds, also checked when changing the event count.
@@ -185,13 +194,9 @@ impl<const N: usize, const G: usize> Lsodkr<'_, N, G> {
         integer: usize,
         preconditioner: (usize, usize),
     ) -> Result<(), SolverError> {
-        self.eq.set_budget(
-            self.solver().method(),
-            self.solver().state.limits,
-            G,
-            (real, integer),
-            preconditioner,
-        )?;
+        let (method, limits) = self.solver().pending_method_limits();
+        self.eq
+            .set_budget(method, limits, G, (real, integer), preconditioner)?;
         if self.solver().steps() > 0 {
             self.roots.solver.restart_after_parameter_change();
         }

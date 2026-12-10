@@ -1,0 +1,8 @@
+--- a/opkdmain.f
++++ b/opkdmain.f
+@@ -10357,4 +10357,5 @@
+ C If ISTATE = 3, set flag to signal parameter changes to DSTOKA.--------
+       JSTART = -1
++      IF (MITER .EQ. 0) NEWT = 0
+       IF (NQ .LE. MAXORD) GO TO 90
+ C MAXORD was reduced below NQ.  Copy YH(*,MAXORD+2) into SAVF. ---------
