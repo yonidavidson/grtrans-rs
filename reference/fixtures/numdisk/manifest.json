@@ -1,0 +1,18 @@
+{
+  "name": "numdisk",
+  "upstream_commit": "c76cb11fa1396516f38ba6f972c68fbb5b5ae984",
+  "files": {
+    "phatdiskm8st25.bin": {
+      "sha256": "ef298ba8bafa30d066bd441c70d939f22b170e684fee75b2e3f737718eb82b18"
+    },
+    "files.in": {
+      "sha256": "3975f1318849ec922185303cd6a21a77bb102db2e8cb1cb92d3f9609e9d3de97"
+    },
+    "inputs.in": {
+      "sha256": "f0238402b4e3f0941ba8b298e68dcf6cabde5a108e33ad8efa4de30841779ed9"
+    },
+    "stokes.txt": {
+      "sha256": "0cb9353b6f669ad9c7d3cada2cd12ac1f462dc80db4570a40f7c19e82f394850"
+    }
+  }
+}
