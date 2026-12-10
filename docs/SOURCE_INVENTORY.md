@@ -648,6 +648,10 @@ Individual evidence under review
 
 <details><summary>geokerr_wrapper.f (30 definitions)</summary>
 
+Compared by [camera_initialization.rs](../crates/grtrans-geodesics/tests/camera_initialization.rs)
+
+[`initialize_camera_geokerr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L1)
+
 Compared by [polar_motion.rs](../crates/grtrans-geodesics/tests/polar_motion.rs)
 
 [`findmroots`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L607), [`indep_muf`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L645), [`asech`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L1342), [`calcimuasym`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L3137), [`calcimuasymf`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L3175), [`calcimusym`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L3206), [`calcimusymf`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L3244), [`sncndn`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L3277), [`gauleg`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L3492)
@@ -678,7 +682,7 @@ Compared by [geokerr_fixture.rs](../crates/grtrans-geodesics/tests/geokerr_fixtu
 
 Individual evidence under review
 
-[`initialize_camera_geokerr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L1), [`calcphitmuasym`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2361), [`calcphitmusym`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2435), [`ellphitmu`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2508), [`phifnkerr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2593), [`tfnkerr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2629), [`geor`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2672)
+[`calcphitmuasym`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2361), [`calcphitmusym`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2435), [`ellphitmu`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2508), [`phifnkerr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2593), [`tfnkerr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2629), [`geor`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2672)
 
 </details>
 
@@ -990,5 +994,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 541 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 542 of 727 definitions. The README lists scientific feature coverage.
 

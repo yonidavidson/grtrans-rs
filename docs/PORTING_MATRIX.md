@@ -1104,3 +1104,18 @@ gfortran -O0 -std=legacy -ffixed-line-length-132 -fcheck=bounds "$upstream/geoke
 /tmp/grtrans-polar-motion > /tmp/grtrans-polar-motion.txt
 cmp /tmp/grtrans-polar-motion.txt reference/fixtures/fortran/geokerr_polar.txt
 ```
+
+### Geokerr camera initialization
+
+The native comparison covers standard modes 1 and 2 on rectangular and circular grids. It exercises both poles, signed equatorial inclinations, an inclined observer, single- and multi-sample rays, and spins below and at the small-spin cutoff. The native initializer evaluates the horizon and the first pixel before applying that cutoff. Its equatorial turning flag also distinguishes positive and negative zero. Two ten-sample rays trace that distinction through the radial solver. One returns the native invalid-radius sentinel throughout and the other takes radial case 5.
+
+On x86-64 Linux the original bounds-checked executable and Rust agreed exactly on 11,648 defined outputs from 224 camera configurations and all 140 sample fields on the two rays. The tests allow a difference divided by max(1, |reference|) below 2×10⁻¹⁴ for camera values and 2×10⁻⁹ for ray histories. Mode 1 leaves the final polar cosine and polar-turn flag untouched. Mode 2 leaves the final inverse radius and radial-turn flag untouched. The test uses sentinels to identify these fields and excludes them from the camera totals. The separate [prompt-reader regression](../tests/python/test_geokerr_prompt.py) covers input mode 99.
+
+For circular cameras with more rings than ray samples, the original indexes two work arrays beyond their declared length. The reproducer changes only their dimension from the sample count to the ring count in a temporary copy and requires identical output on the 224 shared cases. Under that correction, all 3,472 defined outputs for 56 additional single-sample circular cameras matched Rust exactly. The fixture marks these configurations as `resized`. [Reference generator](../reference/upstream/geokerr_camera.py) · [Native driver](../reference/upstream/geokerr_camera.f90) · [Rust regression](../crates/grtrans-geodesics/tests/camera_initialization.rs)
+
+To reproduce with GNU Fortran and compare the generated records:
+
+```sh
+python3 reference/upstream/geokerr_camera.py /path/to/grtrans-c76cb11 /tmp/geokerr_camera.txt
+cmp /tmp/geokerr_camera.txt reference/fixtures/fortran/geokerr_camera.txt
+```

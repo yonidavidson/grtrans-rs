@@ -226,6 +226,7 @@ DIRECT_CHECKS = {
         ("poly poly_msk", "crates/grtrans-core/tests/bessel_limits.rs"),
     ],
     "geokerr_wrapper.f": [
+        ("initialize_camera_geokerr", "crates/grtrans-geodesics/tests/camera_initialization.rs"),
         ("findmroots indep_muf asech calcimuasym calcimuasymf calcimusym calcimusymf sncndn gauleg",
          "crates/grtrans-geodesics/tests/polar_motion.rs"),
         ("rf rc rd rj", "crates/grtrans-geodesics/tests/elliptic_fixture.rs"),
