@@ -60,29 +60,7 @@ impl GammaBins {
             if x >= 1000.0 {
                 continue;
             }
-            // The fit parameters and exponents are default REAL literals upstream.
-            let root = x.sqrt();
-            let third = x.powf((1.0_f32 / 3.0) as f64);
-            let tail = 1.2533141373155_f32 as f64 * (-x).exp();
-            let f1 = (-0.97947838884478688_f32 as f64 * x - 0.83333239129525072_f32 as f64 * root
-                + 0.15541796026816246_f32 as f64 * third)
-                .exp();
-            let f2 = 1.0
-                - (-0.0469247165562628882_f32 as f64 * x - 0.7005501805646288_f32 as f64 * root
-                    + 0.0103876297841949544_f32 as f64 * third)
-                    .exp();
-            let fx = 2.149528241534479_f32 as f64 * third * f1 + tail * root * f2;
-            let k53 = if x <= 1e-6_f32 as f64 {
-                6.7e16_f32 as f64
-            } else {
-                let k1 = (-1.0194198041210243_f32 as f64 * x
-                    + 0.28011396300530672_f32 as f64 * root
-                    - 0.0771058491739234908_f32 as f64 * third)
-                    .exp();
-                let k2 = 1.0 - (-15.761577796582387_f32 as f64 * x).exp();
-                1.433018827689652_f32 as f64 * x.powf((-5.0_f32 / 3.0) as f64) * k1
-                    + tail / root * k2
-            };
+            let (fx, k53) = synchrotron_kernels(x);
             emission += fx * number * width;
             absorption += k53 * number * width / gamma.powi(5);
         }
@@ -93,4 +71,35 @@ impl GammaBins {
             absorption * 4.0 * PI * E / (f64::from(3.0_f32 * 3.0_f32.sqrt()) * b_sin),
         )
     }
+}
+
+/// Single-electron emission F(x) and absorption K₅/₃(x) fits used in synchbinemis.
+pub fn synchrotron_kernels(x: f64) -> (f64, f64) {
+    if x >= 1000. {
+        return (0., 0.);
+    }
+    // The fit parameters and exponents are default REAL literals upstream.
+    let root = x.sqrt();
+    let third = x.powf((1.0_f32 / 3.0) as f64);
+    let prefactor = f64::from(1.2533141373155_f32);
+    let decay = (-x).exp();
+    let f1 = (-0.97947838884478688_f32 as f64 * x - 0.83333239129525072_f32 as f64 * root
+        + 0.15541796026816246_f32 as f64 * third)
+        .exp();
+    let f2 = 1.0
+        - (-0.0469247165562628882_f32 as f64 * x - 0.7005501805646288_f32 as f64 * root
+            + 0.0103876297841949544_f32 as f64 * third)
+            .exp();
+    let fx = 2.149528241534479_f32 as f64 * third * f1 + prefactor * root * decay * f2;
+    let k53 = if x <= 1e-6_f32 as f64 {
+        6.7e16_f32 as f64
+    } else {
+        let k1 = (-1.0194198041210243_f32 as f64 * x + 0.28011396300530672_f32 as f64 * root
+            - 0.0771058491739234908_f32 as f64 * third)
+            .exp();
+        let k2 = 1.0 - (-15.761577796582387_f32 as f64 * x).exp();
+        1.433018827689652_f32 as f64 * x.powf((-5.0_f32 / 3.0) as f64) * k1
+            + prefactor * root.recip() * decay * k2
+    };
+    (fx, k53)
 }

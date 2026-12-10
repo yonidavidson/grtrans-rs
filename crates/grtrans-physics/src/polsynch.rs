@@ -192,6 +192,19 @@ pub fn get_polsynchpl_facs_with_tables(
     (gfac, gpfac, gvfac, gafac, gapfac, gavfac)
 }
 
+/// Intensity emission and absorption factors for the unpolarized power-law fit.
+pub fn get_synchpl_facs(t: &PowerLawTables, xmin: f64, xmax: f64, p: f64) -> (f64, f64) {
+    let (ix2, iy2) = find_inds_gxp(xmax, p, t.gxvals);
+    let (ix1, iy1) = find_inds_gxp(xmin, p, t.gxvals);
+    let gfac = interp_gxp(xmax, ix2, iy2, t.gxvals, t.gyvals)
+        - interp_gxp(xmin, ix1, iy1, t.gxvals, t.gyvals);
+    let (ix1, iy1) = find_inds_gxp(xmin, p, t.xvals);
+    let (ix2, iy2) = find_inds_gxp(xmax, p, t.xvals);
+    let gafac = interp_gxp(xmax, ix2, iy2, t.xvals, t.yavals)
+        - interp_gxp(xmin, ix1, iy1, t.xvals, t.yavals);
+    (gfac, gafac)
+}
+
 /// Upstream `polsynchpl`: polarized power-law synchrotron coefficients
 /// (11 outputs per point).
 #[allow(clippy::too_many_arguments)]
@@ -331,14 +344,7 @@ pub fn synchpl_with_tables(
         let xmin = nu[i] / nucmin;
         let xmax = nu[i] / nucmax;
         let a = (p[i] - 1.0) * nnth[i] / (gmin[i].powf(1.0 - p[i]) - gmax.powf(1.0 - p[i]));
-        let (ix2, iy2) = find_inds_gxp(xmax, p[i], t.gxvals);
-        let (ix1, iy1) = find_inds_gxp(xmin, p[i], t.gxvals);
-        let gfac = interp_gxp(xmax, ix2, iy2, t.gxvals, t.gyvals)
-            - interp_gxp(xmin, ix1, iy1, t.gxvals, t.gyvals);
-        let (ix1, iy1) = find_inds_gxp(xmin, p[i], t.xvals);
-        let (ix2, iy2) = find_inds_gxp(xmax, p[i], t.xvals);
-        let gafac = interp_gxp(xmax, ix2, iy2, t.xvals, t.yavals)
-            - interp_gxp(xmin, ix1, iy1, t.xvals, t.yavals);
+        let (gfac, gafac) = get_synchpl_facs(t, xmin, xmax, p[i]);
         let jfac = a * EC * EC / C * f64::from(3.0f32.sqrt()) / 4.0
             * (3.0 * nubperp / 2.0 / nu[i]).powf((p[i] - 1.0) / 2.0)
             * nubperp;
@@ -382,7 +388,9 @@ pub fn jffunc(x: f64) -> f64 {
 
 /// Upstream `shgmfunc` (modified Shcherbakov 2008 G(X)).
 pub fn shgmfunc(x: f64) -> f64 {
-    0.43793091 * (1.0 + 0.00185777 * x.powf(1.50316886)).ln()
+    // The three fitted constants are default REAL in both native thermal models.
+    f64::from(0.43793091_f32)
+        * (1.0 + f64::from(0.00185777_f32) * x.powf(f64::from(1.50316886_f32))).ln()
 }
 
 /// Upstream `iix` (Mahadevan et al. 1996 fitting function).

@@ -281,6 +281,10 @@ DIRECT_CHECKS = {
     "calc_maxcomp.f90": [("calc_maxcomp_subroutine","tests/python/test_electron_modules.py")],
     "fluid_model_sariaf.f90": [("init_sariaf sariaf_vals del_sariaf","tests/python/test_electron_modules.py")],
     "polsynchemis.f90": [
+        ("polsynchpl%get_polsynchpl_facs synchpl%get_synchpl_facs polsynchth%shffunc polsynchth%jffunc "
+         "polsynchth%shgmfunc polsynchth%iqx polsynchth%ivx polsynchth%iix sympolemisth%shffunc "
+         "sympolemisth%jffunc sympolemisth%shgmfunc synchemis%ipx synchbinemis%fx synchbinemis%k53x",
+         "crates/grtrans-physics/tests/synchrotron_fits.rs"),
         ("gxnum gpnum gvnum ganum gapnum gavnum find_inds_gxp interp_gxp del_polsynchpl "
          "initialize_polsynchpl polsynchpl synchpl polsynchth synchemis synchemisnoabs "
          "sympolemisth bnu synchbinemis","tests/python/test_polsynchemis.py"),
