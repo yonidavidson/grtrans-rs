@@ -19,6 +19,14 @@ The [source inventory](SOURCE_INVENTORY.md#fortran-procedure-inventory) lists de
 | `bessel.f90`, `polint.f`, `polyvl.f` | `core::bessel` | done | bit-level fixture agreement (1e-14) |
 | `chandra_tab24.f90` | `core::chandra` | done | f64 and f32 variants; table embedded |
 
+### Four-vector overloads
+
+The 72 definitions in `class_four_vector.f90` cover constructors, assignment, indexing by array position, arithmetic, dot products, metric changes, normalization, copy/reset and display. Scalar Rust operations are on `FourVector`. Arrays use the same methods with iterators or array `map`. Stored components and the ten independent metric elements are public. `same_components` and `same_component_arrays` implement the upstream equality test, which ignores the metric. The latter returns false for two empty arrays as in Fortran.
+
+The default constructor uses zero components and the Minkowski metric. `clear` zeros the metric as well. The single-precision normalization overload narrows the norm before checking machine epsilon and dividing the stored double-precision components. Rust retains the input metric for arithmetic whose output metric is undefined upstream. The regression checks the defined components and checks the metric on construction, assignment, copy and reset. For list-directed display it compares the four printed numeric values.
+
+To regenerate, link the [Fortran program](../reference/upstream/four_vector_operations.f90) with `class_four_vector.o` at c76cb11 and run it. It writes `four_vector_operations.txt`. Four inputs include an ordinary spacelike vector, a vector between the two precision cutoffs, and a zero vector. The [Rust comparison](../crates/grtrans-core/tests/four_vector_operations.rs) checks both precisions and array/scalar operand orders.
+
 ## Geodesics (validated against the production path)
 
 | Upstream | Rust item | Status | Notes |

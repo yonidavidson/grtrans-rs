@@ -146,6 +146,25 @@ DIRECT_CHECKS = {
     "opkda1.f": [("jgroup odrv cdrv", "crates/grtrans-transfer/tests/sparse_matrix.rs")],
     "class_geokerr.f90": [("call_geokerr init_pix_data del_pix_data init_geokerr_data del_geokerr_data pixel",
                             "tests/python/test_geokerr_api.py")],
+    "class_four_vector.f90": [(
+        "four_vector_size add_double_to_four_vector add_four_vector assign copy_four_vector "
+        "delete_four_vector dot_four_vector lower lower_arr equal_double is_equal_to list make_four_vector "
+        "normalize_four_vector double_mult_four_vector subtract_double subtract_four_vector values "
+        "four_vector_ four_vector_max_value four_vector_min_value four_vector_mult_double "
+        "add_double_to_four_vector_arr add_four_vector_arr assign_arr assign_metric assign_metric_real "
+        "assign_metric_arr_real assign_metric_arr_real_same assign_metric_arr_same assign_metric_arr "
+        "copy_four_vector_arr delete_four_vector_arr dot_four_vector_arr dot_four_vector_arr_single "
+        "dot_four_vector_single_arr equal_double_arr is_equal_to_arr list_arr make_four_vector_arr "
+        "normalize_four_vector_arr double_mult_four_vector_arr size_four_vector subtract_double_arr "
+        "subtract_four_vector_arr subtract_four_vector_single_arr subtract_four_vector_arr_single "
+        "values_arr four_vector_mult_double_arr add_real_to_four_vector assign_real dot_four_vector_real "
+        "equal_real make_four_vector_real normalize_four_vector_real real_mult_four_vector subtract_real "
+        "values_real four_vector_real_ four_vector_max_value_real four_vector_min_value_real "
+        "four_vector_mult_real add_real_to_four_vector_arr assign_arr_real dot_four_vector_arr_real "
+        "equal_real_arr make_four_vector_arr_real normalize_four_vector_arr_real real_mult_four_vector_arr "
+        "subtract_real_arr values_arr_real four_vector_mult_real_arr",
+        "crates/grtrans-core/tests/four_vector_operations.rs"
+    )],
     "radtrans_integrate.f90": [
         ("init_radtrans_integrate_data integrate radtrans_integrate_lsoda radtrans_aux "
          "radtrans_lsoda_calc_rhs radtrans_lsoda_calc_rhs_npol radtrans_lsoda_calc_rhs_sph "

@@ -46,6 +46,25 @@ pub struct FourVector {
     pub metric: Metric,
 }
 
+impl Default for FourVector {
+    fn default() -> Self {
+        Self::flat([0.; 4])
+    }
+}
+
+impl From<[f32; 10]> for Metric {
+    fn from(values: [f32; 10]) -> Self {
+        Self(values.map(f64::from))
+    }
+}
+
+impl std::fmt::Display for FourVector {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let [t, r, theta, phi] = self.data;
+        write!(f, "[ {t} {r} {theta} {phi} ]")
+    }
+}
+
 impl FourVector {
     /// Construct with an explicit metric (upstream `four_Vector(values, metric)`).
     pub const fn new(data: [f64; 4], metric: Metric) -> Self {
@@ -87,9 +106,21 @@ impl FourVector {
     /// Normalize to unit norm (upstream `normalize_four_Vector`); returns a
     /// zero vector if the norm is below machine epsilon.
     pub fn normalized(&self) -> FourVector {
-        let total = self.norm_sq().sqrt();
+        self.normalize_with(self.norm_sq().sqrt(), f64::EPSILON)
+    }
+
+    /// The original default-real overload narrows the length to f32 before
+    /// comparing it with f32 epsilon and dividing the double-precision data.
+    pub fn normalized_f32(&self) -> Self {
+        self.normalize_with(
+            f64::from(self.norm_sq().sqrt() as f32),
+            f64::from(f32::EPSILON),
+        )
+    }
+
+    fn normalize_with(&self, total: f64, epsilon: f64) -> Self {
         let mut out = *self;
-        if total < f64::EPSILON {
+        if total < epsilon {
             out.data = [0.0; 4];
         } else {
             for i in 0..4 {
@@ -102,6 +133,26 @@ impl FourVector {
     /// Assign a new metric (upstream `assign_metric`).
     pub fn assign_metric(&mut self, metric: Metric) {
         self.metric = metric;
+    }
+
+    /// Add a scalar to each component, preserving the vector's metric.
+    pub fn shifted(&self, offset: f64) -> Self {
+        Self::new(self.data.map(|v| v + offset), self.metric)
+    }
+
+    /// Compare the four components, as Fortran's vector equality does.
+    pub fn same_components(&self, other: &Self) -> bool {
+        self.data == other.data
+    }
+
+    /// Upstream is_equal_to_arr returns false for an empty vector array.
+    pub fn same_component_arrays(a: &[Self], b: &[Self]) -> bool {
+        !a.is_empty() && a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.same_components(y))
+    }
+
+    /// Reset both components and metric, as delete_four_vector does.
+    pub fn clear(&mut self) {
+        *self = Self::new([0.; 4], Metric([0.; 10]));
     }
 
     pub fn plus(&self, other: &FourVector) -> FourVector {
