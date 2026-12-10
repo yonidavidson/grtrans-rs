@@ -6,7 +6,9 @@ use grtrans_core::chandra::{interp_chandra_tab24_f32, ChandraTableF32};
 use grtrans_core::constants::{C2, G, MSUN};
 use grtrans_core::kerr::{comoving_ortho_with_basis, ComovingBasis};
 use grtrans_geodesics::rays::Ray;
-use grtrans_physics::emissivity::{invariant_emis, invariant_emis_g2, rotate_emis, Emis};
+use grtrans_physics::emissivity::{
+    invariant_emis, invariant_emis_g2, rotate_emis, Emis, PlasmaInputs,
+};
 pub use grtrans_physics::fluid::SourceParams;
 use grtrans_physics::fluid::{
     convert_fluid_vars, get_fluid_vars, initialize_fluid_model, Fluid, LoadedFluid,
@@ -73,8 +75,13 @@ impl RadTrans {
 pub fn convert_model(f: &Fluid, sp: &mut SourceParams, e: &mut Emis) -> Result<(), String> {
     let (ncgs, mut ncgsnth, bcgs, tcgs) = convert_fluid_vars(f, sp);
     sp.assign_plasma(&ncgs, &tcgs, &mut ncgsnth);
-    e.assign_params(&tcgs);
-    e.assign_synch_params(&ncgs, &ncgsnth, &bcgs, &tcgs);
+    let mut inputs = PlasmaInputs {
+        density: &ncgs,
+        nonthermal_density: &ncgsnth,
+        field: &bcgs,
+        temperature: &tcgs,
+        ..Default::default()
+    };
     if matches!(
         e.type_,
         grtrans_physics::emissivity::etype::EBINS
@@ -85,12 +92,13 @@ pub fn convert_model(f: &Fluid, sp: &mut SourceParams, e: &mut Emis) -> Result<(
             f64::from(f.bingammamax),
             f.nrelbin,
         )?);
-        e.bin_density = f.bin_densities_cgs();
+        inputs.bin_density = f.bin_densities_cgs();
     }
     if e.type_ == grtrans_physics::emissivity::etype::EINTERP {
         // PHATDISK supplies the per-point flux table and frequency grid
-        (e.fnu, e.freqarr) = f.phatdisk_spectrum();
+        (inputs.spectral_flux, inputs.frequencies) = f.phatdisk_spectrum();
     }
+    e.assign_plasma(inputs);
     Ok(())
 }
 

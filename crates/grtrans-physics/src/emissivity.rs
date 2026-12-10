@@ -52,6 +52,20 @@ pub struct EmisParams {
     pub otherargs: Option<Vec<f64>>,
 }
 
+/// Plasma arrays supplied to the Fortran emissivity assignment routine.
+/// Spectral flux and electron density tables are point-major, with frequency
+/// or electron bin varying fastest. The selected model takes ownership of its table.
+#[derive(Default)]
+pub struct PlasmaInputs<'a> {
+    pub density: &'a [f64],
+    pub nonthermal_density: &'a [f64],
+    pub field: &'a [f64],
+    pub temperature: &'a [f64],
+    pub bin_density: Vec<f64>,
+    pub spectral_flux: Vec<f64>,
+    pub frequencies: Vec<f64>,
+}
+
 /// Upstream `emis`.
 #[derive(Clone, Debug)]
 pub struct Emis {
@@ -213,6 +227,43 @@ impl Emis {
         }
     }
 
+    /// Assign the arrays selected by the active emissivity model in `emis.f90`.
+    pub fn assign_plasma(&mut self, inputs: PlasmaInputs<'_>) {
+        self.assign_params(inputs.temperature);
+        self.assign_synch_params(
+            inputs.density,
+            inputs.nonthermal_density,
+            inputs.field,
+            inputs.temperature,
+        );
+        match self.type_ {
+            etype::EBINS | etype::EHYBRIDTHBINS => self.bin_density = inputs.bin_density,
+            etype::EINTERP => {
+                self.fnu = inputs.spectral_flux;
+                self.freqarr = inputs.frequencies;
+            }
+            _ => {}
+        }
+    }
+
+    /// Apply the assignment from the historical `emis_old.f90` module.
+    pub fn assign_historical_plasma(&mut self, inputs: PlasmaInputs<'_>) {
+        match self.type_ {
+            etype::EPOLSYNCHTH | etype::ESYNCHTHAV | etype::ESYNCHTHAVNOABS => {
+                self.ncgsnth = inputs.nonthermal_density.to_vec();
+            }
+            etype::EPOLSYNCHPL
+            | etype::ESYNCHPL
+            | etype::EBB
+            | etype::EFBB
+            | etype::EBBPOL
+            | etype::ERHO
+            | etype::EINTERP => {}
+            _ => return,
+        }
+        self.assign_plasma(inputs);
+    }
+
     /// Upstream `assign_emis_params` for the synchrotron types.
     pub fn assign_synch_params(
         &mut self,
@@ -228,8 +279,8 @@ impl Emis {
                 self.bcgs = bcgs.to_vec();
                 self.tcgs = tcgs.to_vec();
             }
-            etype::EBINS
-            | etype::EHYBRIDTHBINS
+            etype::EBINS => self.bcgs = bcgs.to_vec(),
+            etype::EHYBRIDTHBINS
             | etype::EPOLSYNCHTH
             | etype::EPOLSYNCHSYMTH
             | etype::ESYNCHTHAV => {
@@ -576,7 +627,7 @@ pub fn invariant_emis_g2(e: &mut Emis, g: &[f64]) {
     }
 }
 
-/// Upstream `assign_emis_params` (free function form matching the driver).
+/// Assign blackbody temperatures. Use [`Emis::assign_plasma`] for full model assignment.
 pub fn assign_emis_params(e: &mut Emis, tcgs: &[f64]) {
     e.assign_params(tcgs);
 }

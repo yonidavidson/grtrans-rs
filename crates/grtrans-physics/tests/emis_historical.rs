@@ -3,7 +3,7 @@ use grtrans_core::math::tsum;
 use grtrans_physics::{
     emissivity::{
         interpemis, invariant_emis, invariant_emis_g2, lambda, polsynchemis_wrapper, rotate_emis,
-        Emis,
+        Emis, PlasmaInputs,
     },
     polsynch::brememis_gray,
 };
@@ -47,15 +47,18 @@ fn matches_historical_emission_and_frame_changes() {
                 .collect::<Vec<_>>()
         );
         e.initialize(3, &g, &[0.3, 0.9, 1.2], &[0.2, 0.5, 0.8]);
-        e.assign_synch_params(&dens, &dens.map(|v| v * 0.12), &[5., 20., 40.], &temp);
-        e.assign_params(&temp);
+        e.assign_historical_plasma(PlasmaInputs {
+            density: &dens,
+            nonthermal_density: &dens.map(|v| v * 0.12),
+            field: &[5., 20., 40.],
+            temperature: &temp,
+            frequencies: freq.to_vec(),
+            spectral_flux: table.clone(),
+            ..Default::default()
+        });
         match name {
             "POLSYNCHTH" => e.apply_historical_temperature_ratio(&[0.3, 0.6, 0.8]),
             "POLSYNCHPL" | "SYNCHPL" => e.set_synchpl_model(3., &[3., 4., 5.], 1e5),
-            "INTERP" | "INTERPPOL" => {
-                e.freqarr = freq.to_vec();
-                e.fnu = table.clone();
-            }
             _ => {}
         }
         e.calc_emissivity(&nu);
