@@ -21,7 +21,7 @@ The comparison target is Jason Dexter’s GRTRANS at `c76cb11`. Choose the row t
 | Time series | Partial | `nt` and `dt` step the analytic hotspots. Tests compare three HOTSPOT and SCHNITTMAN frames with and without the `nload > 1` light-travel-time calculation. Partial cameras use zero for untraced arrival times, which upstream leaves uninitialized. HARM sequences support travel-time look-back and fractional observer steps. Other simulation readers remain outstanding. |
 | Transfer solvers | Partial | DELO, formal and quadrature paths are implemented. The `lsoda` option uses a Rust substitute. A faithful ODEPACK solver and experimental spherical-Stokes behavior remain outstanding. |
 | Optional ray diagnostics (`extra=1`) | Tested on two cameras | Seven polarization and angle channels for single-point rays and nineteen optical-depth and weighted plasma quantities for integrated rays. The THINDISK and SARIAF comparisons cover every channel. [Channel order and undefined averages](docs/PORTING_MATRIX.md#ray-diagnostic-channels) |
-| Inputs, outputs and Python | Partial | The CLI reads namelists and writes FITS or plain binary. Python exposes images and rays. Full namelist and keyword coverage and the upstream geodesic debug dump remain outstanding. |
+| Inputs, outputs and Python | Partial | The CLI reads namelists and writes FITS or sequential binary records, including image dimensions and observing frequency. Python exposes images and rays. Full namelist and keyword coverage and the upstream geodesic debug dump remain outstanding. |
 
 The [validation notes](docs/VALIDATION_PLAN.md) give model-specific tolerances, solver differences and limitations. Historical Fortran variants outside the upstream build are listed in the source inventory.
 

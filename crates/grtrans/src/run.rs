@@ -288,7 +288,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
 /// `nx,ny,nvals`; `nkey`; one record per key; `ab`; `ivals`.
 pub fn write_binary(images: &[Image], path: &Path) -> std::io::Result<()> {
     let mut f = std::fs::File::create(path)?;
-    for (idx, img) in images.iter().enumerate() {
+    for img in images {
         let mut w = |bytes: &[u8]| -> std::io::Result<()> {
             f.write_all(&(bytes.len() as i32).to_le_bytes())?;
             f.write_all(bytes)?;
@@ -300,10 +300,11 @@ pub fn write_binary(images: &[Image], path: &Path) -> std::io::Result<()> {
             rec.extend_from_slice(&v.to_le_bytes());
         }
         w(&rec)?;
-        // nkey: upstream writes 3 keys (nx, ny, nu) via the FITS path only;
-        // the binary path writes nkey=0 when not supplied
-        let _ = idx;
-        w(&0i32.to_le_bytes())?;
+        // pgrtrans passes NX, NY and the per-camera frequency as default REAL.
+        w(&3i32.to_le_bytes())?;
+        for value in [img.nx as f32, img.ny as f32, img.nu as f32] {
+            w(&value.to_le_bytes())?;
+        }
         let mut ab = Vec::with_capacity(img.ab.len() * 8);
         for p in &img.ab {
             ab.extend_from_slice(&p[0].to_le_bytes());

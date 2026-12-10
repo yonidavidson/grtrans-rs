@@ -94,7 +94,7 @@ Documented upstream quirks reproduced or resolved:
 | `pgrtrans.f90` time loop and `initialize_geo_tabs` | `grtrans::run` | partial | `nt`, `dt` and `nload` tested on both analytic hotspots. HARM rolls a window of formatted dumps with upstream temporal weighting. Other file-backed time evolutions remain outstanding. |
 | `read_inputs.f90` | `grtrans::cli` (in progress) | partial | namelist parsing |
 | FITS output (`camera.f90` `kwrite_raytrace_camera`, cflag=1) | `grtrans::fits::write_fits` | done | dependency-free writer (2880-byte blocks, big-endian f32); primary + one IMAGE extension per frequency, NX/NY/NU at positional cards 6/7/8 as the upstream Python reader assumes. Validated with astropy + the upstream reader logic on THINDISK (1.14e-7, ab exact) and a structural round-trip test |
-| plain binary output | `grtrans::run::write_binary` | partial | CLI THINDISK binary regression. Full upstream key/header coverage remains outstanding. |
+| plain binary output | `grtrans::run::write_binary` | tested | Four-byte little-endian record markers. The CLI writes NX, NY and observing frequency as three single-precision key records per camera. The THINDISK regression reads all 25 frequencies. |
 | `grtrans.f90`/`grtrans_program.f90` | `grtrans` CLI | partial | tested `files.in` entry, FITS and binary output |
 | `pgrtrans.f90` | `grtrans-python` | partial | PyO3 image and single-ray entry points tested; full argument coverage outstanding |
 
