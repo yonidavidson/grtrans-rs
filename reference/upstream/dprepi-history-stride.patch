@@ -1,0 +1,12 @@
+--- a/opkda1.f
++++ b/opkda1.f
+@@ -9640,7 +9640,8 @@
+ C ISTATE = 3 and MOSS .ne. 0. Load Y from YH(*,1) and S from YH(*,2). --
+       DO 25 I = 1,N
+          Y(I) = YH(I)
+- 25      S(I) = YH(N+I)
++C IOWND(6) is NYH, the original equation count in DLS001.
++ 25      S(I) = YH(IOWND(6)+I)
+       GO TO (70, 100, 150, 200), MOSS
+ C
+ C MOSS = 0. Process user's IA,JA and IC,JC. ----------------------------

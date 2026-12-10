@@ -196,6 +196,7 @@ DIRECT_CHECKS = {
         ("geokerr", "crates/grtrans-geodesics/tests/geokerr_fixture.rs"),
     ],
     "opkda1.f": [
+        ("dprepi", "crates/grtrans-transfer/tests/dlsodis/continuation.rs"),
         ("jgroup", "crates/grtrans-transfer/tests/sparse_matrix.rs"),
         ("odrv sro", "crates/grtrans-transfer/tests/sparse_order.rs"),
         ("cdrv nnfc nnsc nntc", "crates/grtrans-transfer/tests/yale_driver.rs"),

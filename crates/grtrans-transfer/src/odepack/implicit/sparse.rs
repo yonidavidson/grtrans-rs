@@ -1,5 +1,6 @@
 //! DIPREPI / DPREPI form the union of the mass and residual Jacobian patterns.
 use super::*;
+use crate::odepack::StepLimits;
 
 pub enum ImplicitSparseSource<'a, const N: usize> {
     /// MOSS=0, row indices for each mass and Jacobian column.
@@ -7,13 +8,16 @@ pub enum ImplicitSparseSource<'a, const N: usize> {
         mass: Vec<Vec<usize>>,
         jacobian: Vec<Vec<usize>>,
     },
-    /// MOSS=1 or 3. Discover the Jacobian from the callback. Optionally
-    /// supply the mass pattern, otherwise ADDA determines it.
+    /// Match DLSODIS MOSS=1..4. Pass the mass columns for 3 or 4. The
+    /// integration corrector selects analytical or residual-difference discovery.
+    Driver { mass: Option<Vec<Vec<usize>>> },
+    /// Discover the structure from this Jacobian callback. ADDA supplies
+    /// the mass pattern when the caller omits it.
     Jacobian {
         mass: Option<Vec<Vec<usize>>>,
         jacobian: &'a ResidualJacobian<'a, N>,
     },
-    /// MOSS=2 or 4. Discover the Jacobian by perturbing the residual.
+    /// Explicitly discover the Jacobian by perturbing the residual.
     Differences { mass: Option<Vec<Vec<usize>>> },
 }
 
@@ -74,17 +78,25 @@ impl<const N: usize> ImplicitSparseSource<'_, N> {
         time: f64,
         y: [f64; N],
         w: [f64; N],
-        analytic: bool,
+        integration_jacobian: Option<&ResidualJacobian<'_, N>>,
+        mesh_derivative: Option<[f64; N]>,
     ) -> Result<SparsePattern, SolverError> {
         let (mass, jac) = match self {
             Self::Supplied { mass, jacobian } => return union::<N>(mass, jacobian, false),
+            Self::Driver { mass } => (mass, integration_jacobian),
             Self::Jacobian { mass, jacobian } => (mass, Some(jacobian)),
             Self::Differences { mass } => (mass, None),
         };
-        let mut trial =
-            std::array::from_fn(|i| y[i] + (1. + 1. / (i + 2) as f64) * (1. / w[i]).copysign(y[i]));
-        let derivative = std::array::from_fn(|i| 1. + (1. + 1. / (i + 2) as f64) * (1. / w[i]));
-        let purpose = if analytic || jac.is_some() {
+        let (mut trial, derivative) = match mesh_derivative {
+            Some(s) => (y, s),
+            None => (
+                std::array::from_fn(|i| {
+                    y[i] + (1. + 1. / (i + 2) as f64) * (1. / w[i]).copysign(y[i])
+                }),
+                std::array::from_fn(|i| 1. + (1. + 1. / (i + 2) as f64) * (1. / w[i])),
+            ),
+        };
+        let purpose = if integration_jacobian.is_some() || jac.is_some() {
             ResidualPurpose::Full
         } else {
             ResidualPurpose::Difference
@@ -135,17 +147,26 @@ pub fn dlsodis<'a, const N: usize>(
         return Err(SolverError::InvalidInput);
     }
     let w = crate::odepack::session::weights(&y, &rtol, &atol)?;
-    let pattern = source.pattern(system, start, y, w, jacobian.is_some())?;
+    let pattern = source.pattern(system, start, y, w, jacobian, None)?;
+    let (layout, stats) = sparse_layout(pattern, jacobian.is_some(), 0);
+    let mut session = Lsodi::initialize(
+        layout, system, jacobian, start, y, derivative, target, rtol, atol, options, method,
+    )?;
+    session.solver.state.implicit_stats = Some(stats);
+    Ok(session)
+}
+
+fn sparse_layout(
+    pattern: SparsePattern,
+    analytic: bool,
+    factorizations: usize,
+) -> (Layout, SparseStats) {
     let analysis = pattern.analyze();
     let (lower_nonzeros, upper_nonzeros) = analysis.factor_nonzeros();
     let stats = SparseStats {
         nonzeros: pattern.nonzeros(),
-        groups: if jacobian.is_some() {
-            0
-        } else {
-            pattern.groups().len()
-        },
-        factorizations: 0,
+        groups: if analytic { 0 } else { pattern.groups().len() },
+        factorizations,
         lower_nonzeros,
         upper_nonzeros,
     };
@@ -168,9 +189,102 @@ pub fn dlsodis<'a, const N: usize>(
         analysis,
         positions,
     }));
-    let mut session = Lsodi::initialize(
-        layout, system, jacobian, start, y, derivative, target, rtol, atol, options, method,
-    )?;
-    session.solver.state.implicit_stats = Some(stats);
-    Ok(session)
+    (layout, stats)
+}
+
+impl<const N: usize> ImplicitSparseSource<'_, N> {
+    fn continued_layout(
+        self,
+        solver: &OdeSession<N>,
+        system: &dyn ImplicitSystem<N>,
+        jacobian: Option<&ResidualJacobian<'_, N>>,
+        factorizations: usize,
+    ) -> Result<(Layout, SparseStats), SolverError> {
+        let weights = match &self {
+            Self::Differences { .. } => solver.mesh_weights()?,
+            Self::Driver { .. } if jacobian.is_none() => solver.mesh_weights()?,
+            _ => [1.; N],
+        };
+        let pattern = self.pattern(
+            system,
+            solver.time(),
+            solver.state.history[0],
+            weights,
+            jacobian,
+            Some(solver.state.history[1]),
+        )?;
+        Ok(sparse_layout(pattern, jacobian.is_some(), factorizations))
+    }
+}
+
+impl<'a, const N: usize> Lsodi<'a, N> {
+    /// DLSODIS ISTATE=3. Rebuild the union of the mass and residual Jacobian
+    /// patterns using the accepted mesh state and its scaled first derivative.
+    pub fn reconfigure_dlsodis(
+        &mut self,
+        method: Method,
+        source: ImplicitSparseSource<'_, N>,
+        jacobian: Option<&'a ResidualJacobian<'a, N>>,
+        options: Options,
+        limits: StepLimits,
+    ) -> Result<(), SolverError> {
+        let previous = self
+            .solver
+            .state
+            .implicit_stats
+            .ok_or(SolverError::InvalidInput)?;
+        if self.solver.steps() == 0
+            || options.bandwidth.is_some()
+            || !options.valid_controls::<N>()
+            || !limits.min_step.is_finite()
+            || limits.min_step < 0.
+        {
+            return Err(SolverError::InvalidInput);
+        }
+        let (layout, stats) = source.continued_layout(
+            &self.solver,
+            self.equations.system,
+            jacobian,
+            previous.factorizations,
+        )?;
+        self.change_layout(layout, method, jacobian, options, limits)?;
+        self.solver.state.implicit_stats = Some(stats);
+        Ok(())
+    }
+
+    /// Continue DLSODIS with a reduced sparse system and the retained history
+    /// of its first M equations. The original session remains usable.
+    pub fn reduce_dlsodis<'b, const M: usize>(
+        &self,
+        system: &'b dyn ImplicitSystem<M>,
+        method: Method,
+        source: ImplicitSparseSource<'_, M>,
+        jacobian: Option<&'b ResidualJacobian<'b, M>>,
+        options: Options,
+        limits: StepLimits,
+    ) -> Result<Lsodi<'b, M>, SolverError> {
+        let previous = self
+            .solver
+            .state
+            .implicit_stats
+            .ok_or(SolverError::InvalidInput)?;
+        if M == 0 || M >= N || options.bandwidth.is_some() {
+            return Err(SolverError::InvalidInput);
+        }
+        let mut solver = self.solver.reduced_history::<M>(options);
+        solver.queue_method_change(Strategy::Implicit(method), options, limits)?;
+        let (layout, stats) =
+            source.continued_layout(&solver, system, jacobian, previous.factorizations)?;
+        solver.state.implicit_stats = Some(stats);
+        Ok(Lsodi {
+            equations: Equations {
+                system,
+                layout,
+                jacobian,
+            },
+            solver,
+            capacity: None,
+            final_residual: None,
+        })
+    }
 }
