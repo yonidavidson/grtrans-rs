@@ -125,13 +125,21 @@ pub fn krolikc(r: f64, a: f64) -> f64 {
     let rms = calc_rms(a as f64) as f32;
     let y = r.sqrt();
     let yms = rms.sqrt();
-    let y1 = 2.0 * ((a.acos() - pi) / 3.0).cos();
-    let y2 = 2.0 * ((a.acos() + pi) / 3.0).cos();
-    let y3 = -2.0 * (a.acos() / 3.0).cos();
-    let arg1 = 3.0 * a / (2.0 * y);
-    let arg2 = 3.0 * (y1 - a).powi(2) / (y * y1 * (y1 - y2) * (y1 - y3));
-    let arg3 = 3.0 * (y2 - a).powi(2) / (y * y2 * (y2 - y1) * (y2 - y3));
-    let arg4 = 3.0 * (y3 - a).powi(2) / (y * y3 * (y3 - y1) * (y3 - y2));
+    let angle = a.acos();
+    let third = 1.0_f32 / 3.0;
+    let y1 = 2.0 * (third * (angle - pi)).cos();
+    let y2 = 2.0 * (third * (angle + pi)).cos();
+    let y3 = -2.0 * (third * angle).cos();
+    let arg1 = (f64::from(3.0 * a) / (2.0 * f64::from(y))) as f32;
+    // The original double-precision exponent promotes the squared numerator.
+    // The four factors in the denominator multiply in default REAL.
+    let coefficient = |root: f32, other1: f32, other2: f32| {
+        (3.0 * f64::from(root - a).powi(2)
+            / f64::from(y * root * (root - other1) * (root - other2))) as f32
+    };
+    let arg2 = coefficient(y1, y2, y3);
+    let arg3 = coefficient(y2, y1, y3);
+    let arg4 = coefficient(y3, y1, y2);
     (1.0 - yms / y
         - arg1 * (y / yms).ln()
         - arg2 * ((y - y1) / (yms - y1)).ln()

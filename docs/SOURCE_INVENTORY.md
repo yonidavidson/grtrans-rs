@@ -496,7 +496,7 @@ Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 [`read_phatdisk_inputs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_phatdisk.f90#L30)
 
-Individual evidence under review
+Compared by [phatdisk_profiles.rs](../crates/grtrans-physics/tests/phatdisk_profiles.rs)
 
 [`init_phatdisk`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_phatdisk.f90#L51), [`phatdisk_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_phatdisk.f90#L126), [`del_phatdisk`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_phatdisk.f90#L142)
 
@@ -576,7 +576,7 @@ Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 [`read_thindisk_inputs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thindisk.f90#L24)
 
-Individual evidence under review
+Compared by [phatdisk_profiles.rs](../crates/grtrans-physics/tests/phatdisk_profiles.rs)
 
 [`init_thindisk`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thindisk.f90#L31), [`thindisk_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thindisk.f90#L51)
 
@@ -926,5 +926,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 434 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 439 of 727 definitions. The README lists scientific feature coverage.
 
