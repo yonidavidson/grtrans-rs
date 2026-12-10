@@ -1,0 +1,10 @@
+--- a/test_kerr.f90
++++ b/test_kerr.f90
+@@ -66,2 +66,2 @@
+-      call calc_polar_psi(g%x%data(2),cos(g%x%data(3)),g%gk%q2,g%gk%a,g%gk%alpha, &
+-           g%gk%beta,rshift,g%gk%mu0,g%k,c2psi,s2psi,cosne)
++      call calc_polar_psi(g%x%data(2),cos(g%x%data(3)),spread(g%gk%q2(1),1,g%npts),g%gk%a, &
++           spread(g%gk%alpha(1),1,g%npts),spread(g%gk%beta(1),1,g%npts),rshift,g%gk%mu0,g%k,c2psi,s2psi,cosne)
+@@ -93 +93 @@
+-           maxval(abs(g%gk%beta-aimag(calc_kappapw(g%gk%a, &
++           maxval(abs(g%gk%beta(1)-aimag(calc_kappapw(g%gk%a, &

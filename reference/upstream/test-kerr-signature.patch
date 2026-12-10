@@ -1,0 +1,5 @@
+--- a/test_kerr.f90
++++ b/test_kerr.f90
+@@ -30 +30 @@
+-            fbl06,fnp,ftp,frin,frout,fthin,fthout,fphiin,fphiout,fscalefac)
++            fbl06,fnp,ftp,frin,frout,fthin,fthout,fphiin,fphiout,fscalefac,sigcut)

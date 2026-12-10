@@ -12,6 +12,63 @@ use rayon::prelude::*;
 use std::io::Write;
 use std::path::Path;
 
+/// Load the fluid model and snapshot window specified by a main input deck.
+pub fn load_input_fluid(inp: &Inputs) -> Result<grtrans_physics::fluid::LoadedFluid, String> {
+    let fargs = FluidArgs {
+        dfile: inp.fdfile.clone(),
+        hfile: inp.fhfile.clone(),
+        gfile: inp.fgfile.clone(),
+        sim: inp.fsim.clone(),
+        nt: inp.fnt as i32,
+        indf: inp.findf as i32,
+        nfiles: inp.fnfiles as i32,
+        jonfix: inp.fjonfix as i32,
+        offset: inp.foffset as i32,
+        dindf: inp.fdindf as i32,
+        magcrit: inp.fmagcrit as i32,
+        scalefac: inp.fscalefac,
+        mdot: inp.fmdot,
+        mbh: inp.mbh,
+        rin: inp.frin,
+        rout: inp.frout,
+        sigcut: inp.sigcut,
+        tscl: inp.ftscl,
+        rscl: inp.frscl,
+        nw: inp.fnw as i32,
+        nfreq_tab: inp.fnfreq_tab as i32,
+        nr: inp.fnr as i32,
+        wmin: inp.fwmin,
+        wmax: inp.fwmax,
+        fmin: inp.ffmin,
+        fmax: inp.ffmax,
+        rmax: inp.frmax,
+        sigt: inp.fsigt,
+        fcol: inp.ffcol,
+        rspot: inp.frspot,
+        r0spot: inp.fr0spot,
+        n0spot: inp.fn0spot,
+        nscl: inp.fnscl,
+        nnthscl: inp.fnnthscl,
+        nnthp: inp.fnnthp,
+        beta: inp.fbeta,
+        bl06: inp.fbl06 as i32,
+        np: inp.fnp,
+        tp: inp.ftp,
+        thin: inp.fthin,
+        thout: inp.fthout,
+        phiin: inp.fphiin,
+        phiout: inp.fphiout,
+        ..Default::default()
+    };
+    if inp.fname == "HARM" && inp.nt > 1 {
+        grtrans_physics::fluid::load_harm_series(&fargs)
+    } else if inp.fname == "HARM3D" && inp.nt > 1 {
+        grtrans_physics::fluid::load_harm3d_series(&fargs, inp.spin)
+    } else {
+        try_load_fluid_model(&inp.fname, inp.spin, &fargs)
+    }
+}
+
 /// One camera image (all pixels for one mu/mdot/frequency combination).
 #[derive(Clone, Debug, Default)]
 pub struct Image {
@@ -120,59 +177,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     }
     let pixels = (first - 1) as usize..last as usize;
 
-    let fargs = FluidArgs {
-        dfile: inp.fdfile.clone(),
-        hfile: inp.fhfile.clone(),
-        gfile: inp.fgfile.clone(),
-        sim: inp.fsim.clone(),
-        nt: inp.fnt as i32,
-        indf: inp.findf as i32,
-        nfiles: inp.fnfiles as i32,
-        jonfix: inp.fjonfix as i32,
-        offset: inp.foffset as i32,
-        dindf: inp.fdindf as i32,
-        magcrit: inp.fmagcrit as i32,
-        scalefac: inp.fscalefac,
-        mdot: inp.fmdot,
-        mbh: inp.mbh,
-        rin: inp.frin,
-        rout: inp.frout,
-        sigcut: inp.sigcut,
-        tscl: inp.ftscl,
-        rscl: inp.frscl,
-        nw: inp.fnw as i32,
-        nfreq_tab: inp.fnfreq_tab as i32,
-        nr: inp.fnr as i32,
-        wmin: inp.fwmin,
-        wmax: inp.fwmax,
-        fmin: inp.ffmin,
-        fmax: inp.ffmax,
-        rmax: inp.frmax,
-        sigt: inp.fsigt,
-        fcol: inp.ffcol,
-        rspot: inp.frspot,
-        r0spot: inp.fr0spot,
-        n0spot: inp.fn0spot,
-        nscl: inp.fnscl,
-        nnthscl: inp.fnnthscl,
-        nnthp: inp.fnnthp,
-        beta: inp.fbeta,
-        bl06: inp.fbl06 as i32,
-        np: inp.fnp,
-        tp: inp.ftp,
-        thin: inp.fthin,
-        thout: inp.fthout,
-        phiin: inp.fphiin,
-        phiout: inp.fphiout,
-        ..Default::default()
-    };
-    let mut loaded = if inp.fname == "HARM" && inp.nt > 1 {
-        grtrans_physics::fluid::load_harm_series(&fargs)?
-    } else if inp.fname == "HARM3D" && inp.nt > 1 {
-        grtrans_physics::fluid::load_harm3d_series(&fargs, inp.spin)?
-    } else {
-        try_load_fluid_model(&inp.fname, inp.spin, &fargs)?
-    };
+    let mut loaded = load_input_fluid(inp)?;
 
     if matches!(loaded.state, ModelState::None) {
         return Err(format!("unsupported fluid model fname={:?}", inp.fname));
