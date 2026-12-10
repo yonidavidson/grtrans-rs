@@ -3,6 +3,7 @@ mod bl3;
 pub mod coordinates;
 mod grid;
 mod header;
+mod snapshot;
 use super::{
     harm_grid,
     snapshot_window::{SnapshotWindow, TimedSnapshot},
@@ -15,10 +16,11 @@ use grtrans_core::{
     kerr::{bl2ks_phi, lnrf_frame_f32, uks2ubl},
 };
 pub use header::DumpHeader;
+pub use snapshot::{read_snapshot, SnapshotCell};
 use std::{
     f64::consts::PI,
     fs::File,
-    io::{BufRead, BufReader, Read},
+    io::{BufRead, BufReader},
     sync::Arc,
 };
 
@@ -43,26 +45,39 @@ impl Header {
     fn read(path: &str, spin: f64) -> Result<Self, String> {
         let metadata =
             DumpHeader::read(&mut open(path)?).map_err(|e| format!("HARMPI {path}: {e}"))?;
-        let dims = metadata.dimensions.map(|d| d as usize);
-        if metadata
-            .dimensions
-            .iter()
-            .zip(&metadata.fields[4..7])
-            .any(|(&n, &v)| n < 2 || f64::from(n) != v)
-        {
-            return Err("invalid HARMPI grid dimensions".into());
+        let header = Self::from_metadata(&metadata)?;
+        if header.dims.iter().any(|&n| n < 2) {
+            return Err("invalid HARMPI camera grid dimensions".into());
         }
         if (metadata.fields[18] - spin).abs() > 1e-4 {
             return Err("HARMPI snapshot spin differs from camera spin".into());
         }
+        Ok(header)
+    }
+    fn from_metadata(metadata: &DumpHeader) -> Result<Self, String> {
+        let dims = metadata.dimensions.map(|d| d as usize);
+        if metadata
+            .dimensions
+            .iter()
+            .zip(
+                metadata
+                    .fields
+                    .get(4..7)
+                    .ok_or("incomplete HARMPI header")?,
+            )
+            .any(|(&n, &v)| n < 1 || f64::from(n) != v)
+        {
+            return Err("invalid HARMPI grid dimensions".into());
+        }
         let bl3 = metadata.bl3_coordinates()?;
         let heated = metadata.heating_flag == 1 || metadata.conduction_flag == 1;
         let velocity = (18_i64 + i64::from(metadata.total_entropy_flag)) as usize;
-        if (!metadata.small_dump
-            && velocity
-                .checked_add(12)
-                .is_none_or(|n| n > metadata.columns))
-            || (metadata.small_dump && heated && metadata.columns < 14)
+        if !(8..=4096).contains(&metadata.columns)
+            || (!metadata.small_dump
+                && velocity
+                    .checked_add(12)
+                    .is_none_or(|n| n > metadata.columns))
+            || (heated && metadata.columns < if metadata.small_dump { 14 } else { 21 })
         {
             return Err("invalid HARMPI column layout".into());
         }
@@ -125,12 +140,8 @@ fn rows(
     let mut raw = vec![0; cols * 4];
     let mut row = vec![0.; cols];
     for i in 0..count {
-        input
-            .read_exact(&mut raw)
+        snapshot::read_words(&mut input, &mut raw, &mut row, super::ByteOrder::Little)
             .map_err(|e| format!("HARMPI {path}: {e}"))?;
-        for (value, &w) in row.iter_mut().zip(raw.as_chunks::<4>().0) {
-            *value = f32::from_le_bytes(w);
-        }
         consume(i, &row)?;
     }
     Ok(())
@@ -147,17 +158,22 @@ fn geometry(path: &str, count: usize) -> Result<Vec<Geometry>, String> {
     let mut grid = Vec::new();
     rows(path, count, 58, |_, w| {
         let point = GridPoint::from_row(w);
-        grid.push(Geometry {
-            derivatives: point.vector_derivatives(),
-            coordinates: point.coordinates,
-            cov: Metric(point.metric_cov.map(f64::from)),
-            inverse_time: std::array::from_fn(|i| f64::from(point.metric_con[i])),
-        });
+        grid.push(Geometry::from(&point));
         Ok(())
     })?;
     Ok(grid)
 }
 
+impl From<&GridPoint> for Geometry {
+    fn from(point: &GridPoint) -> Self {
+        Self {
+            derivatives: point.vector_derivatives(),
+            coordinates: point.coordinates,
+            cov: Metric(point.metric_cov.map(f64::from)),
+            inverse_time: std::array::from_fn(|i| f64::from(point.metric_con[i])),
+        }
+    }
+}
 impl Geometry {
     fn vectors(&self, w: &[f32]) -> ([f64; 4], [f64; 4]) {
         let m = self.cov;
@@ -195,21 +211,10 @@ impl Snapshot {
         let mut axes: [Vec<f32>; 3] = Default::default();
         let mut cells = Vec::new();
         rows(&path, h.count()?, h.columns, |i, w| {
-            let (xyz, density, energy, entropy, u, b) = if let Some(grid) = grid {
-                let g = &grid[i];
-                let (u, b) = g.vectors(w);
-                (g.coordinates, w[0], w[1], 10, u, b)
-            } else {
-                let v = h.velocity;
-                (
-                    w[3..9].try_into().unwrap(),
-                    w[9],
-                    w[10],
-                    17,
-                    std::array::from_fn(|q| f64::from(w[v + q])),
-                    std::array::from_fn(|q| f64::from(w[v + 8 + q])),
-                )
-            };
+            let decoded = h.decode(w, grid.map(|g| &g[i]));
+            let xyz = decoded.coordinates;
+            let u = decoded.velocity;
+            let b = decoded.magnetic;
             for (axis, ix) in [i / nz / ny, i / nz % ny, i % nz].into_iter().enumerate() {
                 if !xyz[axis].is_finite() {
                     return Err(format!("invalid HARMPI axis {axis} in {path}"));
@@ -220,9 +225,6 @@ impl Snapshot {
                     return Err(format!("inconsistent HARMPI axis {axis} in {path}"));
                 }
             }
-            let derivatives = h.derivatives(&xyz, grid.map(|g| &g[i]));
-            let u = h.vector(u, &xyz, derivatives);
-            let b = h.vector(b, &xyz, derivatives);
             let (vr, vt, vp) = lnrf_frame_f32(
                 (u[1] / u[0]) as f32,
                 (u[2] / u[0]) as f32,
@@ -233,8 +235,8 @@ impl Snapshot {
             );
             let mut cell = [0.; 14];
             cell[..10].copy_from_slice(&[
-                density,
-                (f64::from(energy.max(0.)) * (h.gamma - 1.)) as f32,
+                decoded.density,
+                (f64::from(decoded.energy) * (h.gamma - 1.)) as f32,
                 u[0] as f32,
                 vr,
                 vt,
@@ -244,8 +246,8 @@ impl Snapshot {
                 b[2] as f32,
                 b[3] as f32,
             ]);
-            if h.heated {
-                cell[10..].copy_from_slice(&w[entropy..entropy + 4]);
+            if let Some(entropy) = decoded.entropy {
+                cell[10..].copy_from_slice(&entropy);
             }
             cells.push(cell);
             Ok(())

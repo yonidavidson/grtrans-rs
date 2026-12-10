@@ -181,6 +181,9 @@
     "harmpi_mks_small_series.txt": {
       "sha256": "263d3979d4650be4e4c9fbdae0676808711e9c59ad17b85b99b922d8e4bc3554"
     },
+    "harmpi_snapshot.txt": {
+      "sha256": "f0f8eac74ee8c72fab4e786e13a4ca1035891c0642ccba3f6d1dae8fdcc0a947"
+    },
     "hotspot_orbit.txt": {
       "sha256": "4b8e31c575a67879b7d966bbaf6cbb290b32bdab8c78a91c0463805f26585820"
     },

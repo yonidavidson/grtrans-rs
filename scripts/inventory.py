@@ -160,6 +160,7 @@ DIRECT_CHECKS = {
         ("calcrmks calcrmks_single findx1mks findx1mks_array calcthmksbl3 calcth_cylindrified "
          "findx2mksbl3 transformbl2mksbl3 umks2uksbl3", "crates/grtrans-physics/tests/harmpi_bl3_coordinates.rs"),
         ("findx2harmpi findx2harmpi_array transformbl2mksh umksh2uks", "crates/grtrans-physics/tests/harmpi_coordinates.rs"),
+        ("read_harmpi_data_file", "crates/grtrans-physics/tests/harmpi_snapshot.rs"),
         ("read_harmpi_data_header", "crates/grtrans-physics/tests/harmpi_header.rs"),
         ("read_harmpi_grid_file", "crates/grtrans-physics/tests/harmpi_grid.rs"),
     ],
