@@ -212,6 +212,7 @@ impl Emis {
     ) {
         match self.type_ {
             etype::EPOLSYNCHPL | etype::ESYNCHPL => {
+                self.ncgs = ncgs.to_vec();
                 self.ncgsnth = ncgsnth.to_vec();
                 self.bcgs = bcgs.to_vec();
                 self.tcgs = tcgs.to_vec();

@@ -3,7 +3,7 @@
 //! Direct translation of `grtrans_driver.f90` (upstream GRTRANS).
 
 use grtrans_core::constants::{C2, G, MSUN};
-use grtrans_core::kerr::comoving_ortho;
+use grtrans_core::kerr::{comoving_ortho_with_basis, ComovingBasis};
 use grtrans_geodesics::rays::Ray;
 use grtrans_physics::emissivity::{invariant_emis, invariant_emis_g2, rotate_emis, Emis};
 pub use grtrans_physics::fluid::SourceParams;
@@ -84,6 +84,7 @@ pub fn trace_ray(
         sp,
         opts,
         crate::diagnostics::count(extra, ray.npts),
+        None,
     )
 }
 
@@ -94,12 +95,16 @@ pub(crate) fn trace_ray_with_diagnostics(
     sp: &SourceParams,
     opts: &TraceOptions,
     nextra: usize,
+    mut debug: Option<&mut String>,
 ) -> Vec<f64> {
     let nfreq = opts.freqs.len();
     let nvals = opts.nvals;
     let channels = nvals + nextra;
     let mut out = vec![0.0f64; nfreq * channels];
     if status != 1 || ray.npts == 0 {
+        if let Some(text) = debug {
+            crate::geodebug::geometry(text, ray, sp, 0.0);
+        }
         return out;
     }
     let npts = ray.npts;
@@ -117,8 +122,9 @@ pub(crate) fn trace_ray_with_diagnostics(
     let mut ang = vec![0.0; npts];
     let mut rshift = vec![0.0; npts];
     let mut cosne = vec![0.0; npts];
+    let mut basis = debug.as_ref().map(|_| vec![ComovingBasis::default(); npts]);
     for i in 0..npts {
-        let co = comoving_ortho(
+        let co = comoving_ortho_with_basis(
             ray.x[i].data[1],
             ray.x[i].data[2],
             a,
@@ -128,6 +134,7 @@ pub(crate) fn trace_ray_with_diagnostics(
             &mut u[i],
             &mut b[i],
             &mut kv[i],
+            basis.as_mut().map(|v| &mut v[i]),
         );
         s2xi[i] = co.s2xi;
         c2xi[i] = co.c2xi;
@@ -192,6 +199,7 @@ pub(crate) fn trace_ray_with_diagnostics(
         } else {
             e.j[0] / npts as f64
         };
+        let mut debug_tau = None;
         if fac / 1e16 > 0.0 {
             // upstream rotates the emission/absorption frame for BOTH the
             // single-point and integrated paths (grtrans_driver.f90 line 201)
@@ -271,6 +279,9 @@ pub(crate) fn trace_ray_with_diagnostics(
                     let values = crate::diagnostics::integrated(ray, &f, &e, &r, &tau);
                     out[k * channels + nvals..(k + 1) * channels].copy_from_slice(&values);
                 }
+                if debug.is_some() && k + 1 == nfreq {
+                    debug_tau = Some(tau);
+                }
             } else {
                 invariant_emis(&mut e, &rshift, 3);
                 if nextra >= 7 {
@@ -306,6 +317,26 @@ pub(crate) fn trace_ray_with_diagnostics(
             }
             for q in 0..nvals.min(e.neq) {
                 out[k * channels + q] = r.i[q * npts + r.npts - 1];
+            }
+        } else if debug.is_some() && k + 1 == nfreq {
+            r.i.fill(0.0);
+        }
+        if k + 1 == nfreq {
+            if let (Some(text), Some(basis)) = (debug.take(), basis.as_deref()) {
+                crate::geodebug::geometry(text, ray, sp, fac);
+                crate::geodebug::transfer(
+                    text,
+                    ray,
+                    &f,
+                    &e,
+                    &r,
+                    basis,
+                    &s2xi,
+                    &c2xi,
+                    debug_tau.as_deref(),
+                    fac,
+                    lbh,
+                );
             }
         }
     }

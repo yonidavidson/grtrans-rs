@@ -178,7 +178,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     };
 
     let mut images = Vec::new();
-    for &mu0 in &mu_grid {
+    for (mu_index, &mu0) in mu_grid.iter().enumerate() {
         let mut args: GeokerrArgs = initialize_pixels(
             inp.use_geokerr,
             inp.standard,
@@ -224,7 +224,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
             args.nup = nup;
         }
         for frame in 0..inp.nt {
-            for &mdot in &mdot_grid {
+            for (mdot_index, &mdot) in mdot_grid.iter().enumerate() {
                 let sp = SourceParams {
                     nfac: inp.ftscl,
                     bfac: inp.frscl,
@@ -244,23 +244,30 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                 };
                 // parallel over pixels (each ray is independent; results are
                 // deterministic and order-preserving)
-                let results: Vec<(usize, Vec<f64>)> = pixels
-                    .clone()
+                // A single formatted geodebug.out can describe only one ray.
+                // Match a serial traversal's final pixel, camera and frequency.
+                let save_debug = inp.debug == 1
+                    && mu_index + 1 == mu_grid.len()
+                    && frame + 1 == inp.nt
+                    && mdot_index + 1 == mdot_grid.len();
+                let parallel_end = pixels.end - usize::from(save_debug);
+                let trace = |i, debug: Option<&mut String>| {
+                    let (ray, status) = initialize_geodesic(&args, i);
+                    let mut local = loaded.clone();
+                    let values = trace_ray_with_diagnostics(
+                        &mut local, &ray, status, &sp, &opts, nextra, debug,
+                    );
+                    (i, values)
+                };
+                let mut results: Vec<_> = (pixels.start..parallel_end)
                     .into_par_iter()
-                    .map(|i| {
-                        let (ray, status) = initialize_geodesic(&args, i);
-                        let mut loaded_local = loaded.clone();
-                        let vals = trace_ray_with_diagnostics(
-                            &mut loaded_local,
-                            &ray,
-                            status,
-                            &sp,
-                            &opts,
-                            nextra,
-                        );
-                        (i, vals)
-                    })
+                    .map(|i| trace(i, None))
                     .collect();
+                if save_debug {
+                    let mut text = String::new();
+                    results.push(trace(parallel_end, Some(&mut text)));
+                    crate::geodebug::save(&text).map_err(|e| format!("geodebug.out: {e}"))?;
+                }
 
                 for k in 0..freq_grid.len() {
                     let mut img = Image {

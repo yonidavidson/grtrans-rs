@@ -7,6 +7,7 @@ built wheel):
 
 Compares a THINDISK image against the regenerated upstream reference.
 """
+import os
 import struct
 import sys
 import tempfile
@@ -18,6 +19,38 @@ import grtrans_python as gt
 from test_harm3d import check_harm3d
 from test_koral import check_koral
 from test_harm_series import check_harm_time_window
+
+
+def check_geodebug(camera):
+    # The upstream debug path is relative to the process working directory.
+    with tempfile.TemporaryDirectory() as tmp:
+        previous = Path.cwd()
+        try:
+            os.chdir(tmp)
+            options = {**camera, "debug": 1, "ename": "BB", "nvals": 1, "nn": [2, 2, 1],
+                       "nmu": 1, "nfreq": 2, "fmax": 4.82e16, "i2": 3}
+            gt.run_image(**options)
+            dump = Path("geodebug.out")
+            rows = [np.fromstring(line, sep=" ") for line in dump.read_text().splitlines()]
+            assert len(rows) == 64 and rows[0][0] == 1 and rows[50].size == 3
+            assert rows[0][8] == rows[63][0] and rows[63][0] > 0
+            assert all(rows[j][0] == 0 for j in [30, 31, 32, 33, 34, 35, 37, 38, 39, 40])
+            last = {**options, "i1": 3, "nfreq": 1, "fmin": options["fmax"]}
+            gt.run_image(**last)
+            single = [np.fromstring(line, sep=" ") for line in dump.read_text().splitlines()]
+            for actual, expected in zip(single, rows):
+                np.testing.assert_allclose(actual, expected, rtol=1e-13, equal_nan=True)
+            dump.unlink()
+            dump.mkdir()
+            try:
+                gt.run_image(**last)
+            except ValueError as error:
+                assert "geodebug.out" in str(error)
+            else:
+                raise AssertionError("expected an output path error")
+            assert not list(Path(".").glob(".geodebug.*.tmp"))
+        finally:
+            os.chdir(previous)
 
 
 def check_numdisk(camera):
@@ -71,6 +104,7 @@ def main() -> int:
                   standard=2, spin=0.9, mumin=0.26, mumax=0.26, uout=0.01,
                   gridvals=[6, 10, 6, 10], mbh=10)
     check_numdisk(camera)
+    check_geodebug(camera)
     check_harm_time_window(root)
     check_harm3d(root)
     check_koral(root)
