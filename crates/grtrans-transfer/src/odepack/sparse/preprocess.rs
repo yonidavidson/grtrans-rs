@@ -10,6 +10,21 @@ pub struct SparsePreprocessStorage {
     pub matrix_words: usize,
 }
 
+// IAN starts at integer word 5. JAN begins at 6 + n, and must have
+// space for at least n entries even before the first callback.
+pub(super) fn short_structure(
+    words: usize,
+    reserved: usize,
+    n: usize,
+    entries: usize,
+) -> Option<SparsePreprocessStorage> {
+    let available = (2 * words).saturating_sub(reserved);
+    (5 + n + n.max(entries) > available).then_some(SparsePreprocessStorage {
+        flag: -1,
+        matrix_words: (words + 1).max(2 + n),
+    })
+}
+
 impl SparsePattern {
     /// DLSODIS uses the union of its mass and residual Jacobian structures,
     /// including columns whose diagonal is absent.
@@ -77,8 +92,8 @@ impl SparsePattern {
         let available = (2 * words).saturating_sub(reserved);
         // One-based index of the first JAN entry, after IAN(1:N+1).
         let jan = 6 + n;
-        if jan + n.max(nnz) - 1 > available {
-            return report(-1, (words + 1).max(2 + n));
+        if let Some(short) = short_structure(words, reserved, n, nnz) {
+            return Ok(short);
         }
         let groups = if corrector == SparseCorrector::Numerical {
             let scratch_end = jan + nnz + 4 * n;

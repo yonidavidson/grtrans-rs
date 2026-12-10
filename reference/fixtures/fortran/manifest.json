@@ -412,6 +412,9 @@
     "sparse_discovery_residual.txt": {
       "sha256": "15088ce24411b5a12c45e3e0934e18d0200cc483b1d23d4a7928cea0117ec2cd"
     },
+    "sparse_discovery_storage.txt": {
+      "sha256": "5034fd4ea73c44a45b56407ed3be7a49854d68a90799109afb85f25743fd14b1"
+    },
     "sparse_integer_input.txt": {
       "sha256": "7baeff2575baa8cd7a74ad2831a11fa259d1a77ca9e54b61e4f7cecb978bb024"
     },

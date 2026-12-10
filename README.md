@@ -109,7 +109,7 @@ DLSODES and DLSODIS also accept a real-array length at startup or when changing 
 
 With both work-array lengths supplied, DLSODES and DLSODIS matched Fortran on all 17,712 calls. They identified the same first insufficient array and reported the same two lengths on all 13,050 rejections. [Combined work-array limits and retry behavior](docs/PORTING_MATRIX.md#combined-sparse-work-array-limits)
 
-DLSODIS identifies a failed residual during sparse matrix discovery and reports the required work-array lengths. All 64 first-call failures matched the original. For the 112 failures on a perturbed column, the comparison uses a two-line Fortran correction because the original leaves its error flag unset. [Failure cases and reference correction](docs/PORTING_MATRIX.md#residual-failures-during-sparse-discovery)
+DLSODIS identifies a failed residual during sparse matrix discovery and reports the required work-array lengths. All 64 first-call failures matched the original. For the 112 failures on a perturbed column, the comparison uses a two-line Fortran correction because the original leaves its error flag unset. In 648 additional calls, Rust also identified which came first, a callback failure or a storage limit. [Failure cases and reference correction](docs/PORTING_MATRIX.md#residual-failures-during-sparse-discovery)
 
 All nine drivers expose the per-equation local error estimate from the last accepted step. All 896 components matched Fortran on 224 returns on Linux, including returns at an event and interpolation to an earlier point within the step. [Local error estimates](docs/PORTING_MATRIX.md#local-error-on-an-accepted-step)
 
@@ -119,7 +119,7 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 
 | Area | Evidence still needed for parity |
 | --- | --- |
-| Solver diagnostics and work arrays | Compare the order of errors when a residual fails and the sparse matrix also runs out of storage. Other high-level failure diagnostics still need comparisons. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
+| Solver diagnostics and work arrays | Compare the remaining high-level solver failure diagnostics, including failures during the initial mass solve. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | Simulation inputs | Compare the remaining standalone reader routines. For readers tested on generated snapshots, independent comparisons on production exports are still open. Each model row identifies its data source. [Fluid models and snapshots](#fluid-models-and-snapshots) |
 | Original source coverage | Review the remaining definitions file by file. Link a reproducible comparison for each newly verified behavior and record any input or numerical limit in its workflow row. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) |
 

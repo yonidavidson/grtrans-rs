@@ -256,6 +256,24 @@ impl MatrixCapacity {
             .map(|words| (self.base + self.minimum, words))
     }
 
+    pub(in crate::odepack) fn check_implicit_entries(
+        &self,
+        n: usize,
+        entries: usize,
+    ) -> Result<(), SolverError> {
+        let words = self.limit.saturating_sub(self.temporary);
+        // During discovery MOSS=1 and 2 keep a real scratch vector; 3 and 4 use supplied mass columns.
+        let reserved = if matches!(self.implicit_moss, Some(1 | 2)) {
+            2 * n
+        } else {
+            0
+        };
+        if let Some(short) = super::preprocess::short_structure(words, reserved, n, entries) {
+            return self.check_report(short);
+        }
+        Ok(())
+    }
+
     pub(in crate::odepack) fn check_pattern(
         &self,
         pattern: &SparsePattern,
@@ -266,6 +284,10 @@ impl MatrixCapacity {
         } else {
             pattern.dprep_storage(words, self.corrector)?
         };
+        self.check_report(report)
+    }
+
+    fn check_report(&self, report: super::SparsePreprocessStorage) -> Result<(), SolverError> {
         let required = self.base + self.minimum.max(report.matrix_words);
         if report.flag != 0 || required > self.limit {
             if let Some(required_integer) = self.integer_words {
