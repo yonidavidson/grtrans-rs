@@ -131,12 +131,34 @@ impl<'a, const N: usize, const G: usize> Lsodkr<'a, N, G> {
             .reconfigure(&mut self.roots.solver, G, method, krylov, options, limits)
     }
 
+    /// Continue with the first M equations and preserve the current event search.
+    pub fn reduce<'b, const M: usize>(
+        &self,
+        system: &'b dyn KrylovSystem<M>,
+        method: Method,
+        krylov: KrylovOptions,
+        options: Options,
+        limits: crate::odepack::StepLimits,
+    ) -> Result<Lsodkr<'b, M, G>, SolverError> {
+        let (solver, eq) =
+            self.eq
+                .reduce(self.solver(), system, G, method, krylov, options, limits)?;
+        Ok(Lsodkr {
+            roots: self.roots.retain_events(solver),
+            eq,
+        })
+    }
+
     /// Set HMIN and order limits before starting integration.
     pub fn set_step_limits(
         &mut self,
         limits: crate::odepack::StepLimits,
     ) -> Result<(), SolverError> {
-        self.eq.check_budget(self.solver().method(), limits, G)?;
+        self.eq.check_budget(
+            self.solver()
+                .history_words_for(self.solver().method(), limits),
+            G,
+        )?;
         self.roots.set_step_limits(limits)
     }
     /// Change the per-component tolerances for continuation.
@@ -145,8 +167,8 @@ impl<'a, const N: usize, const G: usize> Lsodkr<'a, N, G> {
     }
     /// Continue with a new number of event functions after a reported root.
     pub fn with_event_count<const H: usize>(&self) -> Result<Lsodkr<'a, N, H>, SolverError> {
-        let (method, limits) = self.solver().pending_method_limits();
-        self.eq.check_budget(method, limits, H)?;
+        let history = self.solver().fixed_history_words();
+        self.eq.check_budget(history, H)?;
         Ok(Lsodkr {
             roots: self.roots.with_event_count()?,
             eq: self.eq,
@@ -183,8 +205,8 @@ impl<const N: usize, const G: usize> Lsodkr<'_, N, G> {
         &self,
         preconditioner: (usize, usize),
     ) -> Result<(usize, usize), SolverError> {
-        let (method, limits) = self.solver().pending_method_limits();
-        self.eq.work_lengths(method, limits, G, preconditioner)
+        let history = self.solver().fixed_history_words();
+        self.eq.work_lengths(history, G, preconditioner)
     }
 
     /// Apply native LRW/LIW bounds, also checked when changing the event count.
@@ -194,9 +216,9 @@ impl<const N: usize, const G: usize> Lsodkr<'_, N, G> {
         integer: usize,
         preconditioner: (usize, usize),
     ) -> Result<(), SolverError> {
-        let (method, limits) = self.solver().pending_method_limits();
+        let history = self.solver().fixed_history_words();
         self.eq
-            .set_budget(method, limits, G, (real, integer), preconditioner)?;
+            .set_budget(history, G, (real, integer), preconditioner)?;
         if self.solver().steps() > 0 {
             self.roots.solver.restart_after_parameter_change();
         }

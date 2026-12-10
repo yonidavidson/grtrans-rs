@@ -1,6 +1,6 @@
 //! Native DLSODPK and DLSODKR real/integer word counts (IWORK(17:18)).
 use super::{Equations, KrylovMethod, Lsodpk};
-use crate::odepack::{Method, SolverError, StepLimits};
+use crate::odepack::SolverError;
 
 #[derive(Clone, Copy)]
 pub(super) struct WorkBudget {
@@ -11,8 +11,7 @@ pub(super) struct WorkBudget {
 impl<const N: usize> Equations<'_, N> {
     pub(super) fn work_lengths(
         &self,
-        method: Method,
-        limits: StepLimits,
+        history_words: usize,
         events: usize,
         preconditioner: (usize, usize),
     ) -> Result<(usize, usize), SolverError> {
@@ -30,7 +29,7 @@ impl<const N: usize> Equations<'_, N> {
         } else {
             (4, preconditioner)
         };
-        let base = 20 + N * (limits.order(method) + 1 + vectors) + linear;
+        let base = 20 + history_words + N * vectors + linear;
         let real = events
             .checked_mul(3)
             .and_then(|g| base.checked_add(g))
@@ -41,12 +40,11 @@ impl<const N: usize> Equations<'_, N> {
 
     pub(super) fn check_budget(
         &self,
-        method: Method,
-        limits: StepLimits,
+        history_words: usize,
         events: usize,
     ) -> Result<(), SolverError> {
         if let Some(budget) = self.budget {
-            let (r, i) = self.work_lengths(method, limits, events, budget.preconditioner)?;
+            let (r, i) = self.work_lengths(history_words, events, budget.preconditioner)?;
             if r > budget.capacity.0 || i > budget.capacity.1 {
                 return Err(SolverError::InvalidInput);
             }
@@ -56,8 +54,7 @@ impl<const N: usize> Equations<'_, N> {
 
     pub(super) fn set_budget(
         &mut self,
-        method: Method,
-        limits: StepLimits,
+        history_words: usize,
         events: usize,
         capacity: (usize, usize),
         preconditioner: (usize, usize),
@@ -69,7 +66,7 @@ impl<const N: usize> Equations<'_, N> {
             }),
             ..*self
         };
-        proposed.check_budget(method, limits, events)?;
+        proposed.check_budget(history_words, events)?;
         self.budget = proposed.budget;
         Ok(())
     }
@@ -81,8 +78,8 @@ impl<const N: usize> Lsodpk<'_, N> {
         &self,
         preconditioner: (usize, usize),
     ) -> Result<(usize, usize), SolverError> {
-        let (method, limits) = self.solver.pending_method_limits();
-        self.eq.work_lengths(method, limits, 0, preconditioner)
+        let history = self.solver.fixed_history_words();
+        self.eq.work_lengths(history, 0, preconditioner)
     }
 
     /// Apply native LRW/LIW bounds. An insufficient workspace gives ISTATE=-3.
@@ -92,9 +89,9 @@ impl<const N: usize> Lsodpk<'_, N> {
         integer: usize,
         preconditioner: (usize, usize),
     ) -> Result<(), SolverError> {
-        let (method, limits) = self.solver.pending_method_limits();
+        let history = self.solver.fixed_history_words();
         self.eq
-            .set_budget(method, limits, 0, (real, integer), preconditioner)?;
+            .set_budget(history, 0, (real, integer), preconditioner)?;
         if self.solver.steps() > 0 {
             self.solver.restart_after_parameter_change();
         }

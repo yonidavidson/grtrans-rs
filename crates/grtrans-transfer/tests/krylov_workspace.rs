@@ -8,8 +8,8 @@ enum Diagonal {
     Relaxation(f64),
 }
 
-impl System<4> for Diagonal {
-    fn rhs(&self, t: f64, y: &[f64; 4]) -> [f64; 4] {
+impl<const N: usize> System<N> for Diagonal {
+    fn rhs(&self, t: f64, y: &[f64; N]) -> [f64; N] {
         std::array::from_fn(|i| {
             let k = (i + 1) as f64;
             match self {
@@ -22,15 +22,15 @@ impl System<4> for Diagonal {
         })
     }
 }
-impl KrylovSystem<4> for Diagonal {
+impl<const N: usize> KrylovSystem<N> for Diagonal {
     fn precondition(
         &self,
         _: f64,
-        _: &[f64; 4],
-        _: &[f64; 4],
+        _: &[f64; N],
+        _: &[f64; N],
         hl: f64,
         _: SolveSide,
-        b: &mut [f64; 4],
+        b: &mut [f64; N],
     ) -> Result<(), PreconditionerError> {
         for (i, entry) in b.iter_mut().enumerate() {
             let k = (i + 1) as f64;
@@ -42,6 +42,9 @@ impl KrylovSystem<4> for Diagonal {
         Ok(())
     }
 }
+
+#[path = "krylov_workspace/reductions.rs"]
+mod reductions;
 
 #[test]
 fn native_krylov_work_array_lengths() {

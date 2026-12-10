@@ -140,6 +140,29 @@ struct Equations<'a, const N: usize> {
 }
 
 impl<const N: usize> Equations<'_, N> {
+    fn reduce<'b, const M: usize>(
+        &self,
+        current: &OdeSession<N>,
+        system: &'b dyn KrylovSystem<M>,
+        events: usize,
+        method: Method,
+        krylov: KrylovOptions,
+        options: Options,
+        limits: super::StepLimits,
+    ) -> Result<(OdeSession<M>, Equations<'b, M>), SolverError> {
+        if M == 0 || M >= N {
+            return Err(SolverError::InvalidInput);
+        }
+        let mut solver = current.reduced_history::<M>(options);
+        let mut equations = Equations {
+            system,
+            options: krylov,
+            budget: self.budget,
+        };
+        equations.reconfigure(&mut solver, events, method, krylov, options, limits)?;
+        Ok((solver, equations))
+    }
+
     fn reconfigure(
         &mut self,
         solver: &mut OdeSession<N>,
@@ -156,7 +179,7 @@ impl<const N: usize> Equations<'_, N> {
             options: krylov.normalized::<N>()?,
             ..*self
         };
-        proposed.check_budget(method, limits, events)?;
+        proposed.check_budget(solver.history_words_for(method, limits), events)?;
         solver.queue_method_change(Strategy::Krylov(method), options, limits)?;
         if proposed.options.iteration == KrylovMethod::Functional {
             if let Some(active) = &mut solver.state.corrector_switch {
@@ -392,12 +415,31 @@ impl<'a, const N: usize> Lsodpk<'a, N> {
             .reconfigure(&mut self.solver, 0, method, krylov, options, limits)
     }
 
+    /// Continue with the first M equations. The reduced callback receives the
+    /// active components, while the history retains its original leading dimension.
+    pub fn reduce<'b, const M: usize>(
+        &self,
+        system: &'b dyn KrylovSystem<M>,
+        method: Method,
+        krylov: KrylovOptions,
+        options: Options,
+        limits: super::StepLimits,
+    ) -> Result<Lsodpk<'b, M>, SolverError> {
+        let (solver, eq) =
+            self.eq
+                .reduce(&self.solver, system, 0, method, krylov, options, limits)?;
+        Ok(Lsodpk { solver, eq })
+    }
+
     /// Set HMIN and order limits before starting integration.
     pub fn set_step_limits(
         &mut self,
         limits: crate::odepack::StepLimits,
     ) -> Result<(), SolverError> {
-        self.eq.check_budget(self.solver.method(), limits, 0)?;
+        self.eq.check_budget(
+            self.solver.history_words_for(self.solver.method(), limits),
+            0,
+        )?;
         self.solver.set_step_limits(limits)
     }
     /// Change the per-component tolerances for continuation.

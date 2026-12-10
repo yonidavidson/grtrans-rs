@@ -90,6 +90,8 @@ The [porting matrix](docs/PORTING_MATRIX.md#standalone-dlsoda) gives the public 
 
 Both Krylov drivers can change method, corrector, preconditioning and order limits on an accepted solution. Of 168 returns, 164 matched the unmodified Fortran executable exactly on Linux. Four DLSODKR returns matched a reference with a correction for switching from Newton to functional iteration. [Method changes and numerical differences](docs/PORTING_MATRIX.md#krylov-method-changes)
 
+Both drivers can reduce the active equations from four to three and then one. All 48 returns matched the original on Linux, including event flags across the reductions, step histories, workspace lengths and solver counters. [Equation-count comparison](docs/PORTING_MATRIX.md#reducing-the-krylov-equation-count)
+
 DLSODPK and DLSODKR also report required work-array lengths for all six correctors, including preconditioner storage and event history. Across 192 Fortran returns, both lengths, all 96 short-workspace rejections and all accepted states matched on Linux. [Krylov workspace cases](docs/PORTING_MATRIX.md#krylov-workspace-limits)
 
 Four drivers also reproduce accepted steps whose timestamps round back to the previous mesh time. All 80 returns matched Fortran for state, step size, counters and status on Linux. [Test conditions and retry behavior](docs/PORTING_MATRIX.md#time-steps-below-machine-resolution)
@@ -98,7 +100,7 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 
 | Area | Evidence still needed for parity |
 | --- | --- |
-| Changing a solver during integration | Compare sparse matrix structure and equation-count changes in DLSODES and DLSODIS, and reductions in equation count in DLSODPK and DLSODKR, against the original driver on the same integration history. [Tested driver configurations](#standalone-odepack-drivers) |
+| Changing a solver during integration | Compare sparse matrix structure and equation-count changes in DLSODES and DLSODIS against the original driver on the same integration history. [Tested driver configurations](#standalone-odepack-drivers) |
 | Solver diagnostics and work arrays | Check the remaining high-level driver outputs and failure returns, including sparse workspace limits. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | Simulation inputs | Compare the remaining standalone reader routines. For readers tested on generated snapshots, independent comparisons on production exports are still open. Each model row identifies its data source. [Fluid models and snapshots](#fluid-models-and-snapshots) |
 | Original source coverage | Review the remaining definitions file by file. Link a reproducible comparison for each newly verified behavior and record any input or numerical limit in its workflow row. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) |

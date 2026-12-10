@@ -11,6 +11,10 @@ program krylov_changes
   external rhs,psolve,events,setup,setup_root
   call xsetf(0)
   call get_command_argument(1,cmd)
+  if(cmd=='--reduce')then
+    call reductions()
+    stop
+  endif
   stiff=cmd=='--stiff'
   if(stiff)then
     open(newunit=out,file='krylov_stiff_changes.txt',status='replace')
@@ -48,6 +52,44 @@ program krylov_changes
     enddo
   enddo
   close(out)
+contains
+  subroutine reductions()
+    integer :: active,trial,stage,pass
+    integer,parameter :: sizes(*)=[4,3,1], flags_by_stage(*)=[22,11,29]
+    external reduction_events
+    open(newunit=out,file='krylov_reductions.txt',status='replace')
+    do driver=1,2
+      ng=2*(driver-1)
+      do dir=-1,1,2
+        direction=dir
+        do trial=0,1
+          stiff=trial==1
+          state=1;t=0;y=1;rw=0;iw=0;rw(5)=dir*.001d0
+          iw(1)=11;iw(2)=5;iw(3)=1;iw(4)=trial;iw(5)=3;iw(6)=5000
+          do stage=1,3
+            active=sizes(stage)
+            if(stage>1)state=3
+            mf=flags_by_stage(stage)
+            do pass=1,2
+              target=dir*((stage-1)*.1d0+pass*.03d0)
+              flags=0
+              if(driver==1)then
+                call dlsodpk(rhs,active,y,t,target,1,1d-7,1d-10,1,state,1,rw,512,iw,128,setup,psolve,mf)
+              else
+                call dlsodkr(rhs,active,y,t,target,1,1d-7,1d-10,1,state,1,rw,512,iw,128,setup_root,psolve,mf, &
+                  reduction_events,ng,flags)
+              endif
+              if(state<2)error stop 'equation reduction failed'
+              write(out,'(10(i0,1x),9(es25.17e3,1x),15(i0,1x))') driver,dir,trial,stage,pass,active,mf,state,flags, &
+                target,t,y,rw(11:13),iw(10:15),iw(17:25)
+              state=2
+            enddo
+          enddo
+        enddo
+      enddo
+    enddo
+    close(out)
+  end subroutine
 end program
 subroutine rhs(n,t,y,f)
   implicit none
@@ -98,4 +140,10 @@ subroutine events(n,t,y,ng,g)
   integer n,ng
   real(8) t,y(n),g(ng)
   g=[t-1.5d0,t+1.5d0]
+end subroutine
+subroutine reduction_events(n,t,y,ng,g)
+  implicit none
+  integer n,ng
+  real(8) t,y(n),g(ng)
+  g=[abs(t)-.045d0,abs(t)-.145d0]
 end subroutine
