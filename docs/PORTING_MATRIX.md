@@ -266,6 +266,14 @@ A ray with no emission returns zeros. For an emitting ray, a zero weight denomin
 
 The reference CLI cases use the shipped THINDISK deck (2×2 single-point rays, two frequencies) and SARIAF deck (3×3 rays, 200 steps, four Stokes values and DELO). The largest normalized absolute error across the extra channels was 2.8e-8 and 4.2e-8 respectively. Each channel is compared across all pixels in [the regression test](../crates/grtrans/tests/ray_diagnostics.rs).
 
+### Polarized disk atmosphere tables
+
+BBPOL uses Chandrasekhar table XXIV for the angular intensity and fractional linear polarization of a scattering atmosphere. Both the CLI and Python camera look for `ch24_vals.txt` in the working directory and read it once per calculation. When that file is absent, Rust uses the distributed table embedded in the library. An unreadable or malformed local file gives an input error. Library callers can explicitly load a `ChandraTableF32` and interpolate it or pass it to `Emis::calc_emissivity_with_table`.
+
+The first record contains the number of knots. The next three list-directed arrays give the viewing cosine, intensity and fractional polarization, respectively. Each array begins on a new record and may continue across lines. The original default-real interpolation accepts ascending or descending cosines. Supply at least two distinct knots in strictly monotone order. Outside their range Rust extends the nearest interval linearly, while upstream indexes outside the table.
+
+Two synthetic tables with different intensities and polarization fractions were run through the pinned executable on a 3×3 THINDISK camera at two frequencies. Across all 144 Stokes values, the maximum difference divided by `max(1, |reference|)` was 1.22×10⁻⁷ on Linux. The installed-wheel test replaces the file between calls and then removes it to check that the next run restores the embedded table. Regenerate with `python reference/upstream/chandra_camera.py --grtrans /path/to/grtrans` using NumPy and Astropy. [Native fixture generator](../reference/upstream/chandra_camera.py) · [Camera regression](../tests/python/test_chandra_table.py)
+
 ### Public Kerr ray diagnostic
 
 The original public suite checks the geometry and polarization at pixel 6258 of its 100×100 thin-disk camera. From the repository root, run:

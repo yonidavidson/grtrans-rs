@@ -5,8 +5,9 @@
 //! data (`ch24_vals.txt`) is embedded from the upstream repository and is
 //! loaded once on first use.
 
+use crate::formatted::read_real_record;
 use crate::interpolate::get_weight;
-use std::sync::OnceLock;
+use std::{io, path::Path, sync::OnceLock};
 
 /// Upstream table data, verbatim from `ch24_vals.txt`.
 pub const CH24_VALS: &str = include_str!("../data/ch24_vals.txt");
@@ -26,20 +27,42 @@ impl ChandraTable {
     /// of that line is discarded, as with Fortran list-directed input),
     /// followed by three arrays: `mu`, `I`, `delta`.
     pub fn parse(data: &str) -> Self {
-        let lines: Vec<&str> = data.lines().filter(|l| !l.trim().is_empty()).collect();
-        let first: Vec<&str> = lines[0].split_whitespace().collect();
-        let npts: usize = first[0].parse().expect("ch24 npts");
-        let mut values: Vec<f64> = Vec::with_capacity(npts * 3);
-        for line in lines.iter().skip(1) {
-            for tok in line.split_whitespace() {
-                values.push(tok.parse().expect("ch24 value"));
+        Self::try_parse(data).expect("invalid Chandrasekhar table")
+    }
+
+    fn try_parse(data: &str) -> io::Result<Self> {
+        let invalid = |msg| io::Error::new(io::ErrorKind::InvalidData, msg);
+        use io::BufRead;
+        let mut reader = io::Cursor::new(data.as_bytes());
+        let mut header = String::new();
+        let count = loop {
+            header.clear();
+            if reader.read_line(&mut header)? == 0 {
+                return Err(invalid("missing Chandrasekhar table size"));
             }
-        }
-        assert!(values.len() >= npts * 3, "ch24 table truncated");
-        let mu = values[..npts].to_vec();
-        let i = values[npts..2 * npts].to_vec();
-        let delta = values[2 * npts..3 * npts].to_vec();
-        ChandraTable { mu, i, delta }
+            let text = header.split(['!', '/']).next().unwrap();
+            if let Some(word) = text
+                .split(|c: char| c == ',' || c.is_whitespace())
+                .find(|s| !s.is_empty())
+            {
+                break word
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|&n| n >= 2 && n <= data.len())
+                    .ok_or_else(|| invalid("invalid Chandrasekhar table size"))?;
+            }
+        };
+        // Each READ discards the unused tail of the last physical line.
+        let mut read = || {
+            let mut values = vec![0.; count];
+            read_real_record(&mut reader, &mut values, false)?;
+            Ok::<_, io::Error>(values)
+        };
+        Ok(Self {
+            mu: read()?,
+            i: read()?,
+            delta: read()?,
+        })
     }
 }
 
@@ -87,14 +110,7 @@ mod tests {
 /// `ch_mu, ch_I, ch_delta` as default `real`).
 fn table_f32() -> &'static ChandraTableF32 {
     static TABLE: OnceLock<ChandraTableF32> = OnceLock::new();
-    TABLE.get_or_init(|| {
-        let t = table();
-        ChandraTableF32 {
-            mu: t.mu.iter().map(|v| *v as f32).collect(),
-            i: t.i.iter().map(|v| *v as f32).collect(),
-            delta: t.delta.iter().map(|v| *v as f32).collect(),
-        }
-    })
+    TABLE.get_or_init(|| ChandraTableF32::from_table(table()).expect("invalid embedded table"))
 }
 
 /// Single-precision table (upstream `ch_mu`, `ch_I`, `ch_delta`).
@@ -109,10 +125,46 @@ pub struct ChandraTableF32 {
 /// exactly as upstream `interp_chandra_tab24` does (its arguments are
 /// default `real`).
 pub fn interp_chandra_tab24_f32(mu: f32) -> (f32, f32) {
-    let t = table_f32();
-    let (weight, j) = crate::interpolate::get_weight_f32(&t.mu, mu, 0);
-    let j0 = (j - 1) as usize;
-    let i = (1.0 - weight) * t.i[j0] + weight * t.i[j0 + 1];
-    let del = (1.0 - weight) * t.delta[j0] + weight * t.delta[j0 + 1];
-    (i, del)
+    table_f32().interpolate(mu)
+}
+
+impl ChandraTableF32 {
+    /// Load the list-directed table used by the original polarized disk model.
+    pub fn read(path: &Path) -> io::Result<Self> {
+        let data = std::fs::read_to_string(path)?;
+        Self::from_table(&ChandraTable::try_parse(&data)?)
+    }
+
+    fn from_table(t: &ChandraTable) -> io::Result<Self> {
+        let narrow = |v: &[f64]| v.iter().map(|&x| x as f32).collect::<Vec<_>>();
+        let table = Self {
+            mu: narrow(&t.mu),
+            i: narrow(&t.i),
+            delta: narrow(&t.delta),
+        };
+        let ascending = table.mu.windows(2).all(|w| w[0] < w[1]);
+        let descending = table.mu.windows(2).all(|w| w[0] > w[1]);
+        if !(ascending || descending)
+            || !table
+                .mu
+                .iter()
+                .chain(&table.i)
+                .chain(&table.delta)
+                .all(|x| x.is_finite())
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "expected finite table values and strictly monotone viewing cosines",
+            ));
+        }
+        Ok(table)
+    }
+
+    /// Linearly interpolate the original single-precision columns.
+    pub fn interpolate(&self, mu: f32) -> (f32, f32) {
+        let (weight, j) = crate::interpolate::get_weight_f32(&self.mu, mu, 0);
+        let j = (j - 1) as usize;
+        let interp = |v: &[f32]| (1.0 - weight) * v[j] + weight * v[j + 1];
+        (interp(&self.i), interp(&self.delta))
+    }
 }

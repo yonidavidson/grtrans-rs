@@ -220,6 +220,15 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
             inp.ename
         ));
     }
+    let atmosphere = if inp.ename.trim_end() == "BBPOL" {
+        match grtrans_core::chandra::ChandraTableF32::read(Path::new("ch24_vals.txt")) {
+            Ok(table) => Some(table),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
+            Err(err) => return Err(format!("ch24_vals.txt: {err}")),
+        }
+    } else {
+        None
+    };
     let opts = TraceOptions {
         ename: inp.ename.clone(),
         coefindx: inp.coefindx.map(|flag| flag == 1),
@@ -308,7 +317,14 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                     let (ray, status) = initialize_geodesic(&args, i);
                     let mut local = loaded.clone();
                     let values = trace_ray_with_diagnostics(
-                        &mut local, &ray, status, &sp, &opts, nextra, debug,
+                        &mut local,
+                        &ray,
+                        status,
+                        &sp,
+                        &opts,
+                        nextra,
+                        debug,
+                        atmosphere.as_ref(),
                     );
                     (i, values)
                 };

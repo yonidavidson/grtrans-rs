@@ -2,6 +2,7 @@
 //!
 //! Direct translation of `grtrans_driver.f90` (upstream GRTRANS).
 
+use grtrans_core::chandra::ChandraTableF32;
 use grtrans_core::constants::{C2, G, MSUN};
 use grtrans_core::kerr::{comoving_ortho_with_basis, ComovingBasis};
 use grtrans_geodesics::rays::Ray;
@@ -85,6 +86,7 @@ pub fn trace_ray(
         opts,
         crate::diagnostics::count(extra, ray.npts),
         None,
+        None,
     )
 }
 
@@ -96,6 +98,7 @@ pub(crate) fn trace_ray_with_diagnostics(
     opts: &TraceOptions,
     nextra: usize,
     mut debug: Option<&mut String>,
+    atmosphere: Option<&ChandraTableF32>,
 ) -> Vec<f64> {
     let nfreq = opts.freqs.len();
     let nvals = opts.nvals;
@@ -189,7 +192,7 @@ pub(crate) fn trace_ray_with_diagnostics(
     let lbh = G * sp.mbh * MSUN / C2;
     for k in 0..nfreq {
         let nu: Vec<f64> = rshift.iter().map(|g| opts.freqs[k] / g).collect();
-        e.calc_emissivity_selected(&nu, &opts.coefindx);
+        e.calc_emissivity_with_table(&nu, &opts.coefindx, atmosphere);
         let fac = if npts > 1 {
             let mut acc = 0.0;
             for i in 0..npts {
