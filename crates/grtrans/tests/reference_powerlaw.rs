@@ -117,3 +117,35 @@ fn powerlaw_matches_reference() {
     println!("POWERLAW relative error vs upstream reference: {err:e}");
     assert!(err < 2e-2, "POWERLAW relative error {err:e} exceeds 2e-2");
 }
+
+/// The original POWERLAW heating prescription uses density when computing
+/// beta. A fixed proton/electron temperature ratio cannot distinguish it.
+#[test]
+fn varying_temperature_ratio_matches_the_native_polarized_camera() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference");
+    let inputs = grtrans::inputs::read_inputs(&root.join("upstream/powerlaw_heating.in"));
+    let images = grtrans::run::try_run(&inputs).unwrap();
+    assert_eq!(images.len(), 1);
+    let image = &images[0];
+    assert_eq!((image.nx, image.ny, image.nvals), (4, 4, 4));
+    let reference = include_str!("../../../reference/fixtures/fortran/powerlaw_heating_camera.txt");
+    let mut errors = [0.; 4];
+    let mut scales = [0.; 4];
+    let mut pixels = 0;
+    for (pixel, line) in image.ivals.as_chunks::<4>().0.iter().zip(reference.lines()) {
+        let mut row = line.split_whitespace();
+        for s in 0..4 {
+            let expected = row.next().unwrap().parse::<f64>().unwrap();
+            errors[s] += (f64::from(pixel[s]) - expected).abs();
+            scales[s] += expected.abs();
+        }
+        assert!(row.next().is_none());
+        pixels += 1;
+    }
+    assert_eq!(pixels, 16);
+    for s in 0..4 {
+        let err = errors[s] / scales[s];
+        println!("POWERLAW heating Stokes {s} relative error {err:e}");
+        assert!(err < 1e-4);
+    }
+}
