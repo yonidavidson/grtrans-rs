@@ -1,5 +1,5 @@
 //! The two 35-column HARM3D layouts use different coordinate and vector offsets.
-use super::invalid;
+use super::{invalid, BinaryCell, ByteOrder};
 use grtrans_core::constants::PI;
 use grtrans_core::formatted::read_real_record;
 use std::fs::File;
@@ -9,6 +9,7 @@ pub(super) struct Cell {
     pub coordinates: [f32; 3],
     pub radius: f32,
     pub theta: f32,
+    pub phi: f32,
     pub density: f64,
     pub energy: f64,
     pub velocity: [f64; 4],
@@ -61,9 +62,6 @@ impl Input {
                 if !header[0].is_finite() {
                     return Err(invalid("nonfinite formatted snapshot time"));
                 }
-                let n = nz
-                    .checked_mul(35)
-                    .ok_or_else(|| invalid("formatted slab size overflow"))?;
                 // An ordered azimuth axis requires distinct coordinate fields in each
                 // slab. Reject impossible dimensions before allocating from a text header.
                 if reader.get_ref().metadata()?.len() < cells as u64 {
@@ -72,9 +70,7 @@ impl Input {
                         "incomplete real record in formatted HARM3D dump",
                     ));
                 }
-                let mut slab = Vec::new();
-                slab.try_reserve_exact(n).map_err(io::Error::other)?;
-                slab.resize(n, 0.);
+                let slab = new_slab(nz)?;
                 Ok((Self::Formatted { reader, slab }, Some(header[0])))
             }
             Err(e) => Err(e),
@@ -90,34 +86,49 @@ impl Input {
 
     pub fn cell(&mut self, k: usize) -> io::Result<Cell> {
         Ok(match self {
-            Self::Binary(reader) => {
-                let mut bytes = [0u8; 140];
-                reader.read_exact(&mut bytes)?;
-                let words = bytes.as_chunks::<4>().0;
-                let col = |i: usize| f32::from_le_bytes(words[i]);
-                let coordinates = [col(3), col(4), col(5)];
-                Cell {
-                    coordinates,
-                    radius: coordinates[0].exp(),
-                    theta: (f64::from(coordinates[1]) * PI) as f32,
-                    density: col(9).into(),
-                    energy: col(10).into(),
-                    velocity: std::array::from_fn(|i| col(18 + i).into()),
-                    field: std::array::from_fn(|i| col(26 + i).into()),
-                }
-            }
-            Self::Formatted { slab, .. } => {
-                let row = &slab[k * 35..(k + 1) * 35];
-                Cell {
-                    coordinates: std::array::from_fn(|i| row[i] as f32),
-                    radius: row[3] as f32,
-                    theta: row[4] as f32,
-                    density: row[9],
-                    energy: row[10],
-                    velocity: row[19..23].try_into().unwrap(),
-                    field: row[27..31].try_into().unwrap(),
-                }
-            }
+            Self::Binary(reader) => BinaryCell::read(reader, ByteOrder::Little)?.into(),
+            Self::Formatted { slab, .. } => Cell::from_row(&slab[k * 35..(k + 1) * 35]),
         })
+    }
+}
+
+pub(super) fn new_slab(nz: usize) -> io::Result<Vec<f64>> {
+    let n = nz
+        .checked_mul(35)
+        .ok_or_else(|| invalid("formatted slab size overflow"))?;
+    let mut slab = Vec::new();
+    slab.try_reserve_exact(n).map_err(io::Error::other)?;
+    slab.resize(n, 0.);
+    Ok(slab)
+}
+
+impl From<BinaryCell> for Cell {
+    fn from(raw: BinaryCell) -> Self {
+        let [log_r, x2, phi, ..] = raw.grid;
+        Self {
+            coordinates: [log_r, x2, phi],
+            radius: log_r.exp(),
+            theta: (f64::from(x2) * PI) as f32,
+            phi,
+            density: raw.density.into(),
+            energy: raw.energy.into(),
+            velocity: raw.velocity.map(f64::from),
+            field: raw.magnetic.map(f64::from),
+        }
+    }
+}
+
+impl Cell {
+    pub(super) fn from_row(row: &[f64]) -> Self {
+        Self {
+            coordinates: std::array::from_fn(|i| row[i] as f32),
+            radius: row[3] as f32,
+            theta: row[4] as f32,
+            phi: row[5] as f32,
+            density: row[9],
+            energy: row[10],
+            velocity: row[19..23].try_into().unwrap(),
+            field: row[27..31].try_into().unwrap(),
+        }
     }
 }

@@ -175,6 +175,7 @@ DIRECT_CHECKS = {
          "crates/grtrans-physics/tests/harm_fixture.rs"),
     ],
     "fluid_model_harm3d.f90": [
+        ("read_harm3d_data read_harm3d_data_file", "crates/grtrans-physics/tests/harm3d_snapshot.rs"),
         ("read_harm3d_data_header read_harm3d_grid_file findx2harm transformbl2mksh umksh2uks",
          "crates/grtrans-physics/tests/harm3d_grid.rs"),
     ],

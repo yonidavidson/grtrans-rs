@@ -280,6 +280,10 @@ Individual evidence under review
 
 <details><summary>fluid_model_harm3d.f90 (15 definitions)</summary>
 
+Compared by [harm3d_snapshot.rs](../crates/grtrans-physics/tests/harm3d_snapshot.rs)
+
+[`read_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L516), [`read_harm3d_data_file`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L370)
+
 Compared by [harm3d_grid.rs](../crates/grtrans-physics/tests/harm3d_grid.rs)
 
 [`read_harm3d_data_header`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L337), [`read_harm3d_grid_file`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L501), [`findx2harm`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L49), [`transformbl2mksh`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L57), [`umksh2uks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L77)
@@ -290,7 +294,7 @@ Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 Individual evidence under review
 
-[`harm3d_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L107), [`read_harm3d_data_file`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L370), [`read_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L516), [`initialize_harm3d_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L586), [`load_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L625), [`advance_harm3d_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L688), [`update_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L701), [`init_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L725), [`del_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L737)
+[`harm3d_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L107), [`initialize_harm3d_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L586), [`load_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L625), [`advance_harm3d_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L688), [`update_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L701), [`init_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L725), [`del_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L737)
 
 </details>
 
@@ -854,5 +858,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 317 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 319 of 727 definitions. The README lists scientific feature coverage.
 
