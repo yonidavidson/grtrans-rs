@@ -256,6 +256,9 @@
     "sparse_permutations.txt": {
       "sha256": "c71b92714c3044cfb984f504923da8bef95c584ff460ccdd7b1a7669f1520e0b"
     },
+    "sparse_symbolic.txt": {
+      "sha256": "3563e2ef5de0e649f2a4956bfec4c5fba5a2dd149d6ef49d7b1e9dabb9c90ff8"
+    },
     "test_angular_integrals.txt": {
       "sha256": "4837955ff618055c1e3e99cadeb985c7448c58c0feb64dd7373de01c55edb367"
     },

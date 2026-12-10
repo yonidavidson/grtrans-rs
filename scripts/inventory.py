@@ -173,6 +173,7 @@ DIRECT_CHECKS = {
     "opkda1.f": [
         ("jgroup cdrv", "crates/grtrans-transfer/tests/sparse_matrix.rs"),
         ("odrv sro", "crates/grtrans-transfer/tests/sparse_order.rs"),
+        ("nsfc", "crates/grtrans-transfer/tests/sparse_symbolic.rs"),
         ("nroc", "crates/grtrans-transfer/tests/sparse_permutations.rs"),
     ],
     "class_geokerr.f90": [("call_geokerr init_pix_data del_pix_data init_geokerr_data del_geokerr_data pixel",
