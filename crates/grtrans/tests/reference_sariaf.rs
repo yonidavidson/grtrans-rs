@@ -88,3 +88,36 @@ fn sariaf_matches_reference() {
     println!("SARIAF relative error vs upstream reference: {err:e}");
     assert!(err < 1e-2, "SARIAF relative error {err:e} exceeds 1e-2");
 }
+
+#[test]
+fn intensity_camera_selects_scalar_transfer_for_polarized_emissivity() {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut inputs =
+        grtrans::inputs::read_inputs(&manifest.join("../../reference/fixtures/sariaf/inputs.in"));
+    inputs.nn = [3, 3, 120];
+    inputs.i2 = 9;
+    inputs.gridvals = [5., 15., 5., 15.];
+    assert_eq!(inputs.nvals, 1);
+    assert_eq!(inputs.ename, "POLSYNCHTH");
+    let reference = include_str!("../../../reference/fixtures/fortran/sariaf_scalar_solvers.txt");
+    for (column, (method, tolerance)) in [("delo", 1e-6), ("formal", 1e-6), ("lsoda", 5e-4)]
+        .into_iter()
+        .enumerate()
+    {
+        inputs.iname = method.into();
+        let image = grtrans::run::try_run(&inputs).unwrap().remove(0);
+        let expected: Vec<f64> = reference
+            .lines()
+            .map(|row| row.split_whitespace().nth(column).unwrap().parse().unwrap())
+            .collect();
+        assert_eq!(image.ivals.len(), expected.len());
+        let delta: f64 = image
+            .ivals
+            .iter()
+            .zip(&expected)
+            .map(|(&x, y)| (f64::from(x) - y).abs())
+            .sum();
+        let scale: f64 = expected.iter().map(|v| v.abs()).sum();
+        assert!(delta / scale < tolerance, "{method}: {}", delta / scale);
+    }
+}

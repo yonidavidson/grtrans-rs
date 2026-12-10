@@ -43,6 +43,9 @@
     "koral_thermal_3.txt": {
       "sha256": "26faf05be86de39c2a81ab5a7752f3562ef15a6b424b86f0168445f1763bbf96"
     },
+    "sariaf_scalar_solvers.txt": {
+      "sha256": "89f0e778af87a2cc21d15fd1a8dafd086fc0bf58435601638fd79aaa36abdef5"
+    },
     "test_bessel.txt": {
       "sha256": "81740516c66e2664786bc9b525bf7ee00bf8b36a5721c20c3a48b77bf9f3ac66"
     },

@@ -218,7 +218,9 @@ pub(crate) fn trace_ray_with_diagnostics(
                 let alpha_i: Vec<f64> = (0..npts).map(|i| e.kcoef[i * e.nk]).collect();
                 let tau0 = calc_opt_depth(&ray.lambda, &alpha_i);
                 let tau: Vec<f64> = tau0.iter().map(|v| -v).collect();
-                if e.neq == 4 {
+                // GRTRANS sets nequations from the camera's nvals. Polarized
+                // coefficients can also drive an intensity-only calculation.
+                if r.neq == 4 && e.neq == 4 {
                     let jv: Vec<[f64; 4]> = (0..npts)
                         .map(|i| [e.j[i * 4], e.j[i * 4 + 1], e.j[i * 4 + 2], e.j[i * 4 + 3]])
                         .collect();
@@ -256,7 +258,7 @@ pub(crate) fn trace_ray_with_diagnostics(
                         }
                     }
                 } else {
-                    let j1: Vec<f64> = (0..npts).map(|i| e.j[i]).collect();
+                    let j1: Vec<f64> = (0..npts).map(|i| e.j[i * e.neq]).collect();
                     let k1: Vec<f64> = (0..npts).map(|i| e.kcoef[i * e.nk]).collect();
                     // upstream: lsoda solves the scalar ODE over the trimmed
                     // window; delo/formal use the trapezoidal quadrature

@@ -95,15 +95,8 @@ fn harm_matches_reference() {
     let den: f64 = reference.iter().map(|b| b.abs()).sum();
     let err = num / den;
     println!("HARM relative error vs upstream reference: {err:e}");
-    // Documented deviation (docs/VALIDATION_PLAN.md section 3.1): the port
-    // reproduces the upstream HARM chain exactly (fluid interpolation to
-    // ~1e-6, ray-level j/K/tau to ~1e-3), but the upstream's own
-    // integrators output ~18% more than the exact solution of their own
-    // dumped coefficients on the extremely spiky emission region of this
-    // snapshot: integrating the upstream `debug=1` arrays gives 2.293e-3
-    // with both the port's solvers and an independent fine RK4, while the
-    // upstream's delo and formal output 2.704968e-3 (bit-identical) and its
-    // lsoda 2.745e-3. The image-level difference (4.8e-2) reflects that
-    // upstream integrator behavior, not a port error.
-    assert!(err < 6e-2, "HARM relative error {err:e} exceeds 6e-2");
+    assert!(
+        err < 1e-2,
+        "HARM relative error {err:e} exceeds upstream 1e-2"
+    );
 }
