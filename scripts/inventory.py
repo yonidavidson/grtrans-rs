@@ -25,7 +25,7 @@ META = {
     "interpolate.f90": ("Multilinear interpolation and bracketing helpers", "bilinear/trilinear/quadrilinear interpolation; hunt/locate", "grtrans-core::interpolate", "hunt.f, locate.f, polyvl.f"),
     "class_four_vector.f90": ("Four-vector algebra with stored metric", "10-component symmetric metric storage; raise/lower; inner products", "grtrans-core::four_vector", "-"),
     "kerr.f90": ("Kerr metric, frames, geodesic constants, polarization transport", "BL covariant/contravariant metric, KS metric, LNRF transforms, uks2ubl, bl2ks, calcg, calc_nullp, Walker-Penrose transport, comoving orthonormal frame, Maxwell-Juttner utilities", "grtrans-core::kerr", "class_four_vector, math, phys_constants"),
-    "bessel.f90": ("Incomplete modified Bessel functions", "Series/continued-fraction evaluation (NR style)", "grtrans-core::bessel", "-"),
+    "bessel.f90": ("Modified Bessel functions", "Piecewise polynomial approximations for I0/I1 and K0/K1, upward Kn recurrence and masked Horner evaluation", "grtrans-core::bessel", "-"),
     "chandra_tab24.f90": ("Chandrasekhar (1960) table 24 polarization loading/interpolation", "Table interpolation of degree of polarization vs viewing angle", "grtrans-core::chandra", "ch24_vals.txt"),
     "calcgmin.f90": ("Minimum Lorentz factor and normalization for thermal electron tails", "Parametric fit", "grtrans-physics::fluid and Python calcgmin.calc_gmin", "-"),
     "calc_maxjutt.f90": ("Weighted Maxwellian synchrotron coefficients", "Normalized mixture on a geometric temperature ladder", "grtrans-physics::maxwell and Python calc_maxjutt", "polsynchemis"),
@@ -178,7 +178,10 @@ DIRECT_CHECKS = {
          "calc_polar_psi calc_polvec calc_kappapw calc_u0 calc_rms_constants calc_plunging_vel rms_vel",
          "crates/grtrans-core/tests/kerr_operations.rs"),
     ],
-    "bessel.f90": [("besselk besselk0 besselk1 besseli0 besseli1", "crates/grtrans-core/src/bessel.rs")],
+    "bessel.f90": [
+        ("besselk besselk0 besselk1 besseli0 besseli1", "crates/grtrans-core/src/bessel.rs"),
+        ("poly poly_msk", "crates/grtrans-core/tests/bessel_limits.rs"),
+    ],
     "geokerr_wrapper.f": [
         ("rf rc rd rj", "crates/grtrans-geodesics/tests/elliptic_fixture.rs"),
         ("ellcubicreal ellcubiccomplex ellquarticreal ellquarticcomplex elldoublecomplex geophitime",

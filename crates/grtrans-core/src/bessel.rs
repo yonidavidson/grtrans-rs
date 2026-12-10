@@ -18,6 +18,28 @@ pub fn poly(x: f64, coeffs: &[f64]) -> f64 {
     p
 }
 
+/// Evaluate a polynomial at the selected points, filling unselected positions
+/// with zero as in Fortran's `poly_msk`.
+///
+/// # Panics
+///
+/// Panics if the mask and the input have different lengths.
+pub fn poly_msk(x: &[f64], coeffs: &[f64], mask: &[bool]) -> Vec<f64> {
+    assert_eq!(x.len(), mask.len(), "one mask entry is required per point");
+    x.iter()
+        .zip(mask)
+        .map(
+            |(&value, &selected)| {
+                if selected {
+                    poly(value, coeffs)
+                } else {
+                    0.0
+                }
+            },
+        )
+        .collect()
+}
+
 /// Modified Bessel function I0 (upstream `besseli0`).
 pub fn besseli0(x: f64) -> f64 {
     const P: [f64; 7] = [
@@ -110,7 +132,7 @@ pub fn besselk0(x: f64) -> f64 {
         (-(x / 2.0).ln()) * besseli0(x) + poly(y, &P)
     } else {
         let y = 2.0 / x;
-        (x.exp().recip() / x.sqrt()) * poly(y, &Q)
+        ((-x).exp() / x.sqrt()) * poly(y, &Q)
     }
 }
 
@@ -139,7 +161,7 @@ pub fn besselk1(x: f64) -> f64 {
         (x / 2.0).ln() * besseli1(x) + (1.0 / x) * poly(y, &P)
     } else {
         let y = 2.0 / x;
-        (x.exp().recip() / x.sqrt()) * poly(y, &Q)
+        ((-x).exp() / x.sqrt()) * poly(y, &Q)
     }
 }
 

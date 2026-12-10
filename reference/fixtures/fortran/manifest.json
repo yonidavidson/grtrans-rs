@@ -1,6 +1,12 @@
 {
   "name": "fortran",
   "files": {
+    "bessel_polynomials.txt": {
+      "sha256": "9173b615ece4c56417e7ae1f3e6ce54fbe55f10202229bbcdc20731db59bed86"
+    },
+    "bessel_tails.txt": {
+      "sha256": "fdd44a0391c914c9e0772486d29ca93847e4c73868b3a014450c628c61fd0231"
+    },
     "brems_gray.txt": {
       "sha256": "fd988351e4f436f2461e3bdce4f58be35f13062e7c203a5eef95c05fd7ca3ddf"
     },
