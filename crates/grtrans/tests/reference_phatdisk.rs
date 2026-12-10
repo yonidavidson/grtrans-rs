@@ -140,8 +140,9 @@ fn interppol_matches_defined_fortran_coefficients() {
         inp.standard = standard;
         inp.nn = [3, 3, steps];
         let images = grtrans::run::try_run(&inp).unwrap();
+        assert_eq!(images[0].nvals, 4);
         assert_eq!(images[0].ivals.len(), 36);
-        for (pixel, expected) in images[0].ivals.chunks_exact(4).zip(reference) {
+        for (pixel, expected) in images[0].ivals.chunks_exact(images[0].nvals).zip(reference) {
             assert!((f64::from(pixel[0]) - expected).abs() < 1e-6 * expected);
             assert_eq!(pixel[1..], [0.0; 3]);
         }
