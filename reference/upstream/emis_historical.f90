@@ -48,8 +48,14 @@ program historical
            write(unit,'(*(es26.17e3,1x))') e%j(i,:),e%K(i,:)
         endif
      enddo
-     if (names(m)=='POLSYNCHTH') then
+     if (any(names(m)==[character(20)::'POLSYNCHTH','POLSYNCHPL','SYNCHPL'])) then
+        e%j=-12d0; e%K=-17d0
         call polsynchemis_wrapper(nu,e)
+        do i=1,n
+           write(unit,'(*(es26.17e3,1x))') e%j(i,:),e%K(i,:)
+        enddo
+     endif
+     if (names(m)=='POLSYNCHTH') then
         call rotate_emis(e,[.6d0,-.6d0,0d0],[.8d0,.8d0,1d0])
         call invariant_emis(e,g)
         call invariant_emis(e,g,3)
@@ -58,6 +64,13 @@ program historical
            write(unit,'(*(es26.17e3,1x))') e%j(i,:),e%K(i,:),tau(i)
         enddo
      endif
+     e%j=-3d0; e%K=7d0
+     call emis_model_lambda(e)
+     if(any(e%j/=-3d0).or.any(e%K/=7d0))error stop 'lambda configuration changed coefficients'
+     call lambda(e)
+     do i=1,n
+        write(unit,'(*(es26.17e3,1x))') e%j(i,:),e%K(i,:)
+     enddo
      call del_emissivity(e)
   enddo
   table=reshape(transpose(flux),[n*nf]); a=table**2*1d-4

@@ -19,6 +19,9 @@
     "brems_gray.txt": {
       "sha256": "fd988351e4f436f2461e3bdce4f58be35f13062e7c203a5eef95c05fd7ca3ddf"
     },
+    "brems_heroic.txt": {
+      "sha256": "8d1272aef7cd8cd0611746e5f99937d2720f7a5df0e6710f3a2f41c5c922c265"
+    },
     "cadence_harmpi.txt": {
       "sha256": "c408ac5a32c3b39e61f5c96981673aceca68ae4f7dc76e1f9335f0daf45f935e"
     },
@@ -83,7 +86,16 @@
       "sha256": "5e1d6a1fb494dce6c2d0607543250b0747a3f556644b4d81a75cc662cbcf63d1"
     },
     "emis_historical.txt": {
-      "sha256": "61ffc07a5f7b5497ec921d13c447ce14da5f6fa324b76d274340ae7d4723f735"
+      "sha256": "6ba987d6724397737084275534ef812745add46e3a370cc83010bb8ccc8d0b4d"
+    },
+    "emission_bins.txt": {
+      "sha256": "d2a6eb0af7fba8380c15325f94a34387500510f078191fe10995bc9e94d9004c"
+    },
+    "emission_tables.txt": {
+      "sha256": "7a3274e659ce08eea1b166b48cca2068a4e796782d11e06afad97ff24e2426c0"
+    },
+    "emission_tables_old.txt": {
+      "sha256": "442655083fb8d18f3ebfb1fa769b907fb8e8f19b820cc7fdf68a539f8f7ba8bb"
     },
     "ffjet_big_split.dat": {
       "sha256": "35f374fe1fd0141c473f4f24634e54d4c9f76b37c18b75bfde0f9b2fa77b38bd"

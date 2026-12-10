@@ -312,11 +312,13 @@ DIRECT_CHECKS = {
          "geokerr_wrapper del_geodesic del_geokerr_args", "crates/grtrans/tests/geodesic_camera.rs"),
     ],
     "emis.f90": [
+        ("interpemis brememisheroic emis_model_bins", "crates/grtrans-physics/tests/emission_tables.rs"),
         ("calc_emissivity polsynchemis_wrapper lambda", "crates/grtrans-physics/tests/emis_dispatch.rs"),
         ("brememisgray select_emissivity_values", "crates/grtrans-physics/tests/emis_historical.rs"),
         ("rotate_emis invariant_emis invariant_intensity calc_opt_depth", "crates/grtrans/tests/emis_frames.rs"),
     ],
-    "emis_old.f90": [("interpemis select_emissivity_values calc_emissivity rotate_emis invariant_emis "
+    "emis_old.f90": [("interpemis_noabs", "crates/grtrans-physics/tests/emission_tables.rs"),
+                     ("interpemis polsynchemis_wrapper lambda select_emissivity_values calc_emissivity rotate_emis invariant_emis "
                       "invariant_intensity calc_opt_depth emis_model_synchth","crates/grtrans-physics/tests/emis_historical.rs")],
 }
 

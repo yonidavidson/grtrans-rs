@@ -1,7 +1,10 @@
 //! Replay defined output from the historical and active Fortran emissivity modules.
 use grtrans_core::math::tsum;
 use grtrans_physics::{
-    emissivity::{interpemis, invariant_emis, invariant_emis_g2, rotate_emis, Emis},
+    emissivity::{
+        interpemis, invariant_emis, invariant_emis_g2, lambda, polsynchemis_wrapper, rotate_emis,
+        Emis,
+    },
     polsynch::brememis_gray,
 };
 
@@ -65,6 +68,20 @@ fn matches_historical_emission_and_frame_changes() {
             }
             compare(name, &row, &numbers(fixture.next().unwrap()), 1e-7);
         }
+        if matches!(name, "POLSYNCHTH" | "POLSYNCHPL" | "SYNCHPL") {
+            e.j.fill(-12.);
+            e.kcoef.fill(-17.);
+            polsynchemis_wrapper(&nu, &mut e).unwrap();
+            for (j, k) in e.j.chunks_exact(e.neq).zip(e.kcoef.chunks_exact(e.nk)) {
+                let actual: Vec<_> = j.iter().chain(k).copied().collect();
+                compare(
+                    "historical synchrotron wrapper",
+                    &actual,
+                    &numbers(fixture.next().unwrap()),
+                    1e-7,
+                );
+            }
+        }
         if name == "POLSYNCHTH" {
             rotate_emis(&mut e, &[0.6, -0.6, 0.], &[0.8, 0.8, 1.]);
             invariant_emis_g2(&mut e, &g);
@@ -82,6 +99,13 @@ fn matches_historical_emission_and_frame_changes() {
                     1e-7,
                 );
             }
+        }
+        e.j.fill(-3.);
+        e.kcoef.fill(7.);
+        lambda(&mut e);
+        for (j, k) in e.j.chunks_exact(e.neq).zip(e.kcoef.chunks_exact(e.nk)) {
+            let actual: Vec<_> = j.iter().chain(k).copied().collect();
+            assert_eq!(actual, numbers(fixture.next().unwrap()));
         }
     }
     let absorption: Vec<_> = table.iter().map(|&v| v * v * 1e-4).collect();

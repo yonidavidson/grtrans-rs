@@ -542,8 +542,17 @@ pub fn synchemis(nu: &[f64], n: &[f64], b: &[f64], t: &[f64]) -> Vec<[f64; 11]> 
 /// Using f32 literals here reproduces the upstream fixture bit-for-bit;
 /// plain f64 literals differ by a systematic ~1.2e-7 (dominated by rho^2).
 pub fn brememis_heroic(nu: &[f64], ne: &[f64], t: &[f64]) -> Vec<[f64; 11]> {
+    let mut out = vec![[0.; 11]; nu.len()];
+    brememis_heroic_into(nu, ne, t, &mut out);
+    out
+}
+
+/// Write HEROIC intensity emission and absorption, preserving other columns.
+pub fn brememis_heroic_into(nu: &[f64], ne: &[f64], t: &[f64], out: &mut [[f64; 11]]) {
+    assert_eq!(out.len(), nu.len());
+    assert_eq!(ne.len(), nu.len());
+    assert_eq!(t.len(), nu.len());
     let np = nu.len();
-    let mut out = vec![[0.0f64; 11]; np];
     let epsilon = 1e-32;
     // single-precision literals (see the doc comment)
     let mp = 1.67219e-24f32 as f64;
@@ -580,7 +589,11 @@ pub fn brememis_heroic(nu: &[f64], ne: &[f64], t: &[f64]) -> Vec<[f64; 11]> {
         let anu = if arg > 100.0 {
             0.0
         } else {
-            let x = if arg < 1e-8 { arg } else { 1.0 - (-arg).exp() };
+            let x = if arg < f64::from(1e-8_f32) {
+                arg
+            } else {
+                1.0 - (-arg).exp()
+            };
             (1.10e61 / sqrtt) * rho * rho * fei * x * tempfactor / nu[i].powi(3)
                 + (1.14e51 / sqrtt / temp) * rho * rho * fee * x * tempfactor / nu[i].powi(2)
         };
@@ -588,7 +601,6 @@ pub fn brememis_heroic(nu: &[f64], ne: &[f64], t: &[f64]) -> Vec<[f64; 11]> {
         out[i][0] = jnu;
         out[i][4] = anu;
     }
-    out
 }
 
 /// Standalone GRay free-free approximation from emis.f90. This writes the

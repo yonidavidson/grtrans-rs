@@ -131,6 +131,25 @@ The active-module reference checks the numeric model IDs and equation counts of 
 
 To regenerate, compile the historical module in its own build directory with the pinned upstream module path on the include search path. Link the historical driver with `emis_old.o`, `math.o`, `polsynchemis.o`, `bessel.o`, `interpolate.o`, `chandra_tab24.o` and `interpolate_aux.o`, and enable OpenMP. Run with `ch24_vals.txt` in the current directory. The driver writes `emis_historical.txt`. Link the active driver separately with `emis.o`, `calc_maxjutt.o`, `calc_maxcomp.o` and the same support objects. Its standard output is `brems_gray.txt`.
 
+The active HEROIC free-free comparison spans the relativistic temperature transition, the low-frequency approximation, the high-frequency cutoff and zero electron density. The threshold in the original is a default-real literal. Rust now uses its single-precision value before comparing with the double-precision frequency ratio. The largest relative difference across the twelve spectra was 1.70×10⁻¹⁶ on Linux. Both the HEROIC and emission-only interpolation routines have in-place interfaces that retain unrelated Stokes columns.
+
+Seven table samples include grid points, interpolation, high-frequency extrapolation and nonpositive tabulated values. Each call starts with distinct values in all eleven coefficient columns. The largest relative difference in finite nonzero results was 1.13×10⁻⁷ against the active module. The comparison also checks zeros, native positive overflow and preserved columns. Six electron grids span one through 32 bins, including nearly equal bounds. All 59 centers and widths matched the native grid on Linux. The historical synchrotron wrapper is exercised directly for its three defined model branches, and the standalone lambda operation is checked on all 12 historical selectors.
+
+With the upstream build in `upstream` and the compiled historical object in `historical_object`, set both paths to absolute locations. Run the following from the Rust repository root. The table driver writes its coefficient records separately from the original routine's console diagnostics.
+
+```bash
+work=$(mktemp -d)
+gfortran -fopenmp -I"$upstream" reference/upstream/emission_tables.f90 "$upstream/libgrtrans.a" -o "$work/tables"
+(cd "$work" && ./tables && mv emission_tables.txt active.txt)
+gfortran -fopenmp -I"$upstream" reference/upstream/emission_tables.f90 "$historical_object" "$upstream/libgrtrans.a" -o "$work/old-tables"
+(cd "$work" && ./old-tables && mv emission_tables.txt historical.txt)
+for routine in brems_heroic emission_bins; do
+  gfortran -fopenmp -I"$upstream" "reference/upstream/$routine.f90" "$upstream/libgrtrans.a" -o "$work/$routine"
+  "$work/$routine" > "$work/$routine.txt"
+done
+cargo test --release -p grtrans-physics --test emission_tables --test emis_historical
+```
+
 ## Fluid models
 
 The [camera validation table](../README.md#validation) gives the measured end-to-end errors for THINDISK, FFJET, SPHACC, POWERLAW, HARM and SARIAF.
