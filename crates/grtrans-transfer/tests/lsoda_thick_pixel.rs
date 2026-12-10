@@ -3,7 +3,7 @@
 //! requested one intensity equation, so its I history is a separate test.
 #![allow(clippy::chunks_exact_to_as_chunks)]
 
-use grtrans_transfer::lsoda::integrate_lsoda;
+use grtrans_transfer::lsoda::{integrate_lsoda, integrate_lsoda_scalar};
 use grtrans_transfer::opacity_matrix;
 
 fn read(name: &str) -> Vec<f64> {
@@ -99,7 +99,7 @@ fn rk4_exact(s: &[f64], j: &[[f64; 4]], a: &[[f64; 4]], rho: &[[f64; 3]], iobs: 
 }
 
 #[test]
-fn thick_pixel_matches_exact_not_lsoda_error() {
+fn thick_pixel_matches_fortran_and_converges_to_rk4() {
     let s = read("s");
     let jb = read("j");
     let kb = read("K");
@@ -118,6 +118,38 @@ fn thick_pixel_matches_exact_not_lsoda_error() {
         }
     }
     let (ours, nptsout) = integrate_lsoda(&s, &j, &a, &rho, &tau, 1e-8, 1e-6, 10.0);
+    let (scalar, ns) = integrate_lsoda_scalar(
+        &s,
+        &j.iter().map(|row| row[0]).collect::<Vec<_>>(),
+        &a.iter().map(|row| row[0]).collect::<Vec<_>>(),
+        &tau,
+        1e-8,
+        1e-6,
+        10.0,
+    );
+    for line in include_str!("../../../reference/fixtures/fortran/test_lsoda_pixel.txt").lines() {
+        let cols: Vec<_> = line.split_whitespace().collect();
+        let neq: usize = cols[0].parse().unwrap();
+        let len: usize = cols[1].parse().unwrap();
+        let i: usize = cols[2].parse::<usize>().unwrap() - 1;
+        let sample = if neq == 1 {
+            assert_eq!(ns, len);
+            &scalar[i..=i]
+        } else {
+            assert_eq!(nptsout, len);
+            &ours[i][..]
+        };
+        for (q, &value) in sample.iter().enumerate() {
+            let reference: f64 = cols[q + 3].parse().unwrap();
+            assert!(
+                (value - reference).abs() <= 1e-15 + 2e-7 * reference.abs(),
+                "neq={neq} i={i} q={q}: {value:e} vs {reference:e}"
+            );
+        }
+    }
+    // The upstream camera tolerance is comparable to this pixel's intensity.
+    // Tighten it for the independent convergence check.
+    let (ours, nptsout) = integrate_lsoda(&s, &j, &a, &rho, &tau, 1e-15, 1e-10, 0.1);
     let iobs = nptsout - 1;
     let exact = rk4_exact(&s, &j, &a, &rho, iobs);
     let rel = (ours[iobs][0] - exact).abs() / exact.abs();

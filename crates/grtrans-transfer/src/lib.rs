@@ -31,6 +31,7 @@
 #![allow(unused_assignments)] // Fortran re-assignment patterns are preserved
 
 pub mod lsoda;
+mod odepack;
 
 /// Integration method (upstream `iflag`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -494,7 +495,9 @@ pub fn integrate_scalar(
     ortol: f64,
 ) -> (Vec<f64>, usize) {
     match method {
-        Method::Lsoda => lsoda::integrate_lsoda_scalar(s, j, k, tau, oatol, ortol, hmax),
+        Method::Lsoda | Method::LsodaSph => {
+            lsoda::integrate_lsoda_scalar(s, j, k, tau, oatol, ortol, hmax)
+        }
         _ => {
             let n = s.len();
             (radtrans_integrate_quadrature(s, j, k, tau), n)
@@ -527,6 +530,6 @@ pub fn integrate(
             (radtrans_integrate_formal(s, j, &a, &rho), n)
         }
         Method::Lsoda => lsoda::integrate_lsoda(s, j, &a, &rho, tau, oatol, ortol, hmax),
-        Method::LsodaSph => panic!("lsodasph is experimental upstream and not ported"),
+        Method::LsodaSph => lsoda::integrate_spherical(s, j, kcoef, tau, oatol, ortol, hmax),
     }
 }

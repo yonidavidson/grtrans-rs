@@ -36,6 +36,10 @@ for f in "$SRC"/*.f90; do
     gfortran -std=legacy -fallow-argument-mismatch -O2 -I. \
         "$f" -L. -lgrtrans \
         -L/opt/homebrew/lib -lcfitsio -fopenmp -o "/tmp/$name"
-    "/tmp/$name" > "$OUT/$name.txt"
+    fixture_cwd="$UPSTREAM"
+    if [[ "$name" == test_lsoda_pixel ]]; then
+        fixture_cwd="$REPO_ROOT/reference/fixtures/sariaf/pixel"
+    fi
+    (cd "$fixture_cwd" && "/tmp/$name") > "$OUT/$name.txt"
     echo "   wrote $OUT/$name.txt ($(wc -l < "$OUT/$name.txt") lines)"
 done

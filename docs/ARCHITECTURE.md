@@ -12,9 +12,7 @@
 3. **Reproducibility.** Inputs, outputs, and fixtures are deterministic and
    versioned; no hidden global state (the Fortran used module globals and
    threadprivate state, mirrored in Rust as explicit per-ray structs).
-4. **Documented deviations.** Where a literal port is impractical (ODEPACK
-   LSODA), the replacement is documented, measured against the original on
-   the regression problems, and gated in tests.
+4. **Documented deviations.** Differences from the original implementation are documented and measured on regression problems.
 
 ## 2. Crate layout
 
