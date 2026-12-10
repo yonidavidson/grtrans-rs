@@ -171,13 +171,27 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     let mu_grid = mus(inp);
     // upstream read_inputs: epotherargs = [delta, weights...] (one weight
     // when nweights==1, else the six defaults).
-    let mut otherargs = vec![inp.delta];
-    if inp.nweights == 1 {
-        otherargs.push(1.0);
-    } else {
-        otherargs.extend_from_slice(&[
-            0.10714295, 0.4459917, 1.34219997, 2.17450422, 1.36515333, 0.52892829,
-        ]);
+    let otherargs = inp.epotherargs.clone().unwrap_or_else(|| {
+        let mut args = vec![inp.delta];
+        if inp.nweights == 1 {
+            args.push(1.0);
+        } else {
+            args.extend_from_slice(&[
+                0.10714295, 0.4459917, 1.34219997, 2.17450422, 1.36515333, 0.52892829,
+            ]);
+        }
+        args
+    });
+    let min_args = match inp.ename.as_str() {
+        "MAXJUTT" => 2,
+        "MAXCOMP" => 3,
+        _ => 0,
+    };
+    if otherargs.len() < min_args {
+        return Err(format!(
+            "{} requires at least {min_args} epotherargs values",
+            inp.ename
+        ));
     }
     let opts = TraceOptions {
         ename: inp.ename.clone(),

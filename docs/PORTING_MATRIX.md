@@ -100,7 +100,7 @@ Documented upstream quirks reproduced or resolved:
 | FITS output (`camera.f90` `kwrite_raytrace_camera`, cflag=1) | `grtrans::fits::write_fits` | done | dependency-free writer (2880-byte blocks, big-endian f32); primary + one IMAGE extension per frequency, NX/NY/NU at positional cards 6/7/8 as the upstream Python reader assumes. Validated with astropy + the upstream reader logic on THINDISK (1.14e-7, ab exact) and a structural round-trip test |
 | plain binary output | `grtrans::run::write_binary` | tested | Four-byte little-endian record markers. The CLI writes NX, NY and observing frequency as three single-precision key records per camera. The THINDISK regression reads all 25 frequencies. |
 | `grtrans.f90`/`grtrans_program.f90` | `grtrans` CLI | partial | tested `files.in` entry, FITS and binary output |
-| `pgrtrans.f90` | `grtrans-python` | partial | PyO3 image and single-ray entry points tested; full argument coverage outstanding |
+| `pgrtrans.f90` | `grtrans-python` | partial | PyO3 image and single-ray functions plus the original pgrtrans camera signature. File-backed models have the limits listed above. [Reference case](#python-camera-entry-points) |
 
 ## Intentional omissions (n/a)
 
@@ -187,3 +187,11 @@ An additional single-frame comparison against the original executable, without t
 To reproduce the series and mask results use `patch -p1` to apply the [3D reference patch](../reference/upstream/koral3d-series.patch) to c76cb11 before building the executable. It defines the magnetization used by the jet cut, avoids an out-of-bounds azimuth lookup and an uninitialized diagnostic column, and moves each full snapshot with its time component of velocity. In the short file the metric determinant is unused. Rust computes magnetization before applying the source cut.
 
 In masked thermal cells the physical source and opacity vanish. Evaluating the polarization basis or normalizing the DELO coefficients there can introduce NaNs. When a thick DELO interval has a vacuum endpoint, the ratios of linearly interpolated emission and opacity to absorption tend to their values at the material endpoint. Both solvers use that limit. An independent constant-source slab test checks both endpoint orders. Before using the DELO endpoint limit, the test camera had undefined polarized intensities in all 16 disk pixels, 12 top-jet pixels, and all 16 bottom-jet pixels.
+
+### Python camera entry points
+
+The wheel supports the upstream import `from pgrtrans import pgrtrans`. Call `pgrtrans.grtrans_main(...)` with the original positional sequence or named arguments. It populates `ab[coordinate,pixel]`, `ivals[channel,pixel,camera]`, and `freqs[frequency]` as float64 arrays. Positions are taken from the first camera. Copy arrays you want to retain and call `del_pgrtrans_data()` before starting another run. A nonempty `outfile` uses the same FITS or binary writer as the CLI.
+
+The direct `grtrans_python.run_image(**kwargs)` interface returns positions as `[pixel,coordinate]`, values as `[pixel,channel,camera]` and one frequency per camera. Both interfaces pass the seven coefficient flags and the supplied `epotherargs` to the Rust solver. For MAXCOMP these arguments are the temperature spacing, component selector and weights. Options for outstanding fluid readers have the limitations listed in the model table.
+
+The [reference driver](../reference/fortran/test_pgrtrans_api.f90) calls the original Fortran module and writes its arrays directly. The 3×3 SARIAF case uses MAXCOMP, two inclinations, two frequencies and weights 0.23 and 0.77. The largest normalized per-camera Stokes errors were 6.98e-8 (I), 2.94e-7 (Q), 3.21e-7 (U) and 3.60e-8 (V). The original `grtrans_batch.grtrans.run_pgrtrans` also ran unchanged against the installed wheel and copied and released these arrays. CI tests the import, both calling conventions, cleanup, camera axes, and both file formats.

@@ -259,6 +259,8 @@ pub struct Inputs {
     pub stype: String,
     pub delta: f64,
     pub nweights: i64,
+    /// Explicit decomposition arguments supplied by the Python entry point.
+    pub epotherargs: Option<Vec<f64>>,
     pub coefindx: [i64; 7],
     // general
     pub use_geokerr: bool,
@@ -352,6 +354,7 @@ impl Default for Inputs {
             stype: "const".to_string(),
             delta: 1.0,
             nweights: 1,
+            epotherargs: None,
             coefindx: [1, 1, 1, 1, 1, 1, 1],
             use_geokerr: true,
             nvals: 1,
