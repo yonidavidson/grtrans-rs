@@ -538,6 +538,9 @@
     "thickdisk_coordinates.txt": {
       "sha256": "23f31fa961290fddc85c72d95644f3dff21f293941f56b10fcfc51ea0c35f3dd"
     },
+    "thickdisk_fieldline.txt": {
+      "sha256": "7a03f89bf754eb98e0046f2aaf99e6786b376289cfc57ce44f8611e762b893c8"
+    },
     "thickdisk_grid_density.txt": {
       "sha256": "3b87eee39ecf99eb5e35021605845e22c49eaea4aa9ad3e87237f2d9eefe905a"
     },

@@ -290,6 +290,7 @@ DIRECT_CHECKS["fluid_model_thickdisk.f90"].append((
     "findx1mks findx2mks6 findx2mks transformbl2mks umks2uks",
     "crates/grtrans-physics/tests/thickdisk_coordinates.rs",
 ))
+DIRECT_CHECKS["fluid_model_thickdisk.f90"].append(("read_thickdisk_fieldline_file", "crates/grtrans-physics/tests/thickdisk_fieldline.rs"))
 DIRECT_CHECKS["fluid_model_thickdisk.f90"].append(("read_thickdisk_grid_file", "crates/grtrans-physics/tests/thickdisk_grid_readback.rs"))
 DIRECT_CHECKS["fluid_model_thickdisk.f90"].append(("read_thickdisk_data_header", "crates/grtrans-physics/tests/thickdisk_header.rs"))
 DIRECT_CHECKS["fluid_model_thickdisk.f90"].append((
