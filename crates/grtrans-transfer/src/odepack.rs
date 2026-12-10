@@ -21,7 +21,7 @@ pub use krylov::{
 mod sparse;
 pub use sparse::{
     dlsodes, nroc, nsfc, odrv, OrderingError, SparseAnalysis, SparseCorrector, SparseLu,
-    SparsePattern, SparseSource, SparseStats, YaleIndices,
+    SparsePattern, SparseSource, SparseStats, YaleDriver, YaleIndices,
 };
 mod session;
 pub use session::{

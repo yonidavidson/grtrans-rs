@@ -1,5 +1,7 @@
 //! Sparse column grouping, minimum-degree ordering and Yale LDU solves.
+mod cdrv;
 mod driver;
+pub use cdrv::YaleDriver;
 mod order;
 mod symbolic;
 pub(super) use driver::SparseState;
@@ -162,10 +164,15 @@ impl SparseAnalysis {
     }
     /// Values follow the columns and rows returned by SparsePattern::columns.
     pub fn factor(&self, values: &[f64]) -> Result<SparseLu, super::SolverError> {
-        let shape = &self.0;
-        if values.len() != shape.nnz {
+        if values.len() != self.0.nnz {
             return Err(super::SolverError::InvalidInput);
         }
+        self.factor_values(values)
+            .map_err(|_| super::SolverError::SingularMatrix)
+    }
+    // Values are in the checked structure's storage order. Return the first zero pivot.
+    fn factor_values(&self, values: &[f64]) -> Result<SparseLu, usize> {
+        let shape = &self.0;
         let n = shape.columns.len();
         let mut row = vec![0.; n];
         let mut diagonal = Vec::with_capacity(n);
@@ -187,7 +194,7 @@ impl SparseAnalysis {
                 }
             }
             if row[k] == 0. || !row[k].is_finite() {
-                return Err(super::SolverError::SingularMatrix);
+                return Err(k);
             }
             let inverse = 1. / row[k];
             diagonal.push(inverse);

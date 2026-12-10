@@ -351,6 +351,9 @@
     },
     "thickdisk_profiles_1.txt": {
       "sha256": "5839cb8ab1c3bf5f07a53e913155fb98fd758e2c9e882989a73cfc42d11ca855"
+    },
+    "yale_driver.txt": {
+      "sha256": "2ec592a34d7c52855023a4238c6e16a9fd657091838bcbf3afcf2ccdccbf18f3"
     }
   }
 }
