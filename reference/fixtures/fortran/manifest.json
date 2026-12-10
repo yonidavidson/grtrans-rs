@@ -76,6 +76,9 @@
     "electron_heating.txt": {
       "sha256": "9cd714272e9222d5b4cafba6ebc52b25c44aa3d6e5aedaea1210a5b2a2410907"
     },
+    "emis_dispatch.txt": {
+      "sha256": "8c60053051e81c932260f5d1a24be456c7c4c6c514524f672279db3e13d72d97"
+    },
     "emis_frames.txt": {
       "sha256": "5e1d6a1fb494dce6c2d0607543250b0747a3f556644b4d81a75cc662cbcf63d1"
     },

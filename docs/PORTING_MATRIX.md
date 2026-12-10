@@ -1143,3 +1143,21 @@ gfortran -fopenmp -I"$upstream" reference/upstream/emis_frames.f90 "$upstream/li
 /tmp/grtrans-emis-frames > /tmp/emis_frames.txt
 cmp /tmp/emis_frames.txt reference/fixtures/fortran/emis_frames.txt
 ```
+
+### Emission-model dispatch
+
+The native reference runs the 22 names recognized by the active emissivity module. Each uses three fluid samples and three successive frequency sets. It seeds the transfer buffer and applies alternating, empty and full coefficient masks without clearing it between calls. For polarized models the dispatcher overwrites the emitted Stokes vector and only the selected transfer columns. For scalar models it writes the intensity and absorption on each call. The Rust standalone `calc_emissivity` entry point accepts both the mask and the per-call MAXJUTT or MAXCOMP arguments through `EmisParams`. The camera and the standalone routine share the same coefficient calculation. The test also checks the native zero pitch-angle initialization for BBPOL.
+
+Twenty names use the native generic dispatcher. The original has no generic branch for `lambda` or `FBB`, so their references use the original dedicated routines. For `INTERP` and `INTERPPOL` only the emitted intensity is defined in the native work array. The comparison excludes the other columns. The separate `polsynchemis_wrapper` path covers each of its six synchrotron model names. The `lambda` helper fills the complete scalar or polarized emission array with ones and clears its transfer array regardless of the selected model.
+
+Across the three paths, 1,680 defined coefficients were compared on x86-64 Linux. Every expected zero matched. The largest nonzero relative difference was 1.90×10⁻¹⁵. The regression allows 5×10⁻⁷ for nonzero coefficients, including models that use single-precision tabulations. This check covers emission from prescribed plasma parameters. Simulation-file ingestion and conversion to those parameters have their own tests. [Native driver](../reference/upstream/emis_dispatch.f90) · [Rust comparison](../crates/grtrans-physics/tests/emis_dispatch.rs)
+
+Build the [upstream archive](#emission-frame-and-optical-depth), then run the following from the Rust checkout. The executable reads the original Chandrasekhar table and writes `emis_dispatch.txt` in its working directory.
+
+```sh
+gfortran -fopenmp -I"$upstream" reference/upstream/emis_dispatch.f90 "$upstream/libgrtrans.a" -o /tmp/grtrans-emis-dispatch
+work=$(mktemp -d)
+cp "$upstream/ch24_vals.txt" "$work/"
+(cd "$work" && /tmp/grtrans-emis-dispatch)
+cmp "$work/emis_dispatch.txt" reference/fixtures/fortran/emis_dispatch.txt
+```

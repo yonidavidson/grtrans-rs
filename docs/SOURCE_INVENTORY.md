@@ -200,6 +200,10 @@ Compared by [test_geokerr_api.py](../tests/python/test_geokerr_api.py)
 
 <details><summary>emis.f90 (27 definitions)</summary>
 
+Compared by [emis_dispatch.rs](../crates/grtrans-physics/tests/emis_dispatch.rs)
+
+[`calc_emissivity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L461), [`polsynchemis_wrapper`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L654), [`lambda`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L706)
+
 Compared by [emis_historical.rs](../crates/grtrans-physics/tests/emis_historical.rs)
 
 [`brememisgray`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L240), [`select_emissivity_values`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L294)
@@ -222,7 +226,7 @@ Compared by [interp_fixture.rs](../crates/grtrans-physics/tests/interp_fixture.r
 
 Individual evidence under review
 
-[`interpemis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L80), [`brememisheroic`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L188), [`initialize_emissivity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L369), [`calc_emissivity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L461), [`assign_emis_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L573), [`initialize_emis_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L625), [`del_emis_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L646), [`polsynchemis_wrapper`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L654), [`lambda`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L706), [`del_emissivity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L711), [`emis_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L849), [`emis_model_bins`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L885), [`emis_model_interp`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L919), [`emis_model_synchth`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L925), [`emis_model_lambda`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L932)
+[`interpemis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L80), [`brememisheroic`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L188), [`initialize_emissivity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L369), [`assign_emis_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L573), [`initialize_emis_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L625), [`del_emis_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L646), [`del_emissivity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L711), [`emis_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L849), [`emis_model_bins`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L885), [`emis_model_interp`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L919), [`emis_model_synchth`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L925), [`emis_model_lambda`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L932)
 
 </details>
 
@@ -1002,5 +1006,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 548 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 551 of 727 definitions. The README lists scientific feature coverage.
 

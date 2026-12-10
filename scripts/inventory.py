@@ -304,6 +304,7 @@ DIRECT_CHECKS = {
     ],
     "geodesics.f90": [("load_geodesic interp_geo_point get_geo_tabs","crates/grtrans-geodesics/tests/tabulated_ray.rs")],
     "emis.f90": [
+        ("calc_emissivity polsynchemis_wrapper lambda", "crates/grtrans-physics/tests/emis_dispatch.rs"),
         ("brememisgray select_emissivity_values", "crates/grtrans-physics/tests/emis_historical.rs"),
         ("rotate_emis invariant_emis invariant_intensity calc_opt_depth", "crates/grtrans/tests/emis_frames.rs"),
     ],
