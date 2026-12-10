@@ -10,6 +10,7 @@ use grtrans_core::{
     kerr::{blmetric_cov, ksmetric_cov, lnrf_frame_f32, uks2ubl},
 };
 use std::{
+    borrow::Cow,
     f64::consts::{PI, TAU},
     fs,
     sync::Arc,
@@ -87,19 +88,71 @@ impl Header {
             .try_fold(1usize, usize::checked_mul)
             .ok_or_else(|| "THICKDISK cell count overflow".into())
     }
-    fn bytes(&self, body: &[u8], width: usize) -> Result<(), String> {
+    /// Return the original binary slice, or decode a list-directed ASCII table
+    /// to the same on-disk scalar precision before the coordinate transforms.
+    fn body<'a, const W: usize>(
+        &self,
+        body: &'a [u8],
+        decode: impl Fn(&str) -> Result<[u8; W], std::num::ParseFloatError>,
+    ) -> Result<Cow<'a, [u8]>, String> {
         let size = self
             .count()?
             .checked_mul(self.columns)
-            .and_then(|n| n.checked_mul(width))
+            .and_then(|n| n.checked_mul(W))
             .ok_or("THICKDISK byte count overflow")?;
-        if size != body.len() {
+        let is_text = body.iter().any(|b| b.is_ascii_whitespace() || *b == b',')
+            && body
+                .iter()
+                .all(|b| b.is_ascii_graphic() || b.is_ascii_whitespace());
+        if !is_text {
+            return if size == body.len() {
+                Ok(Cow::Borrowed(body))
+            } else {
+                Err(format!(
+                    "THICKDISK expected {size} bytes, found {}",
+                    body.len()
+                ))
+            };
+        }
+        let text = std::str::from_utf8(body).expect("ASCII body");
+        let words = text
+            .split(|c: char| c.is_ascii_whitespace() || c == ',')
+            .filter(|s| !s.is_empty());
+        let mut bytes = Vec::new();
+        for word in words {
+            let (repeat, value) = match word.split_once('*') {
+                Some((copies, value)) => (
+                    copies
+                        .parse::<usize>()
+                        .map_err(|_| "invalid THICKDISK repeat count")?,
+                    value,
+                ),
+                None => (1, word),
+            };
+            if repeat == 0 || repeat > (size - bytes.len()) / W {
+                return Err("THICKDISK formatted table exceeds its declared dimensions or has an invalid repeat count".into());
+            }
+            let value = if value.contains(['d', 'D']) {
+                Cow::Owned(value.replace(['d', 'D'], "e"))
+            } else {
+                Cow::Borrowed(value)
+            };
+            let v = decode(&value).map_err(|_| "invalid THICKDISK formatted number")?;
+            bytes
+                .try_reserve(repeat * W)
+                .map_err(|_| "THICKDISK formatted table too large")?;
+            for _ in 0..repeat {
+                bytes.extend_from_slice(&v);
+            }
+        }
+        if bytes.len() != size {
             return Err(format!(
-                "THICKDISK expected {size} bytes, found {}",
-                body.len()
+                "THICKDISK expected {} formatted values, found {}",
+                size / W,
+                bytes.len() / W
             ));
         }
-        Ok(())
+        Ok(Cow::Owned(bytes))
     }
     fn map(&self) -> Map {
         Map::Thickdisk(f64::from(if self.rout > 1000. {
@@ -142,7 +195,7 @@ impl Geometry {
         if g.dims != h.dims || (h.spin - g.spin).abs() > 1e-4 || g.columns < 53 {
             return Err("incompatible THICKDISK geometry header".into());
         }
-        g.bytes(body, 8)?;
+        let body = g.body(body, |word| word.parse().map(f64::to_le_bytes))?;
         let [nx, ny, _] = g.dims;
         let mut axes: [Vec<f64>; 3] = Default::default();
         let mut physical = Vec::with_capacity(g.count()?);
@@ -213,7 +266,7 @@ impl Snapshot {
         if h.map() != geo.map {
             return Err("inconsistent THICKDISK coordinates".into());
         }
-        h.bytes(body, 4)?;
+        let body = h.body(body, |word| word.parse().map(f32::to_le_bytes))?;
         let mut cells = Vec::with_capacity(h.count()?);
         for (i, row) in body.as_chunks::<4>().0.chunks_exact(h.columns).enumerate() {
             let v = |j: usize| f64::from(f32::from_le_bytes(row[j]));

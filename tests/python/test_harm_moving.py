@@ -1,0 +1,113 @@
+"""A HARM snapshot sequence with evolving, normalized velocity and magnetic vectors."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+
+
+def write_sequence(root, work):
+    with (root / "reference/fixtures/harm/dump040").open() as src:
+        header = next(src).split()
+        nx, ny = map(int, header[1:3])
+        stride = 8
+        rows = np.array(
+            [
+                line.split()[:34]
+                for i, line in enumerate(src)
+                if i // ny % stride == 0 and i % ny % stride == 0
+            ],
+            dtype=float,
+        )
+    header[1:3] = map(str, (nx // stride, ny // stride))
+    for j in (5, 6):
+        header[j] = str(float(header[j]) * stride)
+    u, u_cov, b, b_cov = np.split(rows[:, 13:29], 4, axis=1)
+    strength = np.sqrt((b * b_cov).sum(axis=1, keepdims=True))
+    for index in range(38, 45):
+        phase = index - 40
+        # Boost the orthogonal fluid and magnetic four-vectors together in each
+        # cell. This preserves u.u=-1, u.b=0 and b.b in the original MKS metric.
+        rapidity = 0.12 * phase
+        ch, sh = np.cosh(rapidity), np.sinh(rapidity)
+        cells = rows.copy()
+        cells[:, 13:17] = ch * u + sh * b / strength
+        cells[:, 17:21] = ch * u_cov + sh * b_cov / strength
+        cells[:, 21:25] = ch * b + sh * strength * u
+        cells[:, 25:29] = ch * b_cov + sh * strength * u_cov
+        for left, right, expected in (
+            (13, 17, -1),
+            (13, 25, 0),
+            (21, 25, strength[:, 0] ** 2),
+        ):
+            np.testing.assert_allclose(
+                (cells[:, left : left + 4] * cells[:, right : right + 4]).sum(axis=1),
+                expected,
+                atol=2e-13,
+                rtol=2e-13,
+            )
+        # Columns 13 onward are the dump diagnostics used by the GRTRANS reader.
+        # Update the HARM primitive magnetic field and Eulerian velocity as well.
+        unew, bnew = cells[:, 13:17], cells[:, 21:25]
+        cells[:, 9:12] = bnew[:, 1:] * unew[:, :1] - unew[:, 1:] * bnew[:, :1]
+        # In these modified Kerr-Schild coordinates only the radial shift is nonzero.
+        r, th = cells[:, 2], cells[:, 3]
+        sigma = r * r + float(header[9]) ** 2 * np.cos(th) ** 2
+        shift = 2 / (sigma + 2 * r)
+        cells[:, 6:9] = unew[:, 1:]
+        cells[:, 6] += unew[:, 0] * shift
+        header[0] = str(20 * index)
+        with (work / f"dump{index:03}").open("w") as out:
+            print(*header, file=out)
+            np.savetxt(out, cells, fmt="%.17e")
+
+
+def options():
+    return dict(
+        fname="HARM",
+        fdfile="dump",
+        fhfile="dump040",
+        findf=40,
+        standard=1,
+        spin=0.9375,
+        mumin=0.6428,
+        mumax=0.6428,
+        nmu=1,
+        phi0=-0.5,
+        uout=0.04,
+        nn=[4, 4, 90],
+        i2=16,
+        gridvals=[-13, 13, -13, 13],
+        fnt=2,
+        nt=3,
+        dt=20,
+        nload=2,
+        mbh=4e6,
+        mdotmin=1.57e15,
+        mdotmax=1.57e15,
+        ename="POLSYNCHTH",
+        nvals=4,
+        iname="delo",
+        fmin=2.3e11,
+        fmax=2.3e11,
+        gmin=1,
+    )
+
+
+def check_moving_harm(root):
+    import grtrans_python as gt
+
+    with TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        write_sequence(root, work)
+        opts = options()
+        _, image, _ = gt.run_image(
+            **{**opts, "fdfile": str(work / "dump"), "fhfile": str(work / "dump040")}
+        )
+        ref = np.loadtxt(root / "reference/fixtures/fortran/harm_moving.txt").reshape(
+            3, 16, 4
+        )
+        err = np.abs(image.transpose(2, 0, 1) - ref).sum(axis=1) / np.abs(ref).sum(
+            axis=1
+        )
+        assert np.all(err < [2e-6, 7e-5, 5e-6, 2e-5]), err

@@ -1,0 +1,43 @@
+--- a/fluid_model_thickdisk.f90
++++ b/fluid_model_thickdisk.f90
+@@ -733,7 +733,7 @@
+ !             write(6,*) 'header: ',header
+              glen=header(nhead)
+              tcur=header(1)
+-             allocate(data(dlen,nx2)); nelem=nx1
++             nelem=nx1; allocate(data(glen,nelem))
+              do i=0,(nx1*nx2*nx3)/nelem-1
+                 read(8,*) data
+ !             if (i.eq.0) write(6,*) 'thickdisk data: ', data(:,1)
+@@ -882,11 +882,11 @@
+            else
+               allocate(header(nhead))
+               open(unit=8,file=data_file,form='formatted')
+-              read(8) header
++              read(8,*) header
+               deallocate(header)
+               allocate(data(dlen,nelem))
+               do i=0,n/nelem-1
+-                 read(8) data
++                 read(8,*) data
+                  rho(i*nelem+1:(i+1)*nelem)=data(rhopos,:)
+                  p(i*nelem+1:(i+1)*nelem)=data(ppos,:)
+                  b(i*nelem+1:(i+1)*nelem)%data(2)=data(bpos,:)
+@@ -1245,7 +1245,7 @@
+         else
+            call read_thickdisk_data_header(gfile,header_length)
+            write(6,*) 'updated header_length for gfile: ',header_length
+-           call read_thickdisk_grid_file(gfile,tcur,binary)
++           call read_thickdisk_grid_file(gfile,tcur)
+         endif
+         write(6,*) 'nhead: ',nhead,allocated(ph_arr)
+         write(6,*) 'read header', nx1, nx2, allocated(ph_arr), allocated(r_arr)
+@@ -1289,7 +1289,7 @@
+ !           write(6,*) 'data_file: ',indf-(k-1),append,data_file
+            call read_thickdisk_data_header(data_file,field_header_length)
+            dump_time=tcur
+-           call read_thickdisk_fieldline_file(data_file,tcur,rho,p,u,b,jonfix,binary,test)
++           call read_thickdisk_fieldline_file(data_file,tcur,rho,p,u,b,jonfix,test=test)
+            t(k)=dump_time
+            ! transform velocities to LNRF frame
+ !           write(6,*) 'lnrf sizes: ',size(u%data(2)), size(r_arr), size(th_arr), size(vrl), size(vtl)

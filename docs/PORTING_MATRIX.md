@@ -83,6 +83,12 @@ Documented upstream quirks reproduced or resolved:
 | `HARMPI` | `physics::models::harmpi` | tested on generated snapshots | [Full and compact dumps, MKS/BL3, electron heating and time series](#harmpi-full-and-small-dumps) |
 | `THICKDISK` | `physics::models::thickdisk` | tested on generated snapshots | [Field-line dumps, snapshot timing and shell diagnostics](#thickdisk-field-line-dumps) |
 
+### HARM moving-velocity reference
+
+The three-frame 230 GHz comparison uses a 32×32 subsample of the public HARM dump. A boost along the magnetic field in each fluid cell changes the velocity and field together while preserving four-velocity normalization, fluid–field orthogonality and magnetic field strength. Two stored snapshots supply each frame, with light-travel-time look-back enabled. On the 4×4 DELO camera, the largest normalized pixel errors across frames were 3.4×10⁻⁷ (I), 4.7×10⁻⁵ (Q), 2.0×10⁻⁶ (U) and 1.1×10⁻⁵ (V). Each denominator is the sum of absolute reference pixels for that frame and Stokes component.
+
+The original update copies one fewer cell than its destination and leaves its older time component of velocity in place. The initial frame agrees between the original and corrected builds. For the next two frames the original differs from the corrected reference by up to 1.28 times a component's absolute pixel sum. Rust retains the complete state of each dump. To regenerate the fixture, apply [the HARM series patch](../reference/upstream/harm-series.patch) to c76cb11, rebuild, and run `python reference/upstream/regenerate_harm_moving.py PATH_TO_GRTRANS` with NumPy and Astropy.
+
 ## Transfer
 
 | Upstream | Rust item | Status | Notes |
@@ -191,6 +197,14 @@ To reproduce the series and mask results use `patch -p1` to apply the [3D refere
 
 In masked thermal cells the physical source and opacity vanish. Evaluating the polarization basis or normalizing the DELO coefficients there can introduce NaNs. When a thick DELO interval has a vacuum endpoint, the ratios of linearly interpolated emission and opacity to absorption tend to their values at the material endpoint. Both solvers use that limit. An independent constant-source slab test checks both endpoint orders. Before using the DELO endpoint limit, the test camera had undefined polarized intensities in all 16 disk pixels, 12 top-jet pixels, and all 16 bottom-jet pixels.
 
+### Fortran input decks
+
+The primary CLI reads both names in `&files` and all 84 declared fields in the six groups in c76cb11's `read_inputs.f90`. The groups contain 16 camera, 8 fluid, 15 emission, 4 general, 12 simulation-file and 29 analytic-model fields. Model-specific validation is recorded in each model's row. Some arguments in the original have no active consumer.
+
+The reader accepts assignments on one line, comma or whitespace delimiters, quoted filenames with doubled quote characters, D exponents, null elements and repeat counts. The three numeric arrays (`nn`, `gridvals`, `coefindx`) accept one-based indices and strided sections. Partial assignments retain the other values. Character substring assignments and stand-alone model initialization files are outside this comparison.
+
+The [reference deck](../reference/upstream/namelist_inputs.in) and the [Fortran readback](../reference/fixtures/fortran/namelist_canonical.txt) produce the same Rust input structure. The 3×4 THINDISK camera produced two images. The largest normalized per-Stokes difference from the upstream FITS data was 1.63×10⁻⁷. Stokes V was zero in both. To regenerate the readback, link the [driver](../reference/upstream/namelist_roundtrip.f90) with the original `read_inputs.o`, copy the reference deck to `inputs.in` and run the driver in that directory. The fixture strips trailing spaces from output records. To regenerate the camera, put upstream's `ch24_vals.txt` beside the deck and run its `grtrans` with `&files ifile='inputs.in', ofile='native.fits' /`. The fixture stores each frequency's FITS extension as 12 rows of four Stokes values.
+
 ### Python camera entry points
 
 The wheel supports the upstream import `from pgrtrans import pgrtrans`. Call `pgrtrans.grtrans_main(...)` with the original positional sequence or named arguments. It populates `ab[coordinate,pixel]`, `ivals[channel,pixel,camera]`, and `freqs[frequency]` as float64 arrays. Positions are taken from the first camera. Copy arrays you want to retain and call `del_pgrtrans_data()` before starting another run. A nonempty `outfile` uses the same FITS or binary writer as the CLI.
@@ -239,7 +253,9 @@ The wheel function `grtrans_python.thickdisk_diagnostics(grid, dump_prefix, inde
 
 The [reference patch](../reference/upstream/thickdisk-series.patch) removes unconditional debug reads at cells 2,223 and 449,827, bounds the radial index, takes the time from each dump header, and corrects rolling array lengths and velocity history. It makes the small-grid and time-series comparisons reproducible. The earlier HARM family of readers uses its own time conventions.
 
-Build c76cb11 with the patch and link the [profile driver](../reference/upstream/thickdisk_profiles.f90) to that build. With NumPy and Astropy installed, `python reference/upstream/regenerate_thickdisk.py PATCHED_GRTRANS PROFILE_DRIVER --out /tmp/thickdisk-reference` writes the reference images and profiles. These comparisons cover the binary formats used by the active camera entry point. The alternate formatted source branches and original research dumps remain unverified.
+Build c76cb11 with the patch and link the [profile driver](../reference/upstream/thickdisk_profiles.f90) to that build. With NumPy and Astropy installed, `python reference/upstream/regenerate_thickdisk.py PATCHED_GRTRANS PROFILE_DRIVER --out /tmp/thickdisk-reference` writes the reference images and profiles. Rust also reads formatted grids and field-line dumps with whitespace or comma-separated numeric columns, Fortran D exponents and repeat counts. Keep the same 30-value header, cell order and filenames. The grid and snapshot encodings are detected independently. In single- and three-frame thermal comparisons the formatted and binary Fortran paths produced identical Stokes values at the nine-digit fixture precision. Rust's mixed-format and all-text runs reproduced its binary camera values exactly. Original research dumps remain unverified.
+
+The upstream camera always selects binary input. To reproduce its formatted reader, apply the [formatted-input patch](../reference/upstream/thickdisk-formatted.patch) after the series patch in a second checkout. This selects the formatted routines, fixes the grid scratch array dimensions, and uses formatted reads on the field-line text stream. Pass the resulting executable as `--formatted-grtrans EXECUTABLE` to the same generation command.
 
 ### Standalone geokerr in Python
 
