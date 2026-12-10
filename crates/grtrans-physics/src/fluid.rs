@@ -473,7 +473,7 @@ pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<Loa
             name: fname.to_string(),
             state: ModelState::Sphacc,
         },
-        "HARM" if args.nt != 1 => load_harm_series(args)?,
+        "HARM" if args.nt != 1 => load_harm_series_for_camera(args, Some(a))?,
         "KORAL3D" | "KORAL3D_DISK" | "KORAL3D_TOPJET" | "KORAL3D_BOTJET" => LoadedFluid {
             name: fname.to_string(),
             state: ModelState::Koral(Arc::new(koral::Series::load_volume(args, a)?)),
@@ -509,6 +509,7 @@ pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<Loa
             let data = harm::read_harm_snapshot(
                 std::path::Path::new(&path),
                 harm::Header::from_path(&args.hfile)?,
+                Some(a),
             )?;
             LoadedFluid {
                 name: fname.to_string(),
@@ -632,6 +633,14 @@ pub fn load_harm3d_series(args: &FluidArgs, spin: f64) -> Result<LoadedFluid, St
 }
 
 pub fn load_harm_series(args: &FluidArgs) -> Result<LoadedFluid, String> {
+    load_harm_series_for_camera(args, None)
+}
+
+/// Load a HARM snapshot window and check its grid against the optional camera spin.
+pub fn load_harm_series_for_camera(
+    args: &FluidArgs,
+    spin: Option<f64>,
+) -> Result<LoadedFluid, String> {
     Ok(LoadedFluid {
         name: "HARM".into(),
         state: ModelState::HarmSeries(Arc::new(harm::HarmSeries::with_header(
@@ -639,6 +648,7 @@ pub fn load_harm_series(args: &FluidArgs) -> Result<LoadedFluid, String> {
             args.indf,
             args.nt,
             harm::Header::from_path(&args.hfile)?,
+            spin,
         )?)),
     })
 }

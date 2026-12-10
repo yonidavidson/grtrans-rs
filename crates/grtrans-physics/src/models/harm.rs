@@ -78,7 +78,7 @@ fn transformbl2mksh(r: f32, theta: f32, h: f32) -> (f32, f32) {
 
 /// Read the HARM dump (single snapshot).
 pub fn initialize_harm_model(path: &Path) -> HarmData {
-    read_harm_snapshot(path, None)
+    read_harm_snapshot(path, None, None)
         .unwrap_or_else(|err| panic!("HARM dump {}: {err}", path.display()))
 }
 
@@ -118,6 +118,19 @@ impl Header {
             h: v[24] as f32,
         })
     }
+    fn check_spin(&self, camera: Option<f64>) -> Result<(), String> {
+        if let Some(spin) = camera {
+            // The upstream literal 1e-4 is single precision before promotion.
+            if !((f64::from(self.asim) - spin).abs() <= f64::from(1e-4_f32)) {
+                return Err(format!(
+                    "HARM header spin {} differs from camera spin {spin}",
+                    self.asim
+                ));
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn from_path(path: &str) -> Result<Option<Self>, String> {
         if path.is_empty() {
             return Ok(None);
@@ -129,7 +142,14 @@ impl Header {
     }
 }
 
-pub(crate) fn read_harm_snapshot(path: &Path, grid: Option<Header>) -> Result<HarmData, String> {
+pub(crate) fn read_harm_snapshot(
+    path: &Path,
+    grid: Option<Header>,
+    spin: Option<f64>,
+) -> Result<HarmData, String> {
+    if let Some(header) = grid {
+        header.check_spin(spin)?;
+    }
     let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut reader = BufReader::new(file);
     let mut fields = [0.; 26];
@@ -148,7 +168,12 @@ pub(crate) fn read_harm_snapshot(path: &Path, grid: Option<Header>) -> Result<Ha
         ..
     } = match grid {
         Some(metadata) => metadata,
-        None => Header::from_fields(&fields).map_err(|e| format!("{}: {e}", path.display()))?,
+        None => {
+            let header =
+                Header::from_fields(&fields).map_err(|e| format!("{}: {e}", path.display()))?;
+            header.check_spin(spin)?;
+            header
+        }
     };
     nx1.checked_mul(nx2).ok_or("HARM grid size overflow")?;
     let width = 34_usize
@@ -384,33 +409,41 @@ pub struct HarmSeries {
     window: SnapshotWindow<HarmData>,
     prefix: String,
     header: Option<Header>,
+    spin: Option<f64>,
 }
 
 impl HarmSeries {
     pub fn load(prefix: &str, index: i32, count: i32) -> Result<Self, String> {
-        Self::with_header(prefix, index, count, None)
+        Self::with_header(prefix, index, count, None, None)
     }
     pub(crate) fn with_header(
         prefix: &str,
         index: i32,
         count: i32,
         header: Option<Header>,
+        spin: Option<f64>,
     ) -> Result<Self, String> {
-        let window = SnapshotWindow::load(index, count, |i| Self::read(prefix, i, header))?;
+        let window = SnapshotWindow::load(index, count, |i| Self::read(prefix, i, header, spin))?;
         Ok(Self {
             window,
             prefix: prefix.into(),
             header,
+            spin,
         })
     }
 
-    fn read(prefix: &str, index: i32, header: Option<Header>) -> Result<HarmData, String> {
-        read_harm_snapshot(Path::new(&format!("{prefix}{index:03}")), header)
+    fn read(
+        prefix: &str,
+        index: i32,
+        header: Option<Header>,
+        spin: Option<f64>,
+    ) -> Result<HarmData, String> {
+        read_harm_snapshot(Path::new(&format!("{prefix}{index:03}")), header, spin)
     }
 
     pub fn advance(&mut self, dt: f64) -> Result<(), String> {
         self.window
-            .advance(dt, |i| Self::read(&self.prefix, i, self.header))
+            .advance(dt, |i| Self::read(&self.prefix, i, self.header, self.spin))
     }
 
     pub fn fluid_vars(&self, x: &[FourVector], a: f32, f: &mut crate::fluid::Fluid) {
