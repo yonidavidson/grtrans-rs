@@ -1,4 +1,4 @@
-"""Compile the public HARM and FFJET programs and compare their complete numeric output."""
+"""Compile the public HARM, FFJET and HOTSPOT programs and compare their complete numeric output."""
 import argparse
 import math
 import os
@@ -67,16 +67,57 @@ def run_case(model, work, upstream, rust):
     return rows
 
 
+def run_hotspot(work, upstream, rust):
+    work.mkdir()
+    # The checked-in public caller predates the photon argument and f64 density.
+    with (Path(__file__).parent / "test-hotspot-signature.patch").open() as patch:
+        subprocess.run(["patch", "-s", "-o", work / "test_hotspot.f90",
+                        upstream / "test_hotspot.f90"], stdin=patch, check=True)
+    objects = ["fluid_model_hotspot", "class_four_vector", "kerr", "math", "phys_constants"]
+    subprocess.run([os.environ.get("FC", "gfortran"), "-fopenmp", f"-I{upstream}",
+                    work / "test_hotspot.f90", *(upstream/(o+".o") for o in objects),
+                    "-o", work/"native"], check=True)
+    (work / "hotspot.in").write_text("&hotspot\n rspot=.5, r0spot=6, n0spot=10000, bl06=0\n/\n")
+    subprocess.run([work/"native"], cwd=work, check=True, stdout=subprocess.DEVNULL)
+    rust_output = work / "rust"
+    rust_output.mkdir()
+    subprocess.run([rust, "hotspot", "hotspot.in", rust_output], cwd=work, check=True)
+    native, port = [values(d/"test_hotspot.out") for d in (work, rust_output)]
+    if native[:3] != [10, 50, 20] or native[:3]!=port[:3] or len(native)!=31003 or len(port)!=31003:
+        raise ValueError("invalid HOTSPOT output shape")
+    # Two coordinate arrays, then density, radius and azimuth for each observer time.
+    rows=[]
+    for k in range(62):
+        start=3+500*k
+        field=native[start:start+500]
+        delta=max(abs(a-b) for a,b in zip(field,port[start:start+500]))
+        if delta>2e-6*max(1,max(map(abs,field))):
+            raise ValueError(f"HOTSPOT record {k} maximum absolute difference {delta}")
+        indices=sorted({0,12,223,499,field.index(max(field)),field.index(min(field))})
+        rows.extend(f"{k} {i} {field[i]:.17g}" for i in indices)
+    summary, actual = [values(d/"unit_test_hotspot.out") for d in (work,rust_output)]
+    if len(summary)!=3 or len(actual)!=3 or max(abs(a-b) for a,b in zip(summary,actual))>1e-7:
+        raise ValueError("HOTSPOT summary mismatch")
+    rows.append("summary "+" ".join(format(x,".17g") for x in summary))
+    print("HOTSPOT maximum absolute difference over 31,000 field samples:",
+          max(abs(a-b) for a,b in zip(native[3:],port[3:])))
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--upstream", required=True, type=Path, help="compiled upstream directory")
     parser.add_argument("--rust", required=True, type=Path, help="compiled fluid_plane example")
     parser.add_argument("--samples", type=Path, help="write the checked-in compact reference")
+    parser.add_argument("--hotspot-samples", type=Path, help="write the compact orbit reference")
     args = parser.parse_args()
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
         for model in FILES:
             rows.extend(run_case(model, Path(tmp)/model, args.upstream.resolve(), args.rust.resolve()))
+        hotspot_rows = run_hotspot(Path(tmp)/"hotspot", args.upstream.resolve(), args.rust.resolve())
+    if args.hotspot_samples:
+        args.hotspot_samples.write_text("\n".join(hotspot_rows)+"\n")
     if args.samples:
         args.samples.write_text("\n".join(rows)+"\n")
 

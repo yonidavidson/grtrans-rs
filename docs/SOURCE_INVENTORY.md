@@ -300,13 +300,13 @@ Individual evidence under review
 
 <details><summary>fluid_model_hotspot.f90 (4 definitions)</summary>
 
+Compared by [hotspot_signed.rs](../crates/grtrans-physics/tests/hotspot_signed.rs)
+
+[`init_hotspot`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_hotspot.f90#L37), [`advance_hotspot_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_hotspot.f90#L57), [`hotspot_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_hotspot.f90#L62)
+
 Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 [`read_hotspot_inputs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_hotspot.f90#L29)
-
-Individual evidence under review
-
-[`init_hotspot`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_hotspot.f90#L37), [`advance_hotspot_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_hotspot.f90#L57), [`hotspot_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_hotspot.f90#L62)
 
 </details>
 
@@ -740,7 +740,7 @@ Compared by [fluid_plane.rs](../crates/grtrans/examples/fluid_plane.rs)
 
 <details><summary>test_hotspot.f90 (1 definitions)</summary>
 
-Individual evidence under review
+Compared by [fluid_plane.rs](../crates/grtrans/examples/fluid_plane.rs)
 
 [`testhotspot`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/test_hotspot.f90#L2)
 
@@ -754,5 +754,5 @@ Individual evidence under review
 
 </details>
 
-The inventory links individual reference checks for 252 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 256 of 727 definitions. The README lists scientific feature coverage.
 

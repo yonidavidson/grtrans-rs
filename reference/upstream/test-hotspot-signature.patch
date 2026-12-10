@@ -1,0 +1,16 @@
+--- a/test_hotspot.f90
++++ b/test_hotspot.f90
+@@ -8 +8 @@
+-  type (four_vector), dimension(:), allocatable :: u,b,x,xx
++  type (four_vector), dimension(:), allocatable :: u,b,x,xx, photon
+@@ -11,0 +12 @@
++  real(8), allocatable :: density(:)
+@@ -51,0 +53,4 @@
++  allocate(photon(nr*nph),density(nr*nph))
++  do i=1,nr*nph
++     photon(i)%data=0d0
++  enddo
+@@ -55 +60,2 @@
+-     call hotspot_vals(x,a,n,b,u,xx)
++     call hotspot_vals(x,photon,dble(a),density,b,u,xx)
++     n=real(density)
