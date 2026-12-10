@@ -1,7 +1,5 @@
 //! DLSODES ISTATE=3 sparse matrix preprocessing and history changes.
-use super::{
-    weights, Iteration, Method, OdeSession, Options, SolverError, StepLimits, Strategy, System,
-};
+use super::{Iteration, Method, OdeSession, Options, SolverError, StepLimits, Strategy, System};
 use crate::odepack::sparse::SparseState;
 use crate::odepack::{SparseCorrector, SparseSource};
 
@@ -32,7 +30,7 @@ impl<const N: usize> OdeSession<N> {
             let y = &self.state.history[0];
             // Only MOSS=2 perturbs the accepted state on continuation.
             let w = match &source {
-                SparseSource::Differences { .. } => weights(y, &self.rtol, &self.atol)?,
+                SparseSource::Differences { .. } => self.mesh_weights()?,
                 _ => [1.; N],
             };
             let pattern = source.discover(system, self.time(), y, &w, false)?;

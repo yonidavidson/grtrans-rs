@@ -193,6 +193,18 @@
     "implicit_reductions.txt": {
       "sha256": "541ace1c058e6579b517dfccf3a108d397a4cf42c52ff6bd9f7c72235fd9eefb"
     },
+    "implicit_sparse_changes.txt": {
+      "sha256": "0db578d896f0adcac826c1a43ba44a0b198601e9c9f88876e14ef2eda51e4ec6"
+    },
+    "implicit_sparse_reduced_seeds.txt": {
+      "sha256": "dd4cf271daac4a791ea3061f0764db970b6b9d9b89e3251f0f66839574f82944"
+    },
+    "implicit_sparse_reductions.txt": {
+      "sha256": "6b33167277aed77307c213a939d2639dfc3af043041822dedc8db9ecf128f90b"
+    },
+    "implicit_sparse_seeds.txt": {
+      "sha256": "3d105f25483ba6ffcb7831af456a1027efadb0e644d962c62f9f87734401a730"
+    },
     "implicit_workspace.txt": {
       "sha256": "3fa6b60870cea62ce318fee117850845b8a763655f951849a90fa68433979f5e"
     },

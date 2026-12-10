@@ -44,6 +44,9 @@ fn agrees_with_all_five_sparse_structure_modes() {
                                 mass: structure(true),
                                 jacobian: structure(false),
                             },
+                            _ if initial == 0 => ImplicitSparseSource::Driver {
+                                mass: (moss >= 3).then(|| structure(true)),
+                            },
                             1 | 3 => ImplicitSparseSource::Jacobian {
                                 mass: (moss == 3).then(|| structure(true)),
                                 jacobian: &jac,
@@ -108,3 +111,6 @@ fn agrees_with_all_five_sparse_structure_modes() {
     assert!(worst < 2e-8, "maximum absolute state error {worst:e}");
     assert!(rows.next().is_none());
 }
+
+#[path = "dlsodis/continuation.rs"]
+mod continuation;

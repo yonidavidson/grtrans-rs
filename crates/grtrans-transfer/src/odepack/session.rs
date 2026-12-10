@@ -376,6 +376,10 @@ impl<const N: usize> OdeSession<N> {
             .or(self.state.implicit_stats)
             .or(self.saved_sparse)
     }
+    pub(super) fn mesh_weights(&self) -> Result<[f64; N], SolverError> {
+        weights(&self.state.history[0], &self.rtol, &self.atol)
+    }
+
     pub fn steps(&self) -> usize {
         self.state.steps
     }
