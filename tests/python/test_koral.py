@@ -1,0 +1,94 @@
+"""Generate axisymmetric KORAL snapshots with BL four-vectors and optional bins."""
+import numpy as np
+
+
+def write_snapshot(directory, index, binned):
+    nx, ny = 12, 20
+    spin, offset, h, a, b, p = .9375, .2, .35, .04, .12, 1.25
+    x1, x2 = np.meshgrid(np.linspace(np.log(2.5), np.log(200), nx),
+                         (np.arange(ny) + .5) / ny, indexing="ij")
+    r = offset + np.exp(x1)
+    th = .5*np.pi*(1 + np.tan(h*np.pi*(-.5+x2+(1-2*x2)*(a+2**p*(b-a)/r**p))) /
+                   np.tan(.5*h*np.pi))
+    sigma = r**2 + spin**2*np.cos(th)**2
+    sin2 = np.sin(th)**2
+    gtt, gtp = -1 + 2*r/sigma, -2*spin*r*sin2/sigma
+    grr = sigma / (r**2 - 2*r + spin**2)
+    gpp = (r**2 + spin**2 + 2*spin**2*r*sin2/sigma)*sin2
+    phase = index-40
+    vr, omega = -.01*(1+.08*phase), .5*(1+.05*phase)/(r**1.5+spin)
+    ut = 1/np.sqrt(-(gtt+2*gtp*omega+grr*vr**2+gpp*omega**2))
+    ur, up = ut*vr, ut*omega
+    br, bth, bp = 1.2*np.cos(th), 4/r, 2/r
+    bt = -(grr*ur*br + (gtp*ut+gpp*up)*bp)/(gtt*ut+gtp*up)
+    bins = 4
+    data = np.zeros((nx,ny,42+bins if binned else 38))
+    data[...,3:7] = np.stack((x1,x2,r,th),axis=-1)
+    shape = (1+.3*x2)*np.exp(-r/35)*(1+.12*phase)
+    data[...,9] = 1e-17*shape
+    data[...,11:15] = np.stack((ut,ur,np.zeros_like(r),up),axis=-1)
+    data[...,15] = sigma*np.sin(th)
+    data[...,24:28] = np.stack((bt,br,bth,bp),axis=-1)*(1+.07*phase)
+    data[...,32] = 6e10*(1+x2)*(1+.10*phase)
+    if binned:
+        data[...,42:] = shape[...,None]*np.array([5e5, 8e3, 3e2, 4.0])
+    header = f"{index*20} {nx} {ny} {spin} 0 {offset} {h} {a} {b} {p}\n"
+    if binned:
+        header += f"{bins} 2 4096\n"
+    (directory / "header").write_text(header)
+    with (directory / f"dump{index:03}").open("w") as f:
+        f.write(header)
+        np.savetxt(f, data.reshape(-1,data.shape[-1]),fmt="%.14e")
+
+
+def check_koral(root):
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    import grtrans_python as gt
+
+    with TemporaryDirectory() as wd:
+        directory = Path(wd)
+        params = dict(fhfile=str(directory/"header"), fdfile=str(directory/"dump"),
+                      findf=40, gmin=-1., ftscl=1.5, fscalefac=2., nload=1,
+                      standard=1, spin=.9375, mumin=.12, mumax=.12, nmu=1, phi0=-.5,
+                      uout=.04, nn=[4, 4, 90], i2=16, gridvals=[6, 12, -1, 1],
+                      iname="delo", mbh=4e6, nmdot=1, mdotmin=1.57e15, mdotmax=1.57e15,
+                      nfreq=1, fmin=2.3e11, muval=.25)
+        for binned in (False, True):
+            for index in range(39, 43):
+                write_snapshot(directory, index, binned)
+            model = "KORALNTH" if binned else "KORAL"
+            cases = [("BINS",1), ("HYBRIDTHBINS",1)] if binned else [("RHO",1), ("POLSYNCHTH",4)]
+            for nt,fnt in [(1,1), (3,2)]:
+                fixture = f"koral_{'bins' if binned else 'thermal'}_{nt}.txt"
+                reference = np.loadtxt(root/"reference/fixtures/fortran"/fixture).reshape(nt,16,-1)
+                offset = 0
+                for mode,channels in cases:
+                    _,image,_ = gt.run_image(**params,fname=model,ename=mode,nvals=channels,
+                                             nt=nt,fnt=fnt,dt=20.)
+                    assert image.shape == (16,channels,nt)
+                    ref = reference[:,:,offset:offset+channels]
+                    error = np.abs(image.transpose(2,0,1)-ref).sum(axis=1) / np.abs(ref).sum(axis=1)
+                    assert np.all(error < 1e-5), (model, mode, nt, error)
+                    offset += channels
+
+        opts = {**params, "fname":"KORALNTH", "ename":"BINS", "nvals":1, "fnt":1, "nt":1}
+        for overrides,message in [({"nvals":4},"nvals=1"), ({"fname":"KORAL"},"KORALNTH"),
+                                  ({"gmin":1.0},"stored electron temperature"),
+                                  ({"spin":0.5},"spin")]:
+            try:
+                gt.run_image(**{**opts, **overrides})
+            except ValueError as error:
+                assert message in str(error)
+            else:
+                raise AssertionError(f"accepted {overrides}")
+        path = directory/"dump040"
+        lines = path.read_text().splitlines()
+        lines[2] = " ".join(lines[2].split()[:-1])
+        path.write_text("\n".join(lines)+"\n")
+        try:
+            gt.run_image(**opts)
+        except ValueError as error:
+            assert "expected 46 columns, got 45" in str(error)
+        else:
+            raise AssertionError("accepted a missing electron bin")

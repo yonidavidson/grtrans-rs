@@ -11,7 +11,6 @@
 
 use crate::models::ffjet::{self, FfjetData};
 use crate::models::harm::{self, HarmData};
-use crate::models::harm3d;
 use crate::models::hotspot::{self, HotspotState};
 use crate::models::numdisk::Numdisk;
 use crate::models::phatdisk::{self, PhatdiskState};
@@ -21,6 +20,7 @@ use crate::models::schnittman::{self, SchnittmanState};
 use crate::models::sphacc;
 use crate::models::thindisk::{self, ThindiskState};
 use crate::models::toy::{self, ToyState};
+use crate::models::{harm3d, koral};
 use grtrans_core::four_vector::FourVector;
 use std::sync::Arc;
 
@@ -248,6 +248,7 @@ pub enum ModelState {
     Sphacc,
     Powerlaw(PowerlawState),
     Harm(Arc<HarmData>),
+    Koral(Arc<koral::Series>),
     Harm3d(Arc<harm3d::Snapshot>),
     Harm3dSeries(Arc<harm3d::Series>),
     HarmSeries(Arc<harm::HarmSeries>),
@@ -271,6 +272,8 @@ pub struct Fluid {
     pub model: i32,
     pub nfreq: usize,
     pub nrelbin: usize,
+    /// Electron densities per unit gamma, point-major with bins varying fastest.
+    pub nnth: Vec<f32>,
     pub rin: f32,
     pub bingammamin: f32,
     pub bingammamax: f32,
@@ -297,6 +300,7 @@ impl Fluid {
             model: model::DUMMY,
             nfreq: 0,
             nrelbin: 0,
+            nnth: Vec::new(),
             rin: 0.0,
             bingammamin: 1.0,
             bingammamax: 1.0,
@@ -342,6 +346,11 @@ pub fn initialize_fluid_model(loaded: &LoadedFluid, nup: usize) -> Fluid {
             f.bmag = vec![0.0; nup];
             f.p = vec![0.0; nup];
             f.rho2 = vec![0.0; nup];
+        }
+        "KORAL" | "KORALNTH" => {
+            f.model = model::KORAL;
+            f.bmag = vec![0.0; nup];
+            f.p = vec![0.0; nup];
         }
         "HARM" | "HARM3D" => {
             f.model = if loaded.name == "HARM" {
@@ -416,6 +425,10 @@ pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<Loa
             state: ModelState::Sphacc,
         },
         "HARM" if args.nt != 1 => load_harm_series(args)?,
+        "KORAL" | "KORALNTH" => LoadedFluid {
+            name: fname.to_owned(),
+            state: ModelState::Koral(Arc::new(koral::Series::load(args, a, fname == "KORALNTH")?)),
+        },
         "HARM3D" if args.nt != 1 => load_harm3d_series(args, a)?,
         "HARM3D" => LoadedFluid {
             name: fname.to_string(),
@@ -578,6 +591,7 @@ pub fn get_fluid_vars(
             powerlaw::get_powerlaw_fluidvars(state, x, a as f32, f);
         }
         (ModelState::HarmSeries(window), model::HARM) => window.fluid_vars(x, a as f32, f),
+        (ModelState::Koral(window), model::KORAL) => window.fluid_vars(x, a as f32, f),
         (ModelState::Harm3dSeries(window), model::HARM3D) => window.fluid_vars(x, a as f32, f),
         (ModelState::Harm3d(data), model::HARM3D) => data.fluid_vars(x, a as f32, f),
         (ModelState::Harm(data), model::HARM) => {
@@ -656,6 +670,7 @@ pub fn convert_fluid_vars(
             let (ncgs, ncgsnth, bcgs, tcgs) = toy::convert_toy(f);
             (ncgs, ncgsnth, bcgs, tcgs)
         }
+        model::KORAL => koral::convert(f, sp),
         model::HARM3D => harm3d::convert(f, sp),
         model::HARM => {
             // convert_fluidvars_harm: scale_sim_units + monika_e with

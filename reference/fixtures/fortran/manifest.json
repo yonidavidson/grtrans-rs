@@ -28,8 +28,23 @@
     "harm3d_series_3_60_1.txt": {
       "sha256": "59a0e4a1b2d4ed1c5fcda35d3843eb8ad3ff1e8e59ed37bc09e430fb5216c11e"
     },
+    "koral_bins_1.txt": {
+      "sha256": "a39709fb662e4d6ee3853e1e66c241f3786dcff328730c10b39ce06fdc0b82c8"
+    },
+    "koral_bins_3.txt": {
+      "sha256": "597f4c57984ddcd6e09b486fe96489fb30b980cbf33aab4ad517f1760fdc0b57"
+    },
+    "koral_thermal_1.txt": {
+      "sha256": "46d9f8169b8aaafd38b9f5fa10a4b5e9e60e82a820b587caad78d6c0e1dce5ee"
+    },
+    "koral_thermal_3.txt": {
+      "sha256": "26faf05be86de39c2a81ab5a7752f3562ef15a6b424b86f0168445f1763bbf96"
+    },
     "test_bessel.txt": {
       "sha256": "81740516c66e2664786bc9b525bf7ee00bf8b36a5721c20c3a48b77bf9f3ac66"
+    },
+    "test_binned.txt": {
+      "sha256": "08b68ba696be33ffe765ff0b8460f409ece5545f90f5d3a756bd14ac04084383"
     },
     "test_electron_tail.txt": {
       "sha256": "eca3b46494d1b74b44462a473f8439a6819f14f57480715a6b3beca1f5f5cdbe"

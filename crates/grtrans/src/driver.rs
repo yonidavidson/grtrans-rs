@@ -143,6 +143,21 @@ pub(crate) fn trace_ray_with_diagnostics(
     // assign_emis_params (all ported types)
     e.assign_params(&tcgs);
     e.assign_synch_params(&ncgs, &ncgsnth, &bcgs, &tcgs);
+    if matches!(
+        e.type_,
+        grtrans_physics::emissivity::etype::EBINS
+            | grtrans_physics::emissivity::etype::EHYBRIDTHBINS
+    ) {
+        e.electron_bins = Some(
+            grtrans_physics::binned::GammaBins::new(
+                f64::from(f.bingammamin),
+                f64::from(f.bingammamax),
+                f.nrelbin,
+            )
+            .expect("validated KORAL electron bin header"),
+        );
+        e.bin_density = f.nnth.iter().copied().map(f64::from).collect();
+    }
     if e.type_ == grtrans_physics::emissivity::etype::EINTERP {
         // PHATDISK supplies the per-point flux table and frequency grid
         e.fnu = f.fnu.iter().map(|v| *v as f64).collect();

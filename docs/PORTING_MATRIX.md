@@ -55,6 +55,7 @@ Documented upstream quirks reproduced or resolved:
 | `calcgmin.f90` and `fluid.f90::assign_source_params` | `physics::fluid::SourceParams::assign_tail` | tested with a convention | `stype=tail` fits the minimum Lorentz factor using `p2` and adjusts nonthermal density when it exceeds `gmax`. Twelve Fortran samples cover zero injection, zero temperature, and both cutoff branches. Two 6×6 SARIAF/DELO images with `p1=3.5, p2=3` agree within 5.1e-8 in each Stokes component (sum of absolute pixel differences divided by sum of absolute reference pixels). At `p2=3.5` upstream leaves three inverse-sine-term coefficients undefined. Rust gives this term zero amplitude. Compiling upstream `calcgmin.f90` with gfortran `-finit-local-zero` gives agreement within 6.6e-8 for the same camera at `gmax=1e5`. |
 | MAXJUTT / MAXCOMP (`calc_maxjutt.f90`, `calc_maxcomp.f90`) | `physics::maxwell` | done | weighted polsynchth ladder; `test_maxwell` fixture 1.1e-12 (incl. MAXCOMP selection) + MAXJUTT end-to-end on POWERLAW 6.6e-4 (delta=2, 6 weights) |
 | `INTERP` (`interpemis_noabs`) | `physics::emissivity::interpemis_noabs` | done | log-log interpolation incl. the f32 arithmetic; `test_interp` bit-exact; below-grid clamped (upstream OOB NaN). `INTERPPOL` selects four transfer equations and uses the same intensity table. The ten unassigned coefficients are zero in Rust. A [controlled Fortran comparison](VALIDATION_PLAN.md#phatdisk-four-stokes-reference) covers single-point and integrated images. |
+| `BINS`, `HYBRIDTHBINS` | `physics::binned`, `physics::emissivity` | tested | Eight Fortran coefficient samples exercise the low-frequency cap, cut-off, zero population and zero field. Generated KORALNTH images exercise both scalar modes. |
 | `rhoemis` and `coefindx` | `physics::emissivity` | tested cases | Density emission on SCHNITTMAN; all-on, all-off and Faraday-disabled FFJET comparisons against upstream. |
 
 ## Fluid models
@@ -75,7 +76,8 @@ Documented upstream quirks reproduced or resolved:
 | `NUMDISK` | `physics::models::numdisk` | tested with a generated table | Four-byte Fortran records, f32 scales, lower-cell temperature lookup and zero-angle polarization. The Rust reader extends the upstream inner temperature floor outside the radial grid where upstream subscripts are undefined. An 8×8 table produced an identical 4×4 FITS image on Linux. Real simulation table validation is outstanding. |
 | `HARM` | `physics::models::harm` | done | formatted dump reader, MKS→KS→BL transforms, LNRF velocities, 2D interpolation and rolling snapshot selection; fluid fixture 7.6e-6; end-to-end 4.8e-2 with the upstream integrator deviation documented in VALIDATION_PLAN §3.1 |
 | `HARM3D` | `physics::models::harm3d` | partial | Single and rolling Chris White snapshots. Outer-grid samples use the last radius where upstream can index beyond the grid. [File format and test case](#harm3d-snapshot) |
-| `HARMPI`, `IHARM`, `KORAL*`, `MB09`, `THICKDISK` | — | blocked | require simulation dumps not shipped with the upstream repository |
+| `KORAL`, `KORALNTH` | `physics::models::koral` | tested on generated data | Single and rolling axisymmetric snapshots with stored electron temperature. [Format and comparison](#axisymmetric-koral) |
+| `HARMPI`, `IHARM`, `KORAL3D*`, `MB09`, `THICKDISK` | — | outstanding | Readers and reference cases are needed. |
 
 ## Transfer
 
@@ -92,7 +94,7 @@ Documented upstream quirks reproduced or resolved:
 | Upstream | Rust item | Status | Notes |
 | --- | --- | --- | --- |
 | `grtrans_driver.f90` | `grtrans::driver` | partial | Single-point and integrated paths include the seven and nineteen optional camera channels, respectively. The upstream `debug=1` geodesic dump remains outstanding. |
-| `pgrtrans.f90` time loop and `initialize_geo_tabs` | `grtrans::run` | partial | `nt`, `dt` and `nload` tested on both analytic hotspots. HARM and HARM3D roll a window of snapshots and select a past dump for each ray sample. Other file-backed time evolutions remain outstanding. |
+| `pgrtrans.f90` time loop and `initialize_geo_tabs` | `grtrans::run` | partial | `nt`, `dt` and `nload` tested on both analytic hotspots. HARM, HARM3D and 2D KORAL roll a window of snapshots and select a past dump for each ray sample. Other file-backed time evolutions remain outstanding. |
 | `read_inputs.f90` | `grtrans::cli` (in progress) | partial | namelist parsing |
 | FITS output (`camera.f90` `kwrite_raytrace_camera`, cflag=1) | `grtrans::fits::write_fits` | done | dependency-free writer (2880-byte blocks, big-endian f32); primary + one IMAGE extension per frequency, NX/NY/NU at positional cards 6/7/8 as the upstream Python reader assumes. Validated with astropy + the upstream reader logic on THINDISK (1.14e-7, ab exact) and a structural round-trip test |
 | plain binary output | `grtrans::run::write_binary` | tested | Four-byte little-endian record markers. The CLI writes NX, NY and observing frequency as three single-precision key records per camera. The THINDISK regression reads all 25 frequencies. |
@@ -143,3 +145,20 @@ The binary branch of `fluid_model_harm3d.f90` at `c76cb11` leaves the snapshot t
 Each entry is the maximum across three observer frames. For each frame and channel the error is the sum of absolute pixel differences divided by the sum of absolute reference pixels.
 
 To reproduce the comparison, generate dumps 038 through 046 using `write_snapshot(directory, index=i, evolving=True)` in [the Python test](../tests/python/test_harm3d.py). Use the single-snapshot camera above with `nt=3` and the row's `fnt`, `dt` and `nload`. Run `RHO` with one channel and `POLSYNCHTH` with four. For the last two rows apply the reference patch to a separate checkout of `c76cb11` and rebuild the executable. The fixture columns are density, I, Q, U and V, with pixels grouped by observer frame. These generated grids exercise changes in density, internal energy, radial inflow, rotation and the magnetic field, including the time component required by four-velocity normalization.
+
+### Axisymmetric KORAL
+
+Set `fname='KORAL'` or `'KORALNTH'`, `fhfile` to the formatted header and `fdfile` to the dump prefix. For `findf=40` the first filename is `<prefix>040`. Each dump starts with its own header. The ten fields are time, radial and polar dimensions, spin, black-hole mass, radial offset, and the four MKS3 polar-map parameters. Set `gmin < 0` to use the file's electron temperature. The alternative upstream prescription needs a proton temperature that the 2D reader leaves undefined. Production simulation files still need independent validation.
+
+Each formatted cell occupies one line, with the polar coordinate varying fastest. The thermal layout has 38 columns. The binned layout includes a second header with the bin count and lower and upper Lorentz factors. The spectrum starts at column 43 (one-based), giving 42 fixed columns plus the bins. Upstream reads one fewer column than it subsequently accesses. The [comparison patch](../reference/upstream/koral-series.patch) corrects that width and retains the complete density, magnetic field, electron bins and four-velocity when the time window rolls. The reader clamps samples beyond the last radius to the boundary cell. It follows upstream's asymmetric polar mask for the binned population. A polarized camera crossing the masked region returned NaNs in both executables. The finite comparison below uses near-equatorial rays.
+
+| Emission | Single snapshot | Three observer frames, two snapshots in memory |
+|---|---:|---:|
+| Density (`RHO`) | 1.8e-8 | 2.5e-8 |
+| Thermal polarized synchrotron (`POLSYNCHTH`), largest Stokes error | 1.2e-6 | 1.8e-6 |
+| Binned synchrotron (`BINS`) | Identical float32 pixels | 2.0e-8 |
+| Thermal plus binned synchrotron (`HYBRIDTHBINS`) | 1.1e-7 | 9.5e-8 |
+
+Each number bounds the sum of absolute pixel differences divided by the sum of absolute reference pixels for an individual frame and channel. The two single-snapshot thermal-model runs used the original executable. Binned runs and rolling windows used the patched executable. The separate [coefficient driver](../reference/fortran/test_binned.f90) uses unchanged Fortran emission and bin-spacing routines. Across eight cases its largest relative difference in a nonzero coefficient was below 4.5e-16. A zero field returns zero coefficients. Rust also uses this limit at exactly zero pitch.
+
+To regenerate the image references, use the [test grid generator](../tests/python/test_koral.py) for dump indices 39 through 42 with `binned=False` or `True`. Start from `reference/fixtures/harm/inputs.in`. Set the two paths as above, `findf=40`, `gmin=-1`, `ftscl=1.5`, `fscalefac=2`, `nload=1`, `dt=20`, `iname='delo'`, `nn=4,4,90`, `i2=16`, `gridvals=6,12,-1,1`, `mumin=mumax=0.12` and `cflag=1`. Run with `nt=fnt=1` or `nt=3, fnt=2`. For KORAL use `RHO` and `POLSYNCHTH` with one and four channels respectively. For KORALNTH use `BINS` and `HYBRIDTHBINS` with one channel. Fixture rows run by frame then pixel, with columns in the emission order of this table.

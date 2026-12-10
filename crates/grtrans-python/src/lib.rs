@@ -139,6 +139,7 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
     inp.fmdot = f64_kw(kw, "tmdot", inp.fmdot)?;
     inp.ftscl = f64_kw(kw, "ntscl", inp.ftscl)?;
     inp.ftscl = f64_kw(kw, "ftscl", inp.ftscl)?;
+    inp.fscalefac = f64_kw(kw, "fscalefac", inp.fscalefac)?;
     inp.frscl = f64_kw(kw, "nrscl", inp.frscl)?;
     inp.frscl = f64_kw(kw, "frscl", inp.frscl)?;
     inp.frin = f64_kw(kw, "frin", inp.frin)?;
