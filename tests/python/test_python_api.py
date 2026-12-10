@@ -79,6 +79,7 @@ def main() -> int:
     np.testing.assert_array_equal(last[3], full[3])
 
     for overrides, message in (
+        (dict(stype="typo"), "unsupported source type"),
         (dict(i1=0), "pixel range"),
         (dict(i2=0), "pixel range"),
         (dict(i1=3, i2=2), "pixel range"),
@@ -108,6 +109,19 @@ def main() -> int:
             assert "coefindx" in str(error)
         else:
             raise AssertionError(f"invalid coefindx accepted: {flags}")
+
+    # c76cb11 SARIAF reference deck with a polarized power-law tail and DELO.
+    _, tail, _ = gt.run_image(
+        fname="SARIAF", ename="POLSYNCHPL", stype="tail", iname="delo",
+        nvals=4, nfreq=1, nmu=1, nn=[6, 6, 200], i2=36, fmin=2.3e11, fmax=2.3e11,
+        standard=1, nrotype=2, spin=0.9375, mumin=0.6428, mumax=0.6428,
+        phi0=-0.5, uout=0.01, gridvals=[-15, 15, -15, 15], mbh=6.2e8,
+        ftscl=1.7e11, fnscl=3e7, fnnthscl=8e4, fnnthp=2.9, fbeta=10.0,
+        muval=0.25, p1=3.5, p2=3.0, jetalpha=0.02, gmax=100.0,
+    )
+    np.testing.assert_allclose(tail[:, :, 0].sum(axis=0, dtype=np.float64),
+                               [0.0085864087, -0.00092448815, 0.00072845133, -0.00029560186],
+                               rtol=1e-5)
 
     # single geodesic ray
     x, k, lam = gt.geodesic_ray(

@@ -25,7 +25,7 @@ META = {
     "kerr.f90": ("Kerr metric, frames, geodesic constants, polarization transport", "BL covariant/contravariant metric, KS metric, LNRF transforms, uks2ubl, bl2ks, calcg, calc_nullp, Walker-Penrose transport, comoving orthonormal frame, Maxwell-Juttner utilities", "grtrans-core::kerr", "class_four_vector, math, phys_constants"),
     "bessel.f90": ("Incomplete modified Bessel functions", "Series/continued-fraction evaluation (NR style)", "grtrans-core::bessel", "-"),
     "chandra_tab24.f90": ("Chandrasekhar (1960) table 24 polarization loading/interpolation", "Table interpolation of degree of polarization vs viewing angle", "grtrans-core::chandra_tab24", "ch24_vals.txt"),
-    "calcgmin.f90": ("Minimum Lorentz factor helper for power-law synchrotron", "Root solving", "grtrans-physics::emis", "polsynchemis"),
+    "calcgmin.f90": ("Minimum Lorentz factor and normalization for thermal electron tails", "Parametric fit", "grtrans-physics::fluid", "fluid"),
     "calc_maxjutt.f90": ("Bessel-function evaluation maxima (Maxwell-Juttner)", "Numerical maxima of Bessel combinations", "grtrans-physics::emis", "polsynchemis"),
     "calc_maxcomp.f90": ("Bessel-function evaluation maxima (power-law)", "Numerical maxima of Bessel combinations", "grtrans-physics::emis", "polsynchemis"),
     "geokerr_wrapper.f": ("geokerr Kerr geodesic solver (Dexter & Agol 2009)", "Semi-analytic geodesics via elliptic integrals and Jacobi elliptic functions; camera initialization; turning-point bookkeeping", "grtrans-geodesics::geokerr", "SNCNDN, ZROOTS, LAGUER (self-contained)"),

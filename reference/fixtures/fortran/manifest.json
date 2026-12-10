@@ -7,6 +7,9 @@
     "test_bessel.txt": {
       "sha256": "81740516c66e2664786bc9b525bf7ee00bf8b36a5721c20c3a48b77bf9f3ac66"
     },
+    "test_electron_tail.txt": {
+      "sha256": "eca3b46494d1b74b44462a473f8439a6819f14f57480715a6b3beca1f5f5cdbe"
+    },
     "test_elliptic.txt": {
       "sha256": "2d3bc9893ffd059a522c91edc219f45cb4d61a1d709351db533596c4b38d5b40"
     },
