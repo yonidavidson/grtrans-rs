@@ -301,14 +301,8 @@ pub fn odrv(
         for (position, &row) in order.iter().enumerate() {
             inverse[row] = position;
         }
-    } else {
-        seen.fill(usize::MAX);
-        for &j in inverse.iter() {
-            if j >= n || seen[j] != usize::MAX {
-                return Err(OrderingError::InvalidPermutation);
-            }
-            seen[j] = j;
-        }
+    } else if inverse_permutation(inverse, n).is_none() {
+        return Err(OrderingError::InvalidPermutation);
     }
     if path != 1 {
         let entries: usize = rows.iter().map(Vec::len).sum();
@@ -334,6 +328,43 @@ pub fn odrv(
             }
             rows[i] = row;
         }
+    }
+    Ok(())
+}
+
+pub(super) fn inverse_permutation(order: &[usize], n: usize) -> Option<Vec<usize>> {
+    if order.len() != n {
+        return None;
+    }
+    let mut inverse = vec![usize::MAX; n];
+    for (k, &i) in order.iter().enumerate() {
+        if i >= n || inverse[i] != usize::MAX {
+            return None;
+        }
+        inverse[i] = k;
+    }
+    Some(inverse)
+}
+
+/// Yale NROC. Reorder each row's column indices and values together in
+/// ascending order of their position in the supplied inverse column permutation.
+pub fn nroc(rows: &mut [Vec<(usize, f64)>], inverse: &[usize]) -> Result<(), OrderingError> {
+    let n = rows.len();
+    if inverse_permutation(inverse, n).is_none() {
+        return Err(OrderingError::InvalidPermutation);
+    }
+    let mut seen = vec![usize::MAX; n];
+    for (i, row) in rows.iter_mut().enumerate() {
+        for &(j, _) in row.iter() {
+            if j >= n {
+                return Err(OrderingError::InvalidStructure);
+            }
+            if seen[j] == i {
+                return Err(OrderingError::NativeFlag(n + i + 1));
+            }
+            seen[j] = i;
+        }
+        row.sort_unstable_by_key(|&(j, _)| inverse[j]);
     }
     Ok(())
 }

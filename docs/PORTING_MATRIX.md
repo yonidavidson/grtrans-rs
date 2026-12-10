@@ -193,6 +193,10 @@ The standalone `grtrans_transfer::odepack::odrv` accepts sparse rows and zero-ba
 
 On three six-row matrices, 1,596 path and workspace combinations matched the pinned routine's status exactly. With sufficient space the comparison checks both permutations, row offsets, column indices and every stored coefficient in all five paths. Regenerate by linking the reference with the Yale routines in `opkda1.f` and running it in a writable directory. It writes `sparse_order.txt`. [Native driver](../reference/upstream/sparse_order.f90) · [Rust regression](../crates/grtrans-transfer/tests/sparse_order.rs)
 
+`SparsePattern::analyze_permuted` accepts separate row and column pivot orders. The resulting symbolic analysis can be reused with new coefficient values, and each factorization supports new right-hand sides and transposed systems. `nroc` reorders each sparse row’s column indices and values together. The original NROC returns `n+k` for a duplicate in row `k`, after reordering the preceding rows.
+
+Seven independent permutation pairs exercised all five CDRV paths. All 245 solution components, the stored coefficient ordering and the symbolic fill counts matched Fortran on x86-64 Linux. The portable solve tolerance is 3×10⁻¹⁴ absolute. This comparison uses ample CDRV workspace. Reproducing its compressed workspace layout and storage failure flags remains open. [Native driver](../reference/upstream/sparse_permutations.f90) · [Rust comparison](../crates/grtrans-transfer/tests/sparse_permutations.rs)
+
 ### Sparse implicit systems with DLSODIS
 
 Use `grtrans_transfer::odepack::dlsodis` with the DLSODI residual, mass and optional Jacobian callbacks. `ImplicitSparseSource` selects the structure of the mass matrix and residual Jacobian. The two patterns can both be supplied, both discovered, or the mass pattern can be supplied while the solver discovers the Jacobian. Analytical columns or perturbations of the residual give the four discovery modes. The solver factors the union of the two patterns and reports its sparse statistics.

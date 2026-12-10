@@ -68,7 +68,7 @@ transfer code by [Jason Dexter](https://github.com/jadexter/grtrans)
 | DLSODAR | Event detection and continuation, including simultaneous events | 204 returns with event flags and evaluation counts |
 | DLSODI | Dense and banded linearly implicit systems, including a singular mass matrix | 160 returns |
 | DLSOIBT | Block-tridiagonal implicit systems with both boundary couplings | 144 returns across three block sizes |
-| DLSODES | Sparse explicit systems with supplied or inferred structure | 128 solver returns and 36 matrix comparisons. A separate test checks all five Yale ordering paths, including workspace errors. [Ordering and storage](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
+| DLSODES | Sparse explicit systems with supplied or inferred structure | 128 solver returns and 36 matrix comparisons. All five Yale ordering paths have tests. With independent row and column permutations, 245 solution components matched Fortran exactly on Linux. [Ordering and storage](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | DLSODIS | Sparse implicit systems with all five structure modes | 300 returns, including a system with an algebraic constraint |
 | DLSODPK | Functional, incomplete orthogonalization, GMRES, ordinary and scaled CG, and user-supplied linear solves | 168 returns across Adams and BDF, integration directions and preconditioning sides |
 | DLSODKR | Automatic functional/Newton switching, root finding and Krylov solves | 292 returns across all six correctors, time and state events, and Jacobian reuse. |
@@ -77,7 +77,7 @@ The [porting matrix](docs/PORTING_MATRIX.md#standalone-dlsoda) gives the public 
 
 ### Remaining parity work
 
-Open comparisons include sparse factorization workspace modes and independent row and column permutations, changes to solver structure during continuation, and standalone simulation-reader helpers. The original `COSMOS` and `MB` model initializers are commented out at the pinned revision.
+Open comparisons include sparse factorization workspace limits and error reporting, changes to solver structure during continuation, and standalone simulation-reader helpers. The original `COSMOS` and `MB` model initializers are commented out at the pinned revision.
 
 Several simulation readers have been compared using generated snapshots. The model rows identify the comparisons that also use a distributed data file. Researchers evaluating a different simulation export can use those rows to check the format and the observables covered.
 

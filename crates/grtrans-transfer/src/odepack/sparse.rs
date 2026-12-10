@@ -3,7 +3,7 @@ mod driver;
 mod order;
 pub(super) use driver::SparseState;
 pub use driver::{dlsodes, SparseCorrector, SparseSource, SparseStats};
-pub use order::{odrv, OrderingError};
+pub use order::{nroc, odrv, OrderingError};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -72,11 +72,23 @@ impl SparsePattern {
 
     /// Analyze the structure once for any number of numeric factorizations.
     pub fn analyze(&self) -> SparseAnalysis {
-        let n = self.columns.len();
         let order = order::minimum_degree(&self.columns);
-        let mut inverse = vec![0; n];
-        for (i, &v) in order.iter().enumerate() {
-            inverse[v] = i;
+        self.analyze_permuted(&order, &order)
+            .expect("minimum-degree permutation")
+    }
+
+    /// Factor the matrix with independent row and column elimination orders.
+    /// Each order lists original zero-based indices from first to last pivot.
+    pub fn analyze_permuted(
+        &self,
+        rows: &[usize],
+        columns: &[usize],
+    ) -> Result<SparseAnalysis, super::SolverError> {
+        let n = self.columns.len();
+        let row_positions =
+            order::inverse_permutation(rows, n).ok_or(super::SolverError::InvalidInput)?;
+        if rows != columns && order::inverse_permutation(columns, n).is_none() {
+            return Err(super::SolverError::InvalidInput);
         }
         let mut offsets = vec![0; n + 1];
         for i in 0..n {
@@ -87,11 +99,11 @@ impl SparsePattern {
         let mut entries = Vec::with_capacity(n);
         // ODEPACK passes its CSC Jacobian as the Yale solver's row matrix.
         // Work on the transpose so both arithmetic and fill counts agree.
-        for (k, &col) in order.iter().enumerate() {
+        for (k, &col) in columns.iter().enumerate() {
             let source: Vec<_> = self.columns[col]
                 .iter()
                 .enumerate()
-                .map(|(i, &row)| (inverse[row], offsets[col] + i))
+                .map(|(i, &row)| (row_positions[row], offsets[col] + i))
                 .collect();
             let mut pattern: BTreeSet<_> = source.iter().map(|&(i, _)| i).collect();
             let mut below = Vec::new();
@@ -108,19 +120,21 @@ impl SparsePattern {
             lower.push(below);
             entries.push(source);
         }
-        SparseAnalysis(Arc::new(Structure {
-            order,
+        Ok(SparseAnalysis(Arc::new(Structure {
+            rows: rows.to_vec(),
+            columns: columns.to_vec(),
             entries,
             lower,
             upper,
             nnz: offsets[n],
-        }))
+        })))
     }
 }
 
 #[derive(Debug)]
 struct Structure {
-    order: Vec<usize>,
+    rows: Vec<usize>,
+    columns: Vec<usize>,
     entries: Vec<Vec<(usize, usize)>>,
     lower: Vec<Vec<usize>>,
     upper: Vec<Vec<usize>>,
@@ -129,8 +143,13 @@ struct Structure {
 #[derive(Clone, Debug)]
 pub struct SparseAnalysis(Arc<Structure>);
 impl SparseAnalysis {
+    /// Column permutation. For minimum-degree analysis both axes use this order.
     pub fn permutation(&self) -> &[usize] {
-        &self.0.order
+        &self.0.columns
+    }
+    /// Original row indices in pivot order.
+    pub fn row_permutation(&self) -> &[usize] {
+        &self.0.rows
     }
     /// Strict lower and upper fill counts of the original matrix (NZL, NZU).
     pub fn factor_nonzeros(&self) -> (usize, usize) {
@@ -145,7 +164,7 @@ impl SparseAnalysis {
         if values.len() != shape.nnz {
             return Err(super::SolverError::InvalidInput);
         }
-        let n = shape.order.len();
+        let n = shape.columns.len();
         let mut row = vec![0.; n];
         let mut diagonal = Vec::with_capacity(n);
         let mut upper: Vec<Vec<f64>> = Vec::with_capacity(n);
@@ -198,11 +217,16 @@ impl SparseLu {
     }
     fn substitute(&self, b: &mut [f64], transposed: bool) -> Result<(), super::SolverError> {
         let shape = &self.shape.0;
-        let n = shape.order.len();
+        let n = shape.columns.len();
         if b.len() != n {
             return Err(super::SolverError::InvalidInput);
         }
-        let mut x: Vec<_> = shape.order.iter().map(|&j| b[j]).collect();
+        let (rhs_order, solution_order) = if transposed {
+            (&shape.columns, &shape.rows)
+        } else {
+            (&shape.rows, &shape.columns)
+        };
+        let mut x: Vec<_> = rhs_order.iter().map(|&j| b[j]).collect();
         if transposed {
             for k in 0..n {
                 x[k] *= self.diagonal[k];
@@ -233,7 +257,7 @@ impl SparseLu {
                 x[k] = -sum * self.diagonal[k];
             }
         }
-        for (&j, v) in shape.order.iter().zip(x) {
+        for (&j, v) in solution_order.iter().zip(x) {
             b[j] = v;
         }
         Ok(())

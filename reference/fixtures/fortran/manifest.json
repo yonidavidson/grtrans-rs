@@ -232,6 +232,9 @@
     "sparse_order.txt": {
       "sha256": "811e75a3fa54ecd23bb3c0927a905cbe390c7d0c787bbe1a93a7cbb199b08518"
     },
+    "sparse_permutations.txt": {
+      "sha256": "c71b92714c3044cfb984f504923da8bef95c584ff460ccdd7b1a7669f1520e0b"
+    },
     "test_angular_integrals.txt": {
       "sha256": "4837955ff618055c1e3e99cadeb985c7448c58c0feb64dd7373de01c55edb367"
     },
