@@ -83,7 +83,7 @@ To regenerate, compile the historical module in its own build directory with the
 | `HOTSPOT` | `physics::models::hotspot` | done | fluid fixture 1.0e-7 (all four bl06 field models); POLSYNCHPL end-to-end 1.0e-3 |
 | `SCHNITTMAN` | `physics::models::schnittman` | done | fluid fixture 1.3e-8; DELO end-to-end 3.05e-7 and native LSODA 5.27e-5 (VALIDATION_PLAN §3.5) |
 | `TOY` | `physics::models::toy` | done (documented aleph/bb choices) | toy_vals 1.6e-17, four-velocity 6.7e-17; upstream aleph/bb garbage (VALIDATION_PLAN §3.6), self-consistency end-to-end |
-| `NUMDISK` | `physics::models::numdisk` | tested with a generated table | Four-byte Fortran records, f32 scales, lower-cell temperature lookup and zero-angle polarization. The Rust reader extends the upstream inner temperature floor outside the radial grid where upstream subscripts are undefined. An 8×8 table produced an identical 4×4 FITS image on Linux. Real simulation table validation is outstanding. |
+| `NUMDISK` | `physics::models::numdisk` | tested on the distributed and generated tables | Four-byte Fortran records, f32 scales, lower-cell temperature lookup and zero-angle polarization. The Rust reader extends the upstream inner temperature floor outside the radial grid where upstream subscripts are undefined. An 8×8 table produced an identical 4×4 FITS image on Linux. The 136×136 table shipped upstream also has a [two-inclination reference case](#numdisk-distributed-temperature-table). |
 | `HARM` | `physics::models::harm` | done | formatted dump reader, MKS→KS→BL transforms, LNRF velocities, 2D interpolation and rolling snapshot selection; fluid fixture 7.6e-6; intensity-only 150×150 image within 4.98e-4 (VALIDATION_PLAN §3.1) |
 | `HARM3D` | `physics::models::harm3d` | partial | Single and rolling Chris White snapshots. Outer-grid samples use the last radius where upstream can index beyond the grid. [File format and test case](#harm3d-snapshot) |
 | `KORAL`, `KORALNTH` | `physics::models::koral` | tested on generated data | Single and rolling axisymmetric snapshots with stored electron temperature. [Format and comparison](#axisymmetric-koral) |
@@ -92,6 +92,12 @@ To regenerate, compile the historical module in its own build directory with the
 | `MB09` | `physics::models::mb09` | tested on generated snapshots | [Camera, moving snapshots, jet and wind power](#mb09-snapshots-and-power-profiles) |
 | `HARMPI` | `physics::models::harmpi` | tested on generated snapshots | [Full and compact dumps, MKS/BL3, electron heating and time series](#harmpi-full-and-small-dumps) |
 | `THICKDISK` | `physics::models::thickdisk` | tested on generated snapshots | [Field-line dumps, snapshot timing and shell diagnostics](#thickdisk-field-line-dumps) |
+
+### NUMDISK distributed temperature table
+
+The upstream Python driver selects `phatdiskm8st25.bin` for NUMDISK. The [fixture](../reference/fixtures/numdisk) includes the exact 136×136 table from c76cb11, its SHA-256 checksum and the two input decks. The camera traces 6×6 rays with BBPOL emission at viewing cosines 0.26 and 0.72, from 10¹⁴ to 4×10¹⁵ Hz at three logarithmically spaced frequencies. All 864 single-precision Stokes values from the Rust and Fortran FITS extensions were identical on x86-64 Linux, including zero circular polarization. The regression allows a per-image, per-component normalized absolute error of 2×10⁻⁶.
+
+To regenerate, copy the fixture inputs and binary table into an empty directory, add `ch24_vals.txt` from the pinned source, then run the compiled upstream `grtrans` there. Read the six image extensions from `disk.fits` in order and reshape each to 36 rows of four Stokes components. Run `cargo test --release -p grtrans --test reference_numdisk` to replay the comparison. [Upstream table](https://github.com/jadexter/grtrans/blob/c76cb11/phatdiskm8st25.bin)
 
 ### HARM moving-velocity reference
 

@@ -1,0 +1,3 @@
+&files
+ ifile='inputs.in',ofile='disk.fits',
+/
