@@ -487,6 +487,9 @@
     "numdisk_samples.txt": {
       "sha256": "c3251df3d33bff479c874d72f7d6c73bc33c39dd71d7dfa5930f55d2ed7d272d"
     },
+    "numdisk_storage.txt": {
+      "sha256": "cfef14eba8b295c2eb93183cfdcc958eecf9d49cde06d73806a15d15d7f5a987"
+    },
     "numdisk_table.txt": {
       "sha256": "fe49b99b32eed60d64e1418d7d14cf576c34e5da6cb9749e7b80a6ec9121b72a"
     },

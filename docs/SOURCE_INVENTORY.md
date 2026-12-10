@@ -440,9 +440,11 @@ Compared by [test_snapshot_cadence.py](../tests/python/test_snapshot_cadence.py)
 
 [`advance_iharm_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L798)
 
+Upstream result undefined for [`findx2iharm`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L72). The scalar overload never assigns its result. The array overload and the active MKS/MMKS residuals have individual tests.
+
 Individual evidence under review
 
-[`findx2iharm`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L72), [`iharm_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L222), [`initialize_iharm_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L673), [`load_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L712), [`update_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L811), [`init_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L838), [`del_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L850), [`init_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L861), [`del_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L867)
+[`iharm_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L222), [`initialize_iharm_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L673), [`load_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L712), [`update_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L811), [`init_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L838), [`del_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L850), [`init_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L861), [`del_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L867)
 
 </details>
 
@@ -538,11 +540,7 @@ Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 Compared by [numdisk_table.rs](../crates/grtrans-physics/tests/numdisk_table.rs)
 
-[`initialize_numdisk_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L177), [`numdisk_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L45)
-
-Individual evidence under review
-
-[`init_numdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L214), [`del_numdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L228)
+[`initialize_numdisk_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L177), [`numdisk_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L45), [`init_numdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L214), [`del_numdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_numdisk.f90#L228)
 
 </details>
 
@@ -1030,5 +1028,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 587 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 589 of 727 definitions. The README lists scientific feature coverage.
 

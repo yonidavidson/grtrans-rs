@@ -89,3 +89,52 @@ fn sample_matches_native_raw_and_camera_azimuths() {
     assert!(lines.next().is_none());
     eprintln!("largest absolute angular velocity difference {largest:e}");
 }
+
+#[test]
+fn native_disk_storage_can_be_released_and_reallocated_with_empty_axes() {
+    let mut fixture =
+        include_str!("../../../reference/fixtures/fortran/numdisk_storage.txt").lines();
+    for k in 1..=5 {
+        let header: Vec<usize> = fixture
+            .next()
+            .unwrap()
+            .split_whitespace()
+            .map(|s| s.parse().unwrap())
+            .collect();
+        let [nr, nphi, rc, phc, t] = header[..] else {
+            panic!("invalid table header")
+        };
+        let mut table = TemperatureTable::allocate(nr, nphi).unwrap();
+        assert_eq!(table.dimensions, [nr, nphi]);
+        assert_eq!(
+            [
+                table.radii.len(),
+                table.azimuths.len(),
+                table.temperatures.len()
+            ],
+            [rc, phc, t]
+        );
+        for i in 1..=nr * nphi {
+            table.radii[i - 1] = 7. * k as f32 + i as f32 * 0.0625;
+            table.azimuths[i - 1] = if i % 2 == 0 { 0.25 } else { -0.25 } * i as f32;
+            table.temperatures[i - 1] = (k as f32 - i as f32) * 0.75;
+            let row: Vec<f32> = fixture
+                .next()
+                .unwrap()
+                .split_whitespace()
+                .map(|s| s.parse().unwrap())
+                .collect();
+            assert_eq!(
+                row,
+                [
+                    table.radii[i - 1],
+                    table.azimuths[i - 1],
+                    table.temperatures[i - 1]
+                ]
+            );
+        }
+        drop(table);
+    }
+    assert!(fixture.next().is_none());
+    assert!(TemperatureTable::allocate(usize::MAX, 2).is_err());
+}

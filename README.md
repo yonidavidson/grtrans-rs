@@ -168,18 +168,20 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 587 have individual reference checks linked in the inventory. 140 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 589 have individual reference checks linked in the inventory. The upstream result is undefined for 1. 137 still need individual checks.
 
-| Source area | Definitions | Individually checked | Still to check |
-| --- | ---: | ---: | ---: |
-| Core infrastructure | 142 | 142 | 0 |
-| Geodesics | 52 | 52 | 0 |
-| Emissivity | 83 | 66 | 17 |
-| Radiative transfer | 133 | 84 | 49 |
-| Fluid models | 266 | 192 | 74 |
-| Driver, IO, program | 47 | 47 | 0 |
-| Fortran tests | 4 | 4 | 0 |
+| Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
+| --- | ---: | ---: | ---: | ---: |
+| Core infrastructure | 142 | 142 | 0 | 0 |
+| Geodesics | 52 | 52 | 0 | 0 |
+| Emissivity | 83 | 66 | 0 | 17 |
+| Radiative transfer | 133 | 84 | 0 | 49 |
+| Fluid models | 266 | 194 | 1 | 71 |
+| Driver, IO, program | 47 | 47 | 0 | 0 |
+| Fortran tests | 4 | 4 | 0 | 0 |
 <!-- fortran-inventory:end -->
+
+The undefined result is the unused scalar overload of IHARM’s `findx2iharm`. The original function never assigns its return value. The array overload and both coordinate mappings used for IHARM images have reference tests. [IHARM coordinate comparisons](docs/PORTING_MATRIX.md#iharm-coordinate-transforms)
 
 A camera test exercises several routines together. The count above tracks individual comparisons. Use the feature tables for the models, file formats and observables tested on each workflow. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)
 

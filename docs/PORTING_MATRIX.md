@@ -698,6 +698,8 @@ The upstream grid helper computes its array offset as `i*ny*nz + j*nz + k` with 
 
 ### IHARM coordinate transforms
 
+The scalar overload of `findx2iharm` in c76cb11 declares a result named `diff` and leaves every executable statement commented out. GNU Fortran 14 with `-Wall -Wreturn-type` reports that the return value is never set. Neither a returned zero nor any other observed scalar can serve as a reference. The inventory records one undefined upstream result for this overload. The shifted array overload and the MKS/MMKS routines used by image generation have defined coordinate comparisons. [Original scalar and array overloads](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L72)
+
 `iharm::Header::theta`, `polar_residual` and `grid_coordinates` use the header’s MKS or MMKS metric. The inverse takes radius, polar angle and azimuth. It returns log radius, the grid polar coordinate and the original azimuth. Standalone callers can transform four-vector components with `mks_vector_to_ks` or `mmks_vector_to_ks`. The camera uses the same inverse and the snapshot reader uses both vector routines. The separate legacy array helper, `findx2iharm_array`, uses a shifted polar coordinate and the slope from the first row. Rust exposes its per-element value as `shifted_polar_residual`. The upstream scalar `findx2iharm` never assigns its return value and has no numerical reference.
 
 The native driver uses ten positions from the north pole to just below the south pole, three polar slopes and both metrics. For MMKS it also varies the polynomial power, transition scale and radial smoothing. Across 600 output values the largest differences, scaled by `max(1, |reference|)`, were 1.51×10⁻¹⁶ in the forward angle, 2.23×10⁻¹⁶ in the residuals, 5.97×10⁻⁸ in the inverse coordinates and 3.55×10⁻¹⁶ in the transformed vector. These are Linux measurements. The MMKS vector transform differences polar angles in single precision. At exactly zero on either axis, the original increment vanishes. Rust uses a finite centered increment there, with a separate regression for three combinations of zero coordinates.
@@ -878,6 +880,8 @@ Eight generated six-cell dumps cover both byte orders, split and ordinary sequen
 
 
 ### Standalone NUMDISK tables
+
+`TemperatureTable::allocate(nr, nphi)` provides writable radius, azimuth and temperature columns. Dropping the table releases all three arrays. Five consecutive calls to the original allocation and release routines cover empty axes, a singleton radius, and rectangular tables. All 93 assigned single-precision values matched on Linux. Rust zero-initializes new cells, while the original initializes them when loading the data record. To reproduce, compile `reference/upstream/numdisk_storage.f90` against the original module files and `libgrtrans.a`, then run `cargo test --release -p grtrans-physics --test numdisk_table`.
 
 `numdisk::TemperatureTable::read(bytes, temperature_scale, radius_scale)` returns the dimensions and all three arrays from `initialize_numdisk_model`, in radius-fastest order. The initializer applies the radius and temperature scales in single precision and keeps each azimuth as stored. The standalone reader also accepts singleton axes and empty tables. Camera sampling requires at least two cells per axis and increasing radial and azimuthal bounds.
 
