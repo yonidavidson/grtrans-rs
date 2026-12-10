@@ -27,6 +27,19 @@ impl GammaBins {
         Ok(Self { bins })
     }
 
+    /// Use explicitly supplied bin centers and widths, as in standalone synchbinemis.
+    pub fn from_centers_and_widths(centers: &[f64], widths: &[f64]) -> Result<Self, String> {
+        if centers.len() != widths.len() {
+            return Err("bin centers and widths have different lengths".into());
+        }
+        Ok(Self {
+            bins: centers
+                .iter()
+                .copied()
+                .zip(widths.iter().copied())
+                .collect(),
+        })
+    }
     pub(crate) fn len(&self) -> usize {
         self.bins.len()
     }
