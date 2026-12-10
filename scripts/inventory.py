@@ -169,6 +169,8 @@ DIRECT_CHECKS = {
          "trilininterp dtrilininterp quadlininterp dquadlininterp", "crates/grtrans-core/tests/interpolation_kernels.rs"),
     ],
     "fluid_model_harmpi.f90": [
+        ("ftr ftrgen fangle limlin limlin_array mins mins_single maxs minmaxs to1stquadrant "
+         "func1 func2 sinth0 th2in sinth1in thetaofx2 read_bl3_vars", "crates/grtrans-physics/src/models/harmpi/bl3.rs"),
         ("calcrmks calcrmks_single findx1mks findx1mks_array calcthmksbl3 calcth_cylindrified "
          "findx2mksbl3 transformbl2mksbl3 umks2uksbl3", "crates/grtrans-physics/tests/harmpi_bl3_coordinates.rs"),
         ("findx2harmpi findx2harmpi_array transformbl2mksh umksh2uks", "crates/grtrans-physics/tests/harmpi_coordinates.rs"),
