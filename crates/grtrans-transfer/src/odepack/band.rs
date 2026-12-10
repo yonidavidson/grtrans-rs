@@ -1,5 +1,5 @@
 //! ODEPACK band storage and LINPACK's DGBFA/DGBSL (zero-based indices).
-use super::{norm, Strategy, System};
+use super::{linpack::Layout, norm, Strategy, System};
 
 #[derive(Clone)]
 pub struct BandMatrix {
@@ -104,50 +104,18 @@ impl BandMatrix {
     }
 
     pub(super) fn factor_with_info(mut self) -> Result<BandLu, usize> {
-        let mut singular = None;
-        let n = self.n;
-        let m = self.lower + self.upper;
-        let mut pivot: Vec<_> = (0..n).collect();
-        let mut last_col = 0;
-        for k in 0..n - 1 {
-            let count = self.lower.min(n - 1 - k);
-            let diag = k * self.leading + m;
-            let mut shift = 0;
-            for i in 1..=count {
-                if self.data[diag + i].abs() > self.data[diag + shift].abs() {
-                    shift = i;
-                }
-            }
-            if self.data[diag + shift] == 0. {
-                singular = Some(k + 1);
-                continue;
-            }
-            pivot[k] = k + shift;
-            self.data.swap(diag, diag + shift);
-            let scale = -1. / self.data[diag];
-            for i in 1..=count {
-                self.data[diag + i] *= scale;
-            }
-            last_col = last_col.max(self.upper + pivot[k]).min(n - 1);
-            for j in k + 1..=last_col {
-                let dst = j * self.leading + m - (j - k);
-                self.data.swap(dst, dst + shift);
-                let t = self.data[dst];
-                for i in 1..=count {
-                    self.data[dst + i] += t * self.data[diag + i];
-                }
-            }
-        }
-        if self.data[(n - 1) * self.leading + m] == 0. {
-            return Err(n);
-        }
-        if let Some(column) = singular {
-            return Err(column);
+        // BandMatrix starts with zeroed fill rows.
+        let result = self.layout().factor(&mut self.data);
+        if result.info != 0 {
+            return Err(result.info);
         }
         Ok(BandLu {
             matrix: self,
-            pivot,
+            pivot: result.pivots,
         })
+    }
+    fn layout(&self) -> Layout {
+        Layout::band(self.n, self.leading, self.lower, self.upper)
     }
 }
 
@@ -158,24 +126,9 @@ pub(super) struct BandLu {
 }
 impl BandLu {
     pub(super) fn solve(&self, b: &mut [f64]) {
-        let a = &self.matrix;
-        let m = a.lower + a.upper;
-        for k in 0..a.n - 1 {
-            b.swap(k, self.pivot[k]);
-            let diag = k * a.leading + m;
-            let t = b[k];
-            for i in 1..=a.lower.min(a.n - 1 - k) {
-                b[k + i] += t * a.data[diag + i];
-            }
-        }
-        for k in (0..a.n).rev() {
-            let diag = k * a.leading + m;
-            b[k] /= a.data[diag];
-            let t = -b[k];
-            for i in 1..=k.min(m) {
-                b[k - i] += t * a.data[diag - i];
-            }
-        }
+        self.matrix
+            .layout()
+            .solve(&self.matrix.data, &self.pivot, b, false);
     }
 }
 
