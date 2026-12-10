@@ -5,6 +5,7 @@ use std::fmt;
 mod continuation;
 use continuation::MethodChange;
 mod roots;
+mod workspace;
 pub use roots::{Lsodar, RootOutput};
 
 #[derive(Clone, Copy, Debug)]
@@ -93,6 +94,7 @@ pub enum SolverError {
     NonpositiveWeight,
     ExcessAccuracy,
     ExcessWork,
+    InsufficientWorkspace,
     StepFailed,
     HistoryRange,
     InitialRoot,
@@ -118,6 +120,7 @@ impl fmt::Display for SolverError {
             Self::InvalidInput => "invalid ODEPACK dimensions, time, tolerance or step option",
             Self::NonpositiveWeight => "ODEPACK error weight is not positive and finite",
             Self::ExcessAccuracy => "ODEPACK tolerances exceed machine precision",
+            Self::InsufficientWorkspace => "ODEPACK workspace is too short for the current method",
             Self::ExcessWork => "ODEPACK internal step limit reached",
             Self::StepFailed => "ODEPACK could not take an internal step",
             Self::HistoryRange => {
@@ -140,6 +143,7 @@ pub struct OdeSession<const N: usize> {
     method_change: Option<MethodChange>,
     // NYH remains the original leading dimension on a reduced-size continuation.
     history_rows: usize,
+    workspace_limit: Option<(usize, usize)>,
 }
 
 pub(super) fn weights<const N: usize>(
@@ -310,6 +314,7 @@ impl<const N: usize> OdeSession<N> {
             time_resolution_warnings: 0,
             method_change: None,
             history_rows: N,
+            workspace_limit: None,
         })
     }
 
@@ -472,6 +477,9 @@ impl<const N: usize> OdeSession<N> {
             }
             if one && s.steps > prior {
                 return Ok((s.time, s.history[0]));
+            }
+            if let Some(capacity) = self.workspace_limit {
+                self.check_work_lengths(capacity)?;
             }
             if s.steps - prior >= self.max_steps {
                 return Err(SolverError::ExcessWork);

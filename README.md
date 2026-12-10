@@ -68,9 +68,9 @@ transfer code by [Jason Dexter](https://github.com/jadexter/grtrans)
 
 | Fortran driver | Rust support verified against the original | Reference coverage |
 | --- | --- | --- |
-| DLSODA | Automatic Adams/BDF switching, dense and banded Jacobians | 104 returns across output tasks, directions and band layouts |
+| DLSODA | Automatic Adams/BDF switching, dense and banded Jacobians | 104 returns across output tasks, directions and band layouts. DLSODA and DLSODAR also have 52 workspace comparisons, including an interrupted switch to BDF and retry. [Workspace limits](docs/PORTING_MATRIX.md#dlsoda-and-dlsodar-workspace-limits) |
 | DLSODE | Fixed Adams/BDF, all 12 method flags | 96 fixed-configuration returns and 108 continuation returns. Tests switch methods and Jacobian layouts, change order limits and reduce the number of equations on the same integration history. |
-| DLSODAR | Event detection and continuation, including simultaneous events | 204 returns with event flags and evaluation counts |
+| DLSODAR | Event detection and continuation, including simultaneous events | 204 returns with event flags and evaluation counts. The workspace calculation includes storage for each event function. |
 | DLSODI | Dense and banded linearly implicit systems, including a singular mass matrix | 160 returns |
 | DLSOIBT | Block-tridiagonal implicit systems with both boundary couplings | 144 returns across three block sizes |
 | DLSODES | Sparse explicit systems with supplied or inferred structure | 128 solver returns and 36 matrix comparisons. All five Yale ordering and factorization paths have tests. On eight matrices, all 2,896 workspace probes returned the same status and excess storage as Fortran. [Ordering and storage](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |

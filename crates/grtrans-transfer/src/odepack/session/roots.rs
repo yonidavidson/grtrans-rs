@@ -107,6 +107,22 @@ impl<const N: usize, const G: usize> Lsodar<N, G> {
     pub fn set_tolerances(&mut self, rtol: [f64; N], atol: [f64; N]) -> Result<(), SolverError> {
         self.solver.set_tolerances(rtol, atol)
     }
+    /// Native IWORK(17:18), including three real words per event function.
+    pub fn lsodar_work_lengths(&self) -> (usize, usize) {
+        let (real, integer) = self.solver.lsoda_work_lengths().unwrap();
+        (real + 3 * G, integer)
+    }
+
+    /// Apply DLSODAR's native LRW and LIW limits to this event session.
+    pub fn set_lsodar_work_lengths(
+        &mut self,
+        real: usize,
+        integer: usize,
+    ) -> Result<(), SolverError> {
+        self.solver
+            .set_lsoda_work_lengths(real.saturating_sub(3 * G), integer)
+    }
+
     pub fn solver(&self) -> &OdeSession<N> {
         &self.solver
     }

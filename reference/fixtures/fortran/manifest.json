@@ -205,6 +205,9 @@
     "koral_thermal_3.txt": {
       "sha256": "26faf05be86de39c2a81ab5a7752f3562ef15a6b424b86f0168445f1763bbf96"
     },
+    "lsoda_workspace.txt": {
+      "sha256": "641fe949cc9aecea60454b35034603bcec507a37cb3f725aec849696c33b1eb4"
+    },
     "math_operations.txt": {
       "sha256": "b60d8c64d542a7cf468a42518417da8323d76147d4b8e098abc53d545802b409"
     },

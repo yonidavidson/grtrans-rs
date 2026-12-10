@@ -170,6 +170,12 @@ Set `Options::bandwidth` to `Some((ml, mu))` for a Jacobian with `ml` lower and 
 
 The [banded reference driver](../reference/upstream/odepack_band.f90) links against the same upstream object. It advances a stiff seven-equation system on upper, tridiagonal and lower bands. Both Jacobian modes enter BDF. The 24 outputs, step counts, RHS and Jacobian evaluation counts, and orders all matched the recorded Fortran values on x86-64 Linux. The portable regression allows an absolute error of 10⁻¹⁰ times one plus the absolute reference for each state component. A separate linear-system test forces a pivot that fills an extra diagonal.
 
+### DLSODA and DLSODAR workspace limits
+
+`lsoda_work_lengths()` and `lsodar_work_lengths()` report IWORK(17:18), the real and integer word counts sufficient for either Adams or BDF. The default Rust sessions allocate their own storage. To reproduce a Fortran caller’s LRW and LIW, use `set_lsoda_work_lengths` or `set_lsodar_work_lengths`. An initial capacity too short for Adams gives `InvalidInput` (ISTATE = −3). A session that runs out of capacity when switching to BDF returns `InsufficientWorkspace` (ISTATE = −7). Increase the limits on that session and repeat the advance to retain its accepted state and history.
+
+A stiff eight-equation problem exercises dense and banded Jacobians, an Adams order cap, two event functions, short real and integer workspaces separately and together, and a second insufficient resize before recovery. Across 52 native returns the status, required lengths, accepted step and evaluation counts, and method identifiers matched. The returned states and mesh times agreed exactly on Linux. To regenerate the fixture, link the native driver against the pinned `odepack_aux.o` with OpenMP. [Fortran reference](../reference/upstream/lsoda_workspace.f90) · [Rust regression](../crates/grtrans-transfer/tests/lsoda_workspace.rs)
+
 ### Time steps below machine resolution
 
 A nonzero step can round the next mesh time to the current time in floating-point arithmetic. ODEPACK still attempts the step. An accepted step can change the solution and its derivative history while returning the same timestamp. Adaptive growth can eventually move the timestamp. If a maximum step size prevents that, the ordinary per-call step limit applies. `OdeSession::time_resolution_warnings()` reports the cumulative native NHNIL count.
