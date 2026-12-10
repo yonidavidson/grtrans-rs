@@ -249,6 +249,7 @@ pub enum ModelState {
     Powerlaw(PowerlawState),
     Harm(Arc<HarmData>),
     Harm3d(Arc<harm3d::Snapshot>),
+    Harm3dSeries(Arc<harm3d::Series>),
     HarmSeries(Arc<harm::HarmSeries>),
     Sariaf(SariafState),
     Phatdisk(Arc<PhatdiskState>),
@@ -415,6 +416,7 @@ pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<Loa
             state: ModelState::Sphacc,
         },
         "HARM" if args.nt != 1 => load_harm_series(args)?,
+        "HARM3D" if args.nt != 1 => load_harm3d_series(args, a)?,
         "HARM3D" => LoadedFluid {
             name: fname.to_string(),
             state: ModelState::Harm3d(Arc::new(harm3d::Snapshot::load(args, a)?)),
@@ -529,6 +531,13 @@ pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<Loa
     })
 }
 
+pub fn load_harm3d_series(args: &FluidArgs, spin: f64) -> Result<LoadedFluid, String> {
+    Ok(LoadedFluid {
+        name: "HARM3D".into(),
+        state: ModelState::Harm3dSeries(Arc::new(harm3d::Series::load(args, spin)?)),
+    })
+}
+
 pub fn load_harm_series(args: &FluidArgs) -> Result<LoadedFluid, String> {
     Ok(LoadedFluid {
         name: "HARM".into(),
@@ -569,6 +578,7 @@ pub fn get_fluid_vars(
             powerlaw::get_powerlaw_fluidvars(state, x, a as f32, f);
         }
         (ModelState::HarmSeries(window), model::HARM) => window.fluid_vars(x, a as f32, f),
+        (ModelState::Harm3dSeries(window), model::HARM3D) => window.fluid_vars(x, a as f32, f),
         (ModelState::Harm3d(data), model::HARM3D) => data.fluid_vars(x, a as f32, f),
         (ModelState::Harm(data), model::HARM) => {
             harm::get_harm_fluidvars(data, x, a as f32, f);

@@ -1,0 +1,30 @@
+--- a/fluid_model_harm3d.f90
++++ b/fluid_model_harm3d.f90
+@@ -443,2 +443,5 @@
+              data_file_app = trim(data_file) // '.bin'
++             open(unit=8,file=data_file_app,form='formatted',status='old',action='read')
++             read(8,*) tcur
++             close(unit=8)
+              call read_harm3d_data(data_file_app,rho,p,u%data(1),u%data(2),u%data(3),u%data(4),b%data(1), &
+@@ -711,11 +714,12 @@
+ !           allocate(temp_arr(n))
+-           rho_arr(nshift:n*nt)=rho_arr(1:n*nt-nshift)
+-           p_arr(nshift:n*nt)=p_arr(1:n*nt-nshift)
+-           br_arr(nshift:n*nt)=br_arr(1:n*nt-nshift)
+-           bth_arr(nshift:n*nt)=bth_arr(1:n*nt-nshift)
+-           bph_arr(nshift:n*nt)=bph_arr(1:n*nt-nshift)
+-           b0_arr(nshift:n*nt)=b0_arr(1:n*nt-nshift)
+-           vrl_arr(nshift:n*nt)=vrl_arr(1:n*nt-nshift)
+-           vtl_arr(nshift:n*nt)=vtl_arr(1:n*nt-nshift)
+-           vpl_arr(nshift:n*nt)=vpl_arr(1:n*nt-nshift)
++           rho_arr(nshift:n*nt)=rho_arr(1:n*nt-nshift+1)
++           p_arr(nshift:n*nt)=p_arr(1:n*nt-nshift+1)
++           br_arr(nshift:n*nt)=br_arr(1:n*nt-nshift+1)
++           bth_arr(nshift:n*nt)=bth_arr(1:n*nt-nshift+1)
++           bph_arr(nshift:n*nt)=bph_arr(1:n*nt-nshift+1)
++           b0_arr(nshift:n*nt)=b0_arr(1:n*nt-nshift+1)
++           u0_arr(nshift:n*nt)=u0_arr(1:n*nt-nshift+1)
++           vrl_arr(nshift:n*nt)=vrl_arr(1:n*nt-nshift+1)
++           vtl_arr(nshift:n*nt)=vtl_arr(1:n*nt-nshift+1)
++           vpl_arr(nshift:n*nt)=vpl_arr(1:n*nt-nshift+1)
+            call load_harm3d_data(nupdate)

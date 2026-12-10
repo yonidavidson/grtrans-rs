@@ -19,6 +19,15 @@
     "harm3d_rho.txt": {
       "sha256": "223605eb60ef3d381eae0bced44083695d55f967d1665a266cf281e8578feaf6"
     },
+    "harm3d_series_1_10_1.txt": {
+      "sha256": "22328c9377b74813de3691144ba78992701314a2f7ab85eca72819645196e1dc"
+    },
+    "harm3d_series_2_20_2.txt": {
+      "sha256": "ba9f75aed7fd16038f28f1137feb12c6b06be9af3bc323e0860593eec54da833"
+    },
+    "harm3d_series_3_60_1.txt": {
+      "sha256": "59a0e4a1b2d4ed1c5fcda35d3843eb8ad3ff1e8e59ed37bc09e430fb5216c11e"
+    },
     "test_bessel.txt": {
       "sha256": "81740516c66e2664786bc9b525bf7ee00bf8b36a5721c20c3a48b77bf9f3ac66"
     },

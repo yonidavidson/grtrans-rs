@@ -44,12 +44,13 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     if inp.nt < 1 {
         return Err("nt must be positive".into());
     }
-    if inp.fname == "HARM" && (i32::try_from(inp.findf).is_err() || i32::try_from(inp.fnt).is_err())
+    if matches!(inp.fname.as_str(), "HARM" | "HARM3D")
+        && (i32::try_from(inp.findf).is_err() || i32::try_from(inp.fnt).is_err())
     {
-        return Err("HARM findf and fnt exceed the supported integer range".into());
-    }
-    if inp.fname == "HARM3D" && (inp.nt != 1 || inp.fnt != 1 || i32::try_from(inp.findf).is_err()) {
-        return Err("HARM3D currently requires nt=1, fnt=1 and a 32-bit snapshot index".into());
+        return Err(format!(
+            "{} findf and fnt exceed the supported integer range",
+            inp.fname
+        ));
     }
     let [nx, ny, steps] = inp.nn;
     let dimension = |value| {
@@ -133,6 +134,8 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     };
     let mut loaded = if inp.fname == "HARM" && inp.nt > 1 {
         grtrans_physics::fluid::load_harm_series(&fargs)?
+    } else if inp.fname == "HARM3D" && inp.nt > 1 {
+        grtrans_physics::fluid::load_harm3d_series(&fargs, inp.spin)?
     } else {
         try_load_fluid_model(&inp.fname, inp.spin, &fargs)?
     };
@@ -274,6 +277,9 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                 let dt = inp.dt as f32;
                 match &mut loaded.state {
                     ModelState::HarmSeries(window) => {
+                        std::sync::Arc::make_mut(window).advance(inp.dt)?
+                    }
+                    ModelState::Harm3dSeries(window) => {
                         std::sync::Arc::make_mut(window).advance(inp.dt)?
                     }
                     ModelState::Hotspot(spot) => spot.tspot = f64::from(spot.tspot as f32 - dt),
