@@ -225,9 +225,25 @@ In masked thermal cells the physical source and opacity vanish. Evaluating the p
 
 The primary CLI reads both names in `&files` and all 84 declared fields in the six groups in c76cb11's `read_inputs.f90`. The groups contain 16 camera, 8 fluid, 15 emission, 4 general, 12 simulation-file and 29 analytic-model fields. Model-specific validation is recorded in each model's row. Some arguments in the original have no active consumer.
 
-The reader accepts assignments on one line, comma or whitespace delimiters, quoted filenames with doubled quote characters, D exponents, null elements and repeat counts. The three numeric arrays (`nn`, `gridvals`, `coefindx`) accept one-based indices and strided sections. Partial assignments retain the other values. Character substring assignments and stand-alone model initialization files are outside this comparison.
+The reader accepts assignments on one line, comma or whitespace delimiters, quoted filenames with doubled quote characters, D exponents, null elements and repeat counts. The three numeric arrays (`nn`, `gridvals`, `coefindx`) accept one-based indices and strided sections. Partial assignments retain the other values. Character substring assignments are outside this comparison. Standalone model files have a separate comparison below.
 
 The [reference deck](../reference/upstream/namelist_inputs.in) and the [Fortran readback](../reference/fixtures/fortran/namelist_canonical.txt) produce the same Rust input structure. The 3×4 THINDISK camera produced two images. The largest normalized per-Stokes difference from the upstream FITS data was 1.63×10⁻⁷. Stokes V was zero in both. To regenerate the readback, link the [driver](../reference/upstream/namelist_roundtrip.f90) with the original `read_inputs.o`, copy the reference deck to `inputs.in` and run the driver in that directory. The fixture strips trailing spaces from output records. To regenerate the camera, put upstream's `ch24_vals.txt` beside the deck and run its `grtrans` with `&files ifile='inputs.in', ofile='native.fits' /`. The fixture stores each frequency's FITS extension as 12 rows of four Stokes values.
+
+### Standalone fluid model inputs
+
+Rust callers can use `grtrans::inputs::read_model_inputs` to read the arguments or `load_model_from_file` to initialize the fluid. Both accept an optional filename and an initial `FluidArgs`. Fields omitted from a group retain their initial values. The Fortran modules leave several variables undefined until set, including the thin disk’s radius bounds. Supply those bounds in `FluidArgs` to reproduce a particular configuration. The main camera deck supplies its own arguments.
+
+| Model | Default file | Group |
+| --- | --- | --- |
+| THINDISK, FFJET, NUMDISK, MB09, THICKDISK | Lowercase model name followed by `.in` | Lowercase model name |
+| HOTSPOT, SCHNITTMAN | `hotspot.in` | `hotspot` (only HOTSPOT declares `bl06`) |
+| HARM, HARM3D, HARMPI, IHARM | `harm.in` | `harm` (the three volume readers also accept `gfile`) |
+| KORAL, KORALNTH, KORAL3D and its spatial selections | `koral.in` | `harm` |
+| PHATDISK | `thindisk.in` and `phatdisk.in` | `thindisk` and `phatdisk`; a single explicit file must contain both |
+
+Paths in the namelists are relative to the process working directory. The [reference program and input files](../reference/upstream/model_inputs/) run all 14 original module readers. To regenerate, compile `readback.f90` against c76cb11’s module directory and its `fluid_model_*.o`, `kerr.o`, `class_four_vector.o`, `phys_constants.o`, `math.o`, `interpolate.o`, and `interpolate_aux.o` with OpenMP enabled. Run beside `models.in` and `extended.in`. The program writes `canonical.txt` and `disk_samples.txt`.
+
+Across the recorded inputs every declared field matched, including single-precision rounding and quoted paths. For PHATDISK at spin 0.5 with explicit radius bounds −1 and 10⁸, the largest relative differences on x86-64 Linux were 1.98×10⁻⁶ in flux and 1.50×10⁻⁷ in angular velocity. The three recorded zero fluxes matched exactly. The portable regression allows 2×10⁻⁵ and 2×10⁻⁶ relative error, respectively.
 
 ### Python camera entry points
 

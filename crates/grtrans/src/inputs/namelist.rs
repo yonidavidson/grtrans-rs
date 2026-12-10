@@ -11,7 +11,7 @@ enum Token {
     Value(String),
 }
 
-fn tokens(input: &str) -> Vec<Token> {
+fn tokens(input: &str) -> Result<Vec<Token>, String> {
     let mut out = Vec::new();
     let mut chars = input.chars().peekable();
     while let Some(ch) = chars.next() {
@@ -35,7 +35,7 @@ fn tokens(input: &str) -> Vec<Token> {
                     word.push(next);
                     if next == '\'' || next == '"' {
                         loop {
-                            let c = chars.next().expect("unterminated namelist string");
+                            let c = chars.next().ok_or("unterminated namelist string")?;
                             word.push(c);
                             if c == next {
                                 if chars.next_if_eq(&c).is_none() {
@@ -64,7 +64,7 @@ fn tokens(input: &str) -> Vec<Token> {
             }
         }
     }
-    out
+    Ok(out)
 }
 
 struct Target {
@@ -75,13 +75,14 @@ struct Target {
 }
 
 impl Target {
-    fn new(key: &str) -> Self {
-        let (name, subscript) = key.split_once('(').map_or((key, None), |(name, s)| {
-            (
+    fn new(key: &str) -> Result<Self, String> {
+        let (name, subscript) = match key.split_once('(') {
+            None => (key, None),
+            Some((name, sub)) => (
                 name,
-                Some(s.strip_suffix(')').expect("unclosed namelist subscript")),
-            )
-        });
+                Some(sub.strip_suffix(')').ok_or("unclosed namelist subscript")?),
+            ),
+        };
         let name = name.to_ascii_lowercase();
         let len = match name.as_str() {
             "nn" => 3,
@@ -97,47 +98,50 @@ impl Target {
         };
         if let Some(s) = subscript {
             let parts: Vec<_> = s.split(':').collect();
-            assert!(parts.len() <= 3, "invalid namelist section");
+            if parts.len() > 3 {
+                return Err("invalid namelist section".into());
+            }
             let index = |part: &str, default| {
                 if part.is_empty() {
-                    default
+                    Ok(default)
                 } else {
-                    part.parse::<isize>().expect("invalid namelist subscript")
+                    part.parse::<isize>()
+                        .map_err(|_| "invalid namelist subscript")
                 }
             };
-            target.stride = parts.get(2).map_or(1, |p| index(p, 1));
-            assert!(target.stride != 0, "zero namelist stride");
+            target.stride = parts.get(2).map_or(Ok(1), |p| index(p, 1))?;
+            if target.stride == 0 {
+                return Err("zero namelist stride".into());
+            }
             let reverse = target.stride < 0;
-            target.slot = index(parts[0], if reverse { len } else { 1 });
+            target.slot = index(parts[0], if reverse { len } else { 1 })?;
             target.end = parts
                 .get(1)
-                .map_or(len, |p| index(p, if reverse { 1 } else { len }));
-            assert!(
-                (1..=len).contains(&target.slot) && (1..=len).contains(&target.end),
-                "namelist array bound outside {len}"
-            );
+                .map_or(Ok(len), |p| index(p, if reverse { 1 } else { len }))?;
+            if !(1..=len).contains(&target.slot) || !(1..=len).contains(&target.end) {
+                return Err(format!("namelist array bound outside {len}"));
+            }
         }
-        target
+        Ok(target)
     }
 
-    fn write(&mut self, block: &mut Block, value: &str) {
-        let (count, value) = value
-            .split_once('*')
-            .filter(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-            .map_or((1, value), |(n, v)| {
-                (n.parse::<usize>().expect("invalid namelist repeat"), v)
-            });
-        assert!(count > 0, "invalid namelist repeat");
+    fn write(&mut self, block: &mut Block, value: &str) -> Result<(), String> {
+        let (count, value) = match value.split_once('*') {
+            Some((n, v)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => (
+                n.parse::<usize>().map_err(|_| "invalid namelist repeat")?,
+                v,
+            ),
+            _ => (1, value),
+        };
+        if count == 0 {
+            return Err("invalid namelist repeat".into());
+        }
         for _ in 0..count {
-            assert!(
-                if self.stride > 0 {
-                    self.slot <= self.end
-                } else {
-                    self.slot >= self.end
-                },
-                "too many values for {}",
-                self.name
-            );
+            if (self.stride > 0 && self.slot > self.end)
+                || (self.stride < 0 && self.slot < self.end)
+            {
+                return Err(format!("too many values for {}", self.name));
+            }
             if !value.is_empty() {
                 let v = block.entry(self.name.clone()).or_default();
                 let i = (self.slot - 1) as usize;
@@ -148,11 +152,19 @@ impl Target {
             }
             self.slot = self.slot.saturating_add(self.stride);
         }
+        Ok(())
     }
 }
 
 pub fn parse_namelists(text: &str) -> HashMap<String, Block> {
-    let tokens = tokens(text);
+    try_parse_namelists(text, None).unwrap_or_else(|err| panic!("{err}"))
+}
+
+pub(super) fn try_parse_namelists(
+    text: &str,
+    selected: Option<&str>,
+) -> Result<HashMap<String, Block>, String> {
+    let tokens = tokens(text)?;
     let mut blocks = HashMap::new();
     let mut i = 0;
     while i < tokens.len() {
@@ -163,6 +175,13 @@ pub fn parse_namelists(text: &str) -> HashMap<String, Block> {
         let Some(Token::Value(name)) = tokens.get(i + 1) else {
             break;
         };
+        if selected.is_some_and(|wanted| !name.eq_ignore_ascii_case(wanted)) {
+            i += 2;
+            while i < tokens.len() && !matches!(tokens[i], Token::End | Token::Group) {
+                i += 1;
+            }
+            continue;
+        }
         let mut block = Block::new();
         let mut target = None;
         let mut need_value = true;
@@ -181,7 +200,7 @@ pub fn parse_namelists(text: &str) -> HashMap<String, Block> {
                     break;
                 }
                 Token::Value(s) if tokens.get(i + 1) == Some(&Token::Equal) => {
-                    target = Some(Target::new(s));
+                    target = Some(Target::new(s)?);
                     need_value = true;
                     i += 2;
                     continue;
@@ -189,22 +208,25 @@ pub fn parse_namelists(text: &str) -> HashMap<String, Block> {
                 Token::Comma => {
                     if need_value {
                         if let Some(t) = target.as_mut() {
-                            t.write(&mut block, "");
+                            t.write(&mut block, "")?;
                         }
                     }
                     need_value = true;
                 }
                 Token::Value(s) => {
                     if let Some(t) = target.as_mut() {
-                        t.write(&mut block, s);
+                        t.write(&mut block, s)?;
                     }
                     need_value = false;
                 }
-                Token::Equal => panic!("missing namelist key"),
+                Token::Equal => return Err("missing namelist key".into()),
             }
             i += 1;
         }
         blocks.insert(name.to_ascii_lowercase(), block);
+        if selected.is_some() {
+            break;
+        }
     }
-    blocks
+    Ok(blocks)
 }

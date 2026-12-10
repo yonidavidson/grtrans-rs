@@ -148,6 +148,12 @@
     "mb09_rho_1.txt": {
       "sha256": "3e39660054a5393c069caadb23ba9521666c55aa0104d49c2cdc734ae9738c86"
     },
+    "model_inputs.txt": {
+      "sha256": "f1909e04a10c1a15dfa8e7bd8dd4ac4338dc494ea7adc904e49bb861abd63b3f"
+    },
+    "model_phatdisk.txt": {
+      "sha256": "c65df5fa3b79e89a390e3e46e4895bfba127f6fa3ce21268df972c75947520d5"
+    },
     "namelist_canonical.txt": {
       "sha256": "00c02f54294f4f0c3f9b645aece80dc127c1c4de0622d4fdcf047f85e60e4360"
     },

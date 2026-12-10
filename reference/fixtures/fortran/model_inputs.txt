@@ -1,0 +1,110 @@
+@THINDISK
+&THINDISK
+ MBH=  12.5000000    ,
+ MDOT=  7.19999969E-02,
+ /
+@PHATDISK
+&PHATDISK
+ NW=23         ,
+ WMIN=  2.00000009E-03,
+ WMAX=  500.000000    ,
+ NFREQ_TAB=4          ,
+ FMIN=  2.40000002E+16,
+ FMAX=  8.79999972E+17,
+ RMAX=  170.000000    ,
+ NR=18         ,
+ SIGT= 0.319999993    ,
+ FCOL=  1.79999995    ,
+ /
+@FFJET
+&FFJET
+ DFILE="jet field.bin                           ",
+ /
+@NUMDISK
+&NUMDISK
+ DFILE="disk's table.bin                        ",
+ TSCL=  1.26999998    ,
+ RSCL=  4.69999981    ,
+ /
+@HOTSPOT
+&HOTSPOT
+ RSPOT=  1.20000005    ,
+ R0SPOT=  7.50000000    ,
+ N0SPOT=  4080.00000    ,
+ BL06=1          ,
+ /
+@SCHNITTMAN
+&HOTSPOT
+ RSPOT= 0.819999993    ,
+ R0SPOT=  9.10000038    ,
+ N0SPOT=  35701.0000    ,
+ /
+@HARM
+&HARM
+ DFILE="dumps/run                               ",
+ HFILE="header.dat                              ",
+ NT=3          ,
+ INDF=27         ,
+ /
+@HARM3D
+&HARM
+ DFILE="series                                                                                              ",
+ HFILE="mesh.hdr                                                                                            ",
+ NT=4          ,
+ INDF=6          ,
+ GFILE="mesh.bin                                                                                            ",
+ /
+@HARMPI
+&HARM
+ DFILE="series                                                                                              ",
+ HFILE="mesh.hdr                                                                                            ",
+ NT=4          ,
+ INDF=6          ,
+ GFILE="mesh.bin                                                                                            ",
+ /
+@IHARM
+&HARM
+ DFILE="series                                                                                              ",
+ HFILE="mesh.hdr                                                                                            ",
+ NT=4          ,
+ INDF=6          ,
+ GFILE="mesh.bin                                                                                            ",
+ /
+@KORAL
+&HARM
+ DFILE="dumps/run                                                                                           ",
+ HFILE="header.dat                                                                                          ",
+ NT=3          ,
+ INDF=27         ,
+ /
+@KORAL3D
+&HARM
+ DFILE="dumps/run                                                                                           ",
+ HFILE="header.dat                                                                                          ",
+ NT=3          ,
+ INDF=27         ,
+ /
+@MB09
+&MB09
+ DFILE="dump                                                                                                ",
+ GFILE="cells.bin                                                                                           ",
+ NT=2          ,
+ NFILES=7          ,
+ INDF=4          ,
+ JONFIX=0          ,
+ OFFSET=12         ,
+ SIM="tilted                                                                                              ",
+ /
+@THICKDISK
+&THICKDISK
+ DFILE="snap                                                                                                                                                                                                                                                                                                        ",
+ GFILE="grid.dat                                                                                                                                                                                                                                                                                                    ",
+ NT=3          ,
+ NFILES=8          ,
+ INDF=7          ,
+ JONFIX=1          ,
+ OFFSET=6          ,
+ SIM="run A                                   ",
+ DINDF=2          ,
+ MAGCRIT=1          ,
+ /
