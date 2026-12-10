@@ -463,6 +463,9 @@
     "thickdisk_grid_thermal.txt": {
       "sha256": "08d75107e27381204e1f2fe81e713ef12bf300b09c40cd3926fc5884e849bcc1"
     },
+    "thickdisk_headers.txt": {
+      "sha256": "a1df4226c4a3bfde179bbd363b71c870ce7ee803747cb965895db02aca6509d2"
+    },
     "thickdisk_mb09_series.txt": {
       "sha256": "29fcd163994a7d1faf35284b7b320c9a51d3b6ed19be0c3eeed235fefc4a7c63"
     },
