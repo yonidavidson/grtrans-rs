@@ -1620,27 +1620,4 @@ mod tests {
         assert!(out.lambda.abs() < 1.0e-6, "lambda = {}", out.lambda);
         assert!(out.tu.is_finite() && out.phiu.is_finite() && out.lambda.is_finite());
     }
-
-    /// Small-step consistency in a quartic (`ncase = 7`) case. This exercises
-    /// `ellquarticreal`, which is still `todo!()` in the elliptic module
-    /// (implemented by the radial port), so the test is ignored until that
-    /// lands.
-    #[test]
-    #[ignore = "needs elliptic::ellquarticreal (still todo!() in the elliptic port)"]
-    fn small_step_time_and_azimuth_vanish_ncase7() {
-        let a = 0.9;
-        let l = 2.0;
-        let l2 = l * l;
-        let q2 = 4.0;
-        let u0 = 0.1;
-        let uf = u0 * (1.0 + 1.0e-9);
-        // Root data would normally come from GEOMU; placeholders keep this
-        // test compiling until the full call chain is available.
-        let state = PhitimeState::default();
-        let out = geophitime(
-            u0, uf, 0.6, 0.6, a, l, l2, q2, 0, 0, -1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-            0.0, 0.0, 0.0, 0.0, 7, &state, true,
-        );
-        assert!(out.tu.is_finite() && out.phiu.is_finite() && out.lambda.is_finite());
-    }
 }

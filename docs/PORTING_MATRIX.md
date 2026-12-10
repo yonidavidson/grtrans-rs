@@ -66,6 +66,14 @@ Documented upstream quirks reproduced or resolved:
 - `geodesics.f90` multiplies `phi0` by the f32 value of π
   (`acos(-1.)`); reproduced exactly.
 
+### Kerr radial integrals and ray timing
+
+Two finite integration intervals exercise the two cubic and three quartic routines in `geokerr_wrapper.f`. Each test first computes Carlson’s symmetric integral RF, then reuses it for exponents −2 and −4. All 30 returned integrals and their cached RF values matched the Fortran results exactly on Linux.
+
+A separate test passes actual roots and cached integrals from GEOMU to GEOPHITIME. It follows an ingoing ray with spin 0.9, angular momentum 6 and Carter constant 4, starting at inverse radius 0.01 and polar cosine 0.2. Five endpoints range from 0.01000001 to 0.14 and include the first polar turn. All turning counts match. The largest absolute difference across polar position, radial integral, radial and polar time and azimuth terms, and affine parameter was 5.69×10⁻¹⁴ on Linux. These measurements cover radial case 7 with four distinct real roots. Coincident roots and radial turning points require separate cases.
+
+To regenerate, compile each driver with the original `geokerr_wrapper.o` at c76cb11 and save its standard output. Run `cargo test -p grtrans-geodesics --test geokerr_quartic` to compare Rust with both fixtures. [Integral driver](../reference/upstream/geokerr_integrals.f90) · [Ray driver](../reference/upstream/geokerr_quartic_ray.f90)
+
 ### Standalone geodesic records
 
 `grtrans_geodesics::tabulated::TabulatedRay::read` reads one ray from a buffered stream and leaves it positioned at the next header. The header contains camera α, β and sample count. Each following record supplies inverse radius, cosine of polar angle, coordinate time, azimuth, affine parameter and two real-valued turning markers. The loader converts inverse radius and cosine to Boyer–Lindquist coordinates and resets the first coordinate time to zero, as upstream does. The format supplies positions only. The original camera driver always computes its own geodesics.
@@ -156,7 +164,7 @@ Rust callers can use `grtrans_transfer::odepack::{Lsoda, Options, System, Task}`
 
 All 80 reported states from a stiff two-component problem are checked against c76cb11 in both directions. The reference includes the state, first and higher interpolated derivatives, last step size, current and last orders, number of evaluations, current and last methods and switch time. The step, method, order and evaluation counts matched exactly. The regression permits 5×10⁻⁸ times one plus the absolute reference for floating-point outputs. Camera calls use the same session with their original scalar tolerances and critical-time boundary.
 
-Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. DLSODE, DLSODAR, DLSODI, DLSOIBT, DLSODES, DLSODIS, DLSODPK and DLSODKR are covered below. The fixed-method DLSODE continuation is described below. The other drivers’ structural parameter changes and additional work-array outputs remain outstanding.
+Compile and link the [reference program](../reference/upstream/odepack_session.f90) with the upstream `odepack_aux.o` object and `-fopenmp`. Its standard output is the fixture with one row per solver return. This standalone comparison covers dense DLSODA. The source also includes DLSODE, DLSODES, DLSODAR, DLSODPK, DLSODKR, DLSODI, DLSOIBT and DLSODIS. DLSODE, DLSODAR, DLSODI, DLSOIBT, DLSODES, DLSODIS, DLSODPK and DLSODKR are covered below. The continuation sections cover structural changes for DLSODE, DLSODA and DLSODAR. Further structural changes for the sparse, implicit and Krylov drivers and additional work-array outputs remain outstanding.
 
 Use `set_step_limits(StepLimits { min_step, adams_order, bdf_order })` before advancing a session. A zero order selects the native maximum. Fixed-method drivers use the limit for the selected method. `set_tolerances` changes component tolerances between advances. After an excessive-accuracy error, `tolerance_scale()` returns the original work-array recommendation (TOLSF).
 
