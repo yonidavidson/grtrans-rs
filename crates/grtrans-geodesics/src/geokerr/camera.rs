@@ -10,8 +10,6 @@
 //! fixtures confirm the standard=2 reference problems are insensitive to
 //! this value (see docs/VALIDATION_PLAN.md).
 
-use crate::geokerr::special::gauleg;
-
 /// Arguments for the camera/geodesic initialization.
 #[derive(Clone, Debug)]
 pub struct CameraArgs {
@@ -74,18 +72,13 @@ pub fn initialize_camera_geokerr(
 
     let ngeo = nro * nphi;
 
-    // effective spin: upstream sets A=0 when |A| < INPUT_LIMIT
-    let a_eff = if a.abs() < INPUT_LIMIT { zero } else { a };
-
     let abmax: f64;
     let ro: Vec<f64>;
     if nrotype == 1 {
         // circular grid: radii are geometric in index
         abmax = rcut.powi(2);
         let r1 = a1;
-        let r2 = two.ln();
-        // upstream computes Gauss-Legendre nodes then overwrites them
-        let (_nodes, _weights) = gauleg(r1, r2, nro);
+        // The Fortran routine overwrites the quadrature nodes with these radii.
         ro = (1..=nro)
             .map(|i| {
                 // exponent computed in single precision as upstream
@@ -100,110 +93,67 @@ pub fn initialize_camera_geokerr(
         ro = Vec::new();
     }
 
-    let uplus = one / (one + (one - a_eff * a_eff).sqrt());
-    let _umini = one - (one - a_eff * a_eff).sqrt();
-    // keep 1/U0 finite
+    // The original sets the horizon and the first pixel's Q² before it
+    // applies its small-spin cutoff; every later pixel uses the clipped spin.
+    let uplus = one / (one + (one - a * a).sqrt());
     let u0 = (1e-4f64).min(one / (FAC * abmax));
-
-    let mut offset = 0.5f64;
-    if nup == 1 {
-        offset = 1e-8;
-    }
-
+    let mut spin = a;
     let mut pixels = Vec::with_capacity(ngeo);
-    if standard == 2 {
-        for ii in 1..=ngeo {
-            let i = (ii - 1) / nphi + 1;
-            let j = (ii - 1) % nphi + 1;
-            let (alpha, beta);
-            if nrotype > 1 {
-                alpha = a1 + (a2 - a1) * (i as f64 - 1.0 + 0.5) / nro as f64;
-                beta = b1 + (b2 - b1) * (j as f64 - 1.0 + 0.5) / nphi as f64;
-            } else {
-                let phi = if nphi != 1 {
-                    two * pi * (j as f64 - 1.0 + 0.5) / nphi as f64
-                } else {
-                    0.0
-                };
-                alpha = ro[i - 1] * phi.cos();
-                beta = ro[i - 1] * phi.sin();
-            }
-            let l = -alpha * (one - mu0 * mu0).sqrt();
-            let mut q2 = beta * beta - (a_eff * a_eff - alpha * alpha) * mu0 * mu0;
-            if q2.abs() < INPUT_LIMIT.powi(2) {
-                q2 = zero;
-            }
-            let mut l = l;
-            if l.abs() < INPUT_LIMIT {
-                l = zero;
-            }
-            let su = one;
-            let sm = if beta > zero && mu0 < one { one } else { -one };
-            let tpm = ((if mu0 >= 0.0 { 1.0 } else { -1.0 }) * sm + one) / two;
-            let muf = 0.0f64;
-            if nup == 1 {
-                offset = 0.0;
-            }
-            pixels.push(CameraPixel {
-                alpha,
-                beta,
-                q2,
-                l,
-                uf: uplus,
-                muf,
-                su,
-                sm,
-                tpm: tpm as i32,
-                // upstream leaves TPRARR unassigned here; we use 0
-                tpr: 0,
-            });
-        }
+    let offset = if nup != 1 {
+        0.5
+    } else if standard == 2 && ngeo > 0 {
+        0.
     } else {
-        // standard = 1: solve for muf given u0, uf and mu0
-        for ii in 1..=ngeo {
-            let i = (ii - 1) / nphi + 1;
-            let j = (ii - 1) % nphi + 1;
-            let uf = uplus;
-            let tpr = 1i32;
-            let (alpha, beta);
-            if nrotype > 1 {
-                alpha = a1 + (a2 - a1) * (i as f64 - 1.0 + 0.5) / nro as f64;
-                beta = b1 + (b2 - b1) * (j as f64 - 1.0 + 0.5) / nphi as f64;
+        1e-8
+    };
+    for idx in 0..ngeo {
+        let i = idx / nphi;
+        let j = idx % nphi;
+        let (alpha, beta) = if nrotype > 1 {
+            (
+                a1 + (a2 - a1) * (i as f64 + 0.5) / nro as f64,
+                b1 + (b2 - b1) * (j as f64 + 0.5) / nphi as f64,
+            )
+        } else {
+            let phi = if nphi == 1 {
+                zero
             } else {
-                let phi = if nphi != 1 {
-                    two * pi * (j as f64 - 1.0 + 0.5) / nphi as f64
-                } else {
-                    0.0
-                };
-                alpha = ro[i - 1] * phi.cos();
-                beta = ro[i - 1] * phi.sin();
-            }
-            let l = -alpha * (one - mu0 * mu0).sqrt();
-            let mut q2 = beta * beta - (a_eff * a_eff - alpha * alpha) * mu0 * mu0;
-            let su = one;
-            let sm = if mu0 < one && beta >= zero { one } else { -one };
-            if q2.abs() < INPUT_LIMIT.powi(2) {
-                q2 = zero;
-            }
-            let mut l = l;
-            if l.abs() < INPUT_LIMIT {
-                l = zero;
-            }
-            let tpm = 0i32;
-            pixels.push(CameraPixel {
-                alpha,
-                beta,
-                q2,
-                l,
-                uf,
-                // upstream does not assign MUFARR here; value unused
-                muf: 0.0,
-                su,
-                sm,
-                tpm,
-                tpr,
-            });
+                two * pi * (j as f64 + 0.5) / nphi as f64
+            };
+            (ro[i] * phi.cos(), ro[i] * phi.sin())
+        };
+        let mut l = -alpha * (one - mu0 * mu0).sqrt();
+        let mut q2 = beta * beta - (spin * spin - alpha * alpha) * mu0 * mu0;
+        if q2.abs() < INPUT_LIMIT.powi(2) {
+            q2 = zero;
         }
+        if spin.abs() < INPUT_LIMIT {
+            spin = zero;
+        }
+        if l.abs() < INPUT_LIMIT {
+            l = zero;
+        }
+
+        // A horizontal ray counts as rising only in standard mode 1.
+        let rising = beta > zero || (standard == 1 && beta == zero);
+        let sm = if mu0 < one && rising { one } else { -one };
+        let tpm = if standard == 2 {
+            ((one.copysign(mu0) * sm + one) / two) as i32
+        } else {
+            0
+        };
+        pixels.push(CameraPixel {
+            alpha,
+            beta,
+            q2,
+            l,
+            uf: uplus,
+            muf: zero,
+            su: one,
+            sm,
+            tpm,
+            tpr: i32::from(standard == 1),
+        });
     }
 
     (u0, offset, pixels)

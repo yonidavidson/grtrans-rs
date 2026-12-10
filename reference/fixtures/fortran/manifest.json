@@ -76,6 +76,12 @@
     "electron_heating.txt": {
       "sha256": "9cd714272e9222d5b4cafba6ebc52b25c44aa3d6e5aedaea1210a5b2a2410907"
     },
+    "emis_dispatch.txt": {
+      "sha256": "8c60053051e81c932260f5d1a24be456c7c4c6c514524f672279db3e13d72d97"
+    },
+    "emis_frames.txt": {
+      "sha256": "5e1d6a1fb494dce6c2d0607543250b0747a3f556644b4d81a75cc662cbcf63d1"
+    },
     "emis_historical.txt": {
       "sha256": "61ffc07a5f7b5497ec921d13c447ce14da5f6fa324b76d274340ae7d4723f735"
     },
@@ -106,17 +112,35 @@
     "geodebug_sariaf_delo.txt": {
       "sha256": "6aa4585a67e0a3541089fa87866bf60d7ba81e00e60344f0bff16efe32a39101"
     },
+    "geodesic_camera.txt": {
+      "sha256": "939956c77b322acc9141f6d97cf5573428dcc812b94da330c8778aa654af231f"
+    },
     "geodesic_records.txt": {
       "sha256": "77fa8a37763845f29ced4ab05616fc37d429ac6c40ffa75d96198580cd80b257"
     },
+    "geokerr_angular.txt": {
+      "sha256": "b6341051f0d64af516cbf4c1b0aba80966888b5d017f7148653565084964471f"
+    },
+    "geokerr_camera.txt": {
+      "sha256": "a407407063ddfa6d3b76d8eead1bd620090b0e53159de70136c3ff8fae6304d4"
+    },
+    "geokerr_critical.txt": {
+      "sha256": "934f1f2872b17ed05c8e6bc76b4162eba579ce16409a4b9f942a6e56fa702a79"
+    },
     "geokerr_integrals.txt": {
       "sha256": "dbc3b70aac3b43ea6eccb1fc244247c7f069a992c262b7d84f50f17760976d32"
+    },
+    "geokerr_inverse.txt": {
+      "sha256": "663a20ba53aa41c430d621f791f522dcb907000a0cfcf8531b21b6ffe3f3fdfe"
     },
     "geokerr_laguer.txt": {
       "sha256": "540a90168618222bc5e54eec046a133962dbeb0b12854de0eab9be0cebacd640"
     },
     "geokerr_module.txt": {
       "sha256": "25777d6231ac9ed6b3bc2e8c674972e1d6a57c2820dc6bafcaa44e397c8248ec"
+    },
+    "geokerr_polar.txt": {
+      "sha256": "4262dff55d9ad38d2068e5c66c7ccc47117fffc9abfae2d3c115dd376f94a498"
     },
     "geokerr_prompt.txt": {
       "sha256": "63633e05c7f0198d8efb185096a189ab81176ac0c354473845d3c56e1fd535a9"
@@ -400,6 +424,9 @@
     "math_operations.txt": {
       "sha256": "b60d8c64d542a7cf468a42518417da8323d76147d4b8e098abc53d545802b409"
     },
+    "maxwellian_cameras.txt": {
+      "sha256": "3fa4a8c37ab7368dbd066287dfa8f863c440e7c765010e396c8db7f26bfc1342"
+    },
     "mb09_coordinates.txt": {
       "sha256": "71daabb6403dbc8fb052ab447c8e61c3f0b9a34a077ac04fd3dca77117d95798"
     },
@@ -430,6 +457,9 @@
     "namelist_canonical.txt": {
       "sha256": "00c02f54294f4f0c3f9b645aece80dc127c1c4de0622d4fdcf047f85e60e4360"
     },
+    "namelist_grids.txt": {
+      "sha256": "8f47e5214012a8a28175936b9d7767d1d2d464ef6d9233207189ed4f7a511983"
+    },
     "namelist_thindisk.txt": {
       "sha256": "ad325cece19d02004815df3a621ee04543f47aafd9c7f4e12c854b472c574c90"
     },
@@ -457,14 +487,23 @@
     "odepack_blas.txt": {
       "sha256": "66b6cd43c93e47ba268d61412b708c0c2bd224149dbf5aba62de3903120e2b39"
     },
+    "odepack_history.txt": {
+      "sha256": "f423bde77cf9a11c52a2831865e9588351420ab8e848d60145dfc418ad7c6cf2"
+    },
     "odepack_linpack.txt": {
       "sha256": "f0afb328afe8c132b84e9c910ce92b2eb120e4e53ff027bc9b83bff512c6156d"
+    },
+    "odepack_norms.txt": {
+      "sha256": "2dddaaa946798baf1cb73fad15c1bf0844a9b92f2591b085681f30ca5cb53363"
     },
     "odepack_session.txt": {
       "sha256": "66025526a5c6a15e92a33965576e7c3a02e3d347c3116dd8ba62934a2ed2dd91"
     },
     "phatdisk_profiles.txt": {
       "sha256": "c32a2bd0dcd798d405c3085e672ff680d652f1e9921fc88b7a75e7a944391fdd"
+    },
+    "physical_constants.txt": {
+      "sha256": "0912521690fc9606b2b22d9c0340da6e0639e8e26122173aa6d51dffbe416966"
     },
     "powerlaw_heating_camera.txt": {
       "sha256": "a7c5888f8c7415be27f90d561b45d0c517afa27f21c438013e0a03058c11bc46"

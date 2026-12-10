@@ -46,6 +46,10 @@ pub struct EmisParams {
     pub mu: Vec<f64>,
     pub nfreq_tab: i32,
     pub freq_tab: Vec<f64>,
+    /// Transfer columns to update for polarized models (all seven by default).
+    pub coefficient_mask: Option<[bool; 7]>,
+    /// Per-call MAXJUTT or MAXCOMP decomposition. Defaults to the model's arguments.
+    pub otherargs: Option<Vec<f64>>,
 }
 
 /// Upstream `emis`.
@@ -162,7 +166,11 @@ impl Emis {
         self.cosne = cosne.to_vec();
         self.gmin = vec![0.0; npts];
         match self.type_ {
-            etype::EBB | etype::EFBB | etype::EBBPOL => {
+            etype::EBBPOL => {
+                self.incang.fill(0.0);
+                self.tcgs = vec![0.0; npts];
+            }
+            etype::EBB | etype::EFBB => {
                 self.tcgs = vec![0.0; npts];
             }
             etype::EPOLSYNCHPL | etype::ESYNCHPL => {
@@ -302,6 +310,20 @@ impl Emis {
         selected: &[bool; 7],
         atmosphere: Option<&ChandraTableF32>,
     ) {
+        self.calc_coefficients(nu, selected, atmosphere, None);
+    }
+
+    fn calc_coefficients(
+        &mut self,
+        nu: &[f64],
+        selected: &[bool; 7],
+        atmosphere: Option<&ChandraTableF32>,
+        otherargs: Option<&[f64]>,
+    ) {
+        if self.type_ == etype::ELAMBDA {
+            lambda(self);
+            return;
+        }
         let npts = self.npts;
         // K buffer with the upstream 11-column convention:
         // [jI, jQ, jU, jV, alphaI, alphaQ, alphaU, alphaV, rhoQ, rhoU, rhoV]
@@ -327,12 +349,6 @@ impl Emis {
                 &self.rshift[..npts],
                 kb.as_chunks_mut().0,
             ),
-            etype::ELAMBDA => {
-                // lambda(e): e%j=1, e%K=0
-                for i in 0..npts {
-                    kb[i * 11] = 1.0;
-                }
-            }
             etype::EPOLSYNCHTH | etype::EPOLSYNCHSYMTH => {
                 let fit = if self.type_ == etype::EPOLSYNCHTH {
                     polsynchth
@@ -461,7 +477,7 @@ impl Emis {
                     &self.bcgs,
                     &self.tcgs,
                     &self.incang,
-                    &self.otherargs,
+                    otherargs.unwrap_or(&self.otherargs),
                 );
                 for (i, row) in out.iter().enumerate() {
                     kb[i * 11..i * 11 + 11].copy_from_slice(row);
@@ -474,7 +490,7 @@ impl Emis {
                     &self.bcgs,
                     &self.tcgs,
                     &self.incang,
-                    &self.otherargs,
+                    otherargs.unwrap_or(&self.otherargs),
                 );
                 for (i, row) in out.iter().enumerate() {
                     kb[i * 11..i * 11 + 11].copy_from_slice(row);
@@ -550,7 +566,9 @@ pub fn invariant_emis_g2(e: &mut Emis, g: &[f64]) {
     let n = e.npts;
     for i in 0..n {
         for q in 0..e.neq {
-            e.j[i * e.neq + q] *= g[i] * g[i];
+            // The intermediate j*g can stay finite even when g*g overflows.
+            let j = &mut e.j[i * e.neq + q];
+            *j = (*j * g[i]) * g[i];
         }
         for q in 0..e.nk {
             e.kcoef[i * e.nk + q] /= g[i];
@@ -563,9 +581,36 @@ pub fn assign_emis_params(e: &mut Emis, tcgs: &[f64]) {
     e.assign_params(tcgs);
 }
 
+/// Set every emission component to one and clear every transfer coefficient.
+pub fn lambda(e: &mut Emis) {
+    e.j.fill(1.0);
+    e.kcoef.fill(0.0);
+}
+
+/// Evaluate the original standalone synchrotron wrapper and write all coefficients.
+pub fn polsynchemis_wrapper(nu: &[f64], e: &mut Emis) -> Result<(), &'static str> {
+    match e.type_ {
+        etype::EHYBRIDTHPL
+        | etype::EHYBRIDTH
+        | etype::EHYBRIDPL
+        | etype::EPOLSYNCHTH
+        | etype::EPOLSYNCHPL
+        | etype::ESYNCHPL => {
+            e.calc_emissivity(nu);
+            Ok(())
+        }
+        _ => Err("polsynchemis_wrapper requires a thermal, power-law or hybrid synchrotron model"),
+    }
+}
+
 /// Upstream `calc_emissivity`.
-pub fn calc_emissivity(nu: &[f64], e: &mut Emis, _ep: &EmisParams) {
-    e.calc_emissivity(nu);
+pub fn calc_emissivity(nu: &[f64], e: &mut Emis, ep: &EmisParams) {
+    e.calc_coefficients(
+        nu,
+        ep.coefficient_mask.as_ref().unwrap_or(&[true; 7]),
+        None,
+        ep.otherargs.as_deref(),
+    );
 }
 
 /// Density emissivity including the redshift factor for frequency integration.

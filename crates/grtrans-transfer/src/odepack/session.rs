@@ -230,7 +230,11 @@ pub(super) fn weights<const N: usize>(
     rtol: &[f64; N],
     atol: &[f64; N],
 ) -> Result<[f64; N], SolverError> {
-    let w = std::array::from_fn(|i| 1. / (atol[i] + rtol[i] * y[i].abs()));
+    let mut w = [0.; N];
+    super::norms::dewset(y, rtol, atol, &mut w);
+    for value in &mut w {
+        *value = 1. / *value;
+    }
     if w.iter().all(|v| v.is_finite() && *v > 0.) {
         Ok(w)
     } else {
@@ -493,23 +497,20 @@ impl<const N: usize> OdeSession<N> {
     /// DINTDY. Return derivative k from the polynomial over the last successful step.
     pub fn derivative(&self, t: f64, k: usize) -> Result<[f64; N], SolverError> {
         let s = &self.state;
-        let slack = 100. * f64::EPSILON * (s.time.abs() + s.last_step.abs()).copysign(s.last_step);
-        let first = s.time - s.last_step - slack;
-        if s.steps == 0 || k > s.order || !t.is_finite() || (t - first) * (t - s.time) > 0. {
+        if s.steps == 0 || k > s.order {
             return Err(SolverError::HistoryRange);
         }
-        if k == 0 {
-            return Ok(s.interpolate(t));
-        }
-        let point = (t - s.time) / s.h;
-        let mut v = [0.; N];
-        for j in (k..=s.order).rev() {
-            let coefficient = ((j - k + 1)..=j).fold(1., |v, n| v * n as f64);
-            for (entry, y) in v.iter_mut().zip(s.history[j]) {
-                *entry = coefficient * y + point * *entry;
-            }
-        }
-        Ok(v.map(|y| y * s.h.powi(-(k as i32))))
+        let history = super::HistoryStep {
+            time: s.time,
+            step: s.h,
+            last_step: s.last_step,
+            order: s.order,
+        };
+        let mut result = [0.; N];
+        history
+            .derivative(t, k as i32, s.history.as_flattened(), N, &mut result)
+            .map_err(|_| SolverError::HistoryRange)?;
+        Ok(result)
     }
 
     /// Continue with the same differential equations. Step modes return the

@@ -8,9 +8,12 @@ use std::sync::OnceLock;
 mod band;
 pub mod blas;
 mod block;
+mod history;
+pub use history::{HistoryError, HistoryStep};
 mod implicit;
 mod krylov;
 pub mod linpack;
+pub mod norms;
 pub use band::BandMatrix;
 pub use implicit::{
     dlsodis, dlsoibt, FixedImplicitDriver, ImplicitMatrix, ImplicitSparseSource, ImplicitSystem,
@@ -88,14 +91,8 @@ impl Strategy {
     }
     fn norm<const N: usize>(self, y: &[f64; N], weights: &[f64; N]) -> f64 {
         match self {
-            Self::Auto => norm(y, weights),
-            Self::Fixed(..) | Self::Implicit(_) | Self::Krylov(_) => (y
-                .iter()
-                .zip(weights)
-                .map(|(v, w)| (v * w).powi(2))
-                .sum::<f64>()
-                / N as f64)
-                .sqrt(),
+            Self::Auto => norms::dmnorm(y, weights),
+            Self::Fixed(..) | Self::Implicit(_) | Self::Krylov(_) => norms::dvnorm(y, weights),
         }
     }
 }
@@ -107,6 +104,18 @@ impl Method {
             Self::Bdf => 5,
         }
     }
+    /// Write the DCFODE coefficient and error-test tables in native column
+    /// order. `elco[q-1][j]` is the coefficient of x^j for order q.
+    /// Rows above the method order and unused polynomial entries retain
+    /// their previous values when the caller switches methods.
+    pub fn write_coefficients(self, elco: &mut [[f64; 13]; 12], tesco: &mut [[f64; 3]; 12]) {
+        let table = self.table();
+        for q in 1..=self.max_order() {
+            elco[q - 1][..=q].copy_from_slice(&table.el[q][..=q]);
+            tesco[q - 1] = table.test[q];
+        }
+    }
+
     fn table(self) -> &'static Coefficients {
         static TABLE: OnceLock<[Coefficients; 2]> = OnceLock::new();
         &TABLE.get_or_init(coefficient_tables)[usize::from(self == Self::Bdf)]
@@ -178,14 +187,6 @@ fn coefficient_tables() -> [Coefficients; 2] {
         reciprocal_factorial /= q as f64;
     }
     [adams, bdf]
-}
-
-fn norm<const N: usize>(vector: &[f64; N], weights: &[f64; N]) -> f64 {
-    vector
-        .iter()
-        .zip(weights)
-        .map(|(v, w)| v.abs() * w)
-        .fold(0.0, f64::max)
 }
 
 // DGEFA and DGESL, dense LINPACK pivoting and forward/back substitution.
@@ -554,16 +555,10 @@ impl<const N: usize> Stepper<N> {
             }
             matrix
         };
-        let mut max = 0.0_f64;
+        self.pdnorm = norms::matrix_norm(weights, N - 1, N - 1, |r, c| jac[r][c]) / hl.abs();
         for (r, row) in jac.iter_mut().enumerate() {
-            let mut sum = 0.0;
-            for (v, &w) in row.iter_mut().zip(weights) {
-                sum += v.abs() / w;
-            }
-            max = max.max(sum * weights[r]);
-            row[r] += 1.0;
+            row[r] += 1.;
         }
-        self.pdnorm = max / hl.abs();
         self.chord = Chord::factor(jac).map(Factorization::Dense);
     }
 
@@ -702,7 +697,7 @@ impl<const N: usize> Stepper<N> {
         };
         let other_error = || {
             if other_q < q {
-                norm(&self.history[other_q + 1], weights) / factor(other, other_q)
+                norms::dmnorm(&self.history[other_q + 1], weights) / factor(other, other_q)
             } else {
                 error * (factor(self.method, q) / factor(other, q))
             }
@@ -949,17 +944,6 @@ impl<const N: usize> Stepper<N> {
                 self.set_order(1);
             }
         }
-    }
-
-    fn interpolate(&self, t: f64) -> [f64; N] {
-        let s = (t - self.time) / self.h;
-        let mut y = self.history[self.order];
-        for j in (0..self.order).rev() {
-            for i in 0..N {
-                y[i] = self.history[j][i] + s * y[i];
-            }
-        }
-        y
     }
 }
 

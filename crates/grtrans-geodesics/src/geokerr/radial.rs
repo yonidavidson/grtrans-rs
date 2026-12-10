@@ -39,6 +39,8 @@ pub struct GeorInputs {
 /// Result of a GEOR call.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GeorResult {
+    /// Starting inverse radius after the native correction between two radial roots.
+    pub u0: f64,
     /// GEOR's IMU output (GEOPHITIME's IU)
     pub iu: f64,
     /// possibly modified final inverse radius (negative marks an invalid ray)
@@ -87,11 +89,7 @@ impl GeorResult {
 
 #[inline]
 fn fsign(x: f64) -> f64 {
-    if x >= 0.0 {
-        1.0
-    } else {
-        -1.0
-    }
+    1.0_f64.copysign(x)
 }
 
 #[inline]
@@ -141,6 +139,7 @@ pub fn geor(
     let ee = -a * a * q2;
 
     let mut out = GeorResult {
+        u0,
         uf: uf_in,
         tpr: tpr_in,
         ncase: cached.ncase,
@@ -164,11 +163,6 @@ pub fn geor(
     let mut uf = uf_in;
     let mut tpr = tpr_in;
     let mut imu = 0.0f64;
-    let mut i1mu = cached.i1mu;
-    let mut i2mu = cached.i2mu;
-    let mut i3mu = cached.i3mu;
-    let _iu0 = cached.iu0;
-
     if q2 == 0.0 {
         // Calculate imu in the special case q2=0: 0 or 1 mu turning points.
         if l2 >= a * a || mu0 == 0.0 {
@@ -182,9 +176,9 @@ pub fn geor(
             let a1 = s1 * sm;
             let a2 = s1 * sm * neg_one_pow(tpm + 1);
             let muplus = s1 * (one - l2 / a / a).sqrt();
-            i1mu = one / (a * muplus).abs() * asech(mu0 / muplus);
-            i2mu = one / (a * muplus).abs() * asech(muf / muplus);
-            imu = a1 * i1mu + a2 * i2mu;
+            out.i1mu = one / (a * muplus).abs() * asech(mu0 / muplus);
+            out.i2mu = one / (a * muplus).abs() * asech(muf / muplus);
+            imu = a1 * out.i1mu + a2 * out.i2mu;
         }
     } else if a == 0.0 {
         // Calculate imu in the special case a=0
@@ -193,12 +187,12 @@ pub fn geor(
         if mu0 > muplus {
             muplus = mu0;
         }
-        i1mu = (half * pi - (mu0 / muplus).asin()) / ql2.sqrt();
-        i3mu = pi / ql2.sqrt();
+        out.i1mu = (half * pi - (mu0 / muplus).asin()) / ql2.sqrt();
+        out.i3mu = pi / ql2.sqrt();
         let a2 = sm * neg_one_pow(tpm);
         let a3 = two * f_int((two * tpm as f64 + 3.0 - sm) / 4.0) as f64 - one;
-        i2mu = (half * pi + (muf / muplus).asin()) / ql2.sqrt();
-        imu = a1 * i1mu + a2 * i2mu + a3 * i3mu;
+        out.i2mu = (half * pi + (muf / muplus).asin()) / ql2.sqrt();
+        imu = a1 * out.i1mu + a2 * out.i2mu + a3 * out.i3mu;
     }
 
     if ee == 0.0 && dd != 0.0 {
@@ -290,6 +284,7 @@ pub fn geor(
                     } else {
                         u0 = out.u2;
                     }
+                    out.u0 = u0;
                 }
             }
         } else if dis.abs() < 1e-16 {
@@ -403,15 +398,15 @@ pub fn geor(
             }
             if firstpt {
                 let vals = imu::calcimusym(a, mneg, mpos, mu0, muplus);
-                i1mu = vals.imu0;
-                i3mu = vals.imum;
+                out.i1mu = vals.imu0;
+                out.i3mu = vals.imum;
                 out.rffmu1 = vals.rf0;
                 out.rffmu3 = vals.rfc;
             }
-            let vals = imu::calcimusymf(a, mneg, mpos, muf, muplus, i3mu);
-            i2mu = vals.imu0;
+            let vals = imu::calcimusymf(a, mneg, mpos, muf, muplus, out.i3mu);
+            out.i2mu = vals.imu0;
             out.rffmu2 = vals.rf0;
-            imu = a1 * i1mu + a2 * i2mu + a3 * i3mu;
+            imu = a1 * out.i1mu + a2 * out.i2mu + a3 * out.i3mu;
         } else {
             // asymmetric roots case
             if muf.abs() < mneg.sqrt() {
@@ -431,16 +426,16 @@ pub fn geor(
                 mneg = (mu0 * mu0).min(mneg);
                 if firstpt {
                     let vals = imu::calcimuasym(a, mneg, mpos, mu0, muplus);
-                    i1mu = vals.imu0;
-                    i3mu = vals.imum;
+                    out.i1mu = vals.imu0;
+                    out.i3mu = vals.imum;
                     out.rffmu1 = vals.rf0;
                     out.rffmu3 = vals.rfc;
                 }
-                let vals = imu::calcimuasymf(a, mneg, mpos, muf, muplus, i3mu);
-                i2mu = vals.imu0;
+                let vals = imu::calcimuasymf(a, mneg, mpos, muf, muplus, out.i3mu);
+                out.i2mu = vals.imu0;
                 out.rffmu2 = vals.rf0;
             }
-            imu = a1 * i1mu + a2 * i2mu + a3 * i3mu;
+            imu = a1 * out.i1mu + a2 * out.i2mu + a3 * out.i3mu;
         }
         // quartic roots
         let p: [i32; 5] = [-1, -1, -1, -1, 0];
@@ -498,6 +493,7 @@ pub fn geor(
                         } else {
                             u0 = out.u2;
                         }
+                        out.u0 = u0;
                     }
                 }
             }
@@ -621,6 +617,7 @@ pub fn geor(
                     break;
                 }
             }
+            out.h1 = h1;
             let h2 = one / h1;
             let g1 = dd / ee / (h2 - h1);
             let g2 = -g1;
@@ -762,8 +759,5 @@ pub fn geor(
     out.iu = imu;
     out.uf = uf;
     out.tpr = tpr;
-    out.i1mu = i1mu;
-    out.i2mu = i2mu;
-    out.i3mu = i3mu;
     out
 }

@@ -30,3 +30,42 @@ pub const SIGB: f64 = 5.6704e-5;
 pub const MSUN: f64 = 1.998e33;
 /// Thomson cross section (cm^2).
 pub const SIGT: f64 = 6.6523e-25;
+
+/// Compatibility entry point for the original constants module. Its constants
+/// are available at compile time and the original subroutine has an empty body.
+pub fn phys_constants_dummy() {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn constants_match_the_fortran_binary64_values() {
+        phys_constants_dummy();
+        let mut reference =
+            include_str!("../../../reference/fixtures/fortran/physical_constants.txt").lines();
+        for (name, value) in [
+            ("H", H),
+            ("K", K),
+            ("C", C),
+            ("E", E),
+            ("G", G),
+            ("M", M),
+            ("MP", MP),
+            ("PI", PI),
+            ("C2", C2),
+            ("SIGB", SIGB),
+            ("MSUN", MSUN),
+            ("SIGT", SIGT),
+        ] {
+            let (field, bits) = reference.next().unwrap().split_once(' ').unwrap();
+            assert_eq!(field, name);
+            assert_eq!(
+                value.to_bits(),
+                u64::from_str_radix(bits, 16).unwrap(),
+                "{name}"
+            );
+        }
+        assert!(reference.next().is_none());
+    }
+}

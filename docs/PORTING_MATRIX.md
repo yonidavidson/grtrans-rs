@@ -624,6 +624,21 @@ The primary CLI reads both names in `&files` and all 84 declared fields in the s
 
 The reader accepts assignments on one line, comma or whitespace delimiters, quoted filenames with doubled quote characters, D exponents, null elements and repeat counts. The three numeric arrays (`nn`, `gridvals`, `coefindx`) accept one-based indices and strided sections. Partial assignments retain the other values. Character fields accept one-based substring assignments with either bound omitted. Short values are blank-padded and long values are truncated to the selected width. The reference decks exercise that behavior in filenames, model names and simulation identifiers. The eight main strings have 250-byte widths and the two launcher filenames have 200-byte widths. Standalone model widths follow their own declarations. Standalone model files have a separate comparison below.
 
+For namelist cameras, `nweights=1` selects a unit weight. With two through six weights the camera uses that many entries from the original six-element table, rounded to Fortran default real precision. Explicit Python weight arrays retain their supplied double precision. MAXJUTT requires at least one weight and MAXCOMP at least two. The grid reader comparison includes empty, singleton and multiple frequency, accretion-rate and inclination grids, followed by release and reinitialization of the original module in the same process.
+
+Six 4×4 POWERLAW cameras compare MAXJUTT and MAXCOMP with two, four and six weights at 345 GHz. All 384 single-precision Stokes values matched the pinned executable exactly on Linux. The regression limit for each nonzero Stokes image is a relative L1 error of 2×10⁻⁵.
+
+To regenerate both comparisons from the upstream build produced by `scripts/build_upstream.sh`, set `upstream` to its built source directory and run from the Rust repository root.
+
+```bash
+repo=$PWD
+work=$(mktemp -d)
+(cd "$work" && gfortran -fcheck=all "$upstream/read_inputs.f90" "$repo/reference/upstream/namelist_grids.f90" -o grids && ./grids > grids.txt)
+cmp "$work/grids.txt" reference/fixtures/fortran/namelist_grids.txt
+python3 reference/upstream/maxwellian_cameras.py "$upstream/grtrans" "$work/maxwellian_cameras.txt"
+cargo test --release -p grtrans --test namelist
+```
+
 The [reference deck](../reference/upstream/namelist_inputs.in) and the [Fortran readback](../reference/fixtures/fortran/namelist_canonical.txt) produce the same Rust input structure. The 3×4 THINDISK camera produced two images. The largest normalized per-Stokes difference from the upstream FITS data was 1.63×10⁻⁷. Stokes V was zero in both. To regenerate the readback, link the [driver](../reference/upstream/namelist_roundtrip.f90) with the original `read_inputs.o`, copy the reference deck to `inputs.in` and run the driver in that directory. The fixture strips trailing spaces from output records. To regenerate the camera, put upstream's `ch24_vals.txt` beside the deck and copy the [launcher deck](../reference/upstream/namelist_files.in) to `files.in` and run its `grtrans`. The fixture stores each frequency's FITS extension as 12 rows of four Stokes values.
 
 ### Standalone fluid model inputs
@@ -1064,3 +1079,139 @@ For jet samples below the Bernoulli threshold, Rust computes magnetization from 
 The camera first computes the source parameters in double precision. In both Fortran emission modules the per-point minimum Lorentz factors, upper cutoff and slope pass through the single-precision `emis_params` object before being stored for use in the coefficients. Rust now applies the same rounding in `Emis::set_synchpl_model`, including values derived from the thermal tail. The source model itself retains its double-precision values.
 
 The native driver runs the scalar and polarized power-law selectors with three slopes, three upper cutoffs, and seven pointwise lower cutoffs, including two exact half-ULP cases. The active and historical modules produced identical files. Rust matched all 126 stored values exactly. For example, a supplied slope of 2.000000089 becomes 2, and a cutoff of 1234567.89 becomes 1234567.875 before coefficient evaluation. A separate [4×4 POWERLAW deck](../reference/upstream/powerlaw_parameters.in) with polarized power-law emission uses a slope of 3.2718281828459. Compared with the original executable, the summed absolute error divided by the summed absolute reference intensity was 6.91×10⁻⁷ for I, 1.39×10⁻⁶ for Q, 2.91×10⁻⁶ for U and 5.07×10⁻⁷ for V on Linux. The regression allows 10⁻⁵ in each Stokes component. Regenerate with `python reference/upstream/powerlaw_heating_camera.py /path/to/grtrans result.txt --deck reference/upstream/powerlaw_parameters.in`. [Fortran driver](../reference/upstream/powerlaw_parameters.f90) · [Fixture](../reference/fixtures/fortran/powerlaw_parameters.txt) · [Rust comparison](../crates/grtrans-physics/tests/powerlaw_parameters.rs)
+
+### ODEPACK method coefficients and dense output
+
+`Method::write_coefficients` fills the native DCFODE polynomial and local error-test tables. Each Rust row corresponds to a column of the Fortran array. Adams fills orders 1–12 and BDF fills orders 1–5. Switching methods preserves the caller’s other entries.
+
+`HistoryStep::derivative` evaluates DINTDY on a column-major history, such as the YH block of a saved workspace. Supply the current mesh time, the current step used to scale the history, the last successful step, the current order, and the original column stride. The output slice gives the number of active equations. This supports continuations with fewer equations than the solver started with. A derivative order outside 0 through the current order and a time outside the permitted interval return distinct errors and preserve the output buffer. `OdeSession::derivative` uses the same polynomial evaluation on a live session.
+
+The native regression switches BDF → Adams → BDF in prefilled tables. It compares every slot after each call, including unmodified padding. For synthetic histories of orders 1–12 it uses two active equations in four-row storage, both integration directions, different current and last step sizes, and floats on either side of the interval boundaries. All 576 table entries and 2,160 valid derivative values matched GNU Fortran 14 exactly on x86-64 Linux. All 432 invalid-order and 540 out-of-interval calls preserved the output and returned the expected status. The derivative test allows an absolute difference divided by max(1, |reference|) below 2×10⁻¹⁴. The live DLSODA reference exercises interpolation after accepted steps. [Native driver](../reference/upstream/odepack_history.f90) · [Standalone comparison](../crates/grtrans-transfer/tests/odepack_history.rs) · [Solver session comparison](../crates/grtrans-transfer/tests/odepack_session.rs)
+
+From the Rust repository, set `upstream` to an absolute path to c76cb11. To reproduce with GNU Fortran:
+
+```sh
+gfortran -O0 -std=legacy -fopenmp -fcheck=bounds -I"$upstream" "$upstream/odepack_aux.f" reference/upstream/odepack_history.f90 -o /tmp/grtrans-odepack-history
+/tmp/grtrans-odepack-history > /tmp/grtrans-odepack-history.txt
+cmp /tmp/grtrans-odepack-history.txt reference/fixtures/fortran/odepack_history.txt
+```
+
+### ODEPACK error weights and weighted norms
+
+The `odepack::norms` module exposes DEWSET, DVNORM, DMNORM, DFNORM and DBNORM. A one-element tolerance slice supplies the same tolerance for every equation. A full-length slice supplies per-equation values. DEWSET returns relative tolerance times the absolute state plus absolute tolerance. The drivers take the reciprocal before passing weights to their norm routines. DVNORM computes the weighted root-mean-square value. The automatic switching driver uses the weighted maximum DMNORM. The dense and banded Jacobian paths use the corresponding maximum row sum after weighting. DBNORM reads compact columns with the diagonal in zero-based row MU and accepts additional column padding.
+
+The native test uses orders 1, 3, 5, 7 and 9, all four tolerance modes, zero and signed state values, unequal component weights, every valid pair of upper and lower bandwidths, and both minimal and padded storage. Padding is filled with a large sentinel to expose accidental reads. All 1,131 finite values matched the pinned Fortran on x86-64 Linux. Four weighted RMS comparisons overflowed during squaring in both implementations. The finite nonzero results have a relative test tolerance of 2×10⁻¹⁴. [Fortran driver](../reference/upstream/odepack_norms.f90) · [Reference values](../reference/fixtures/fortran/odepack_norms.txt) · [Rust comparison](../crates/grtrans-transfer/tests/odepack_norms.rs)
+
+To regenerate, use the [coefficient and history build command](#odepack-method-coefficients-and-dense-output) with `odepack_norms.f90` as the driver and compare its standard output with `odepack_norms.txt`.
+
+### Geokerr polar motion
+
+The standalone reference compares symmetric and asymmetric polar roots, initial and terminal polar integrals, turning counts and sampled cosines. Inputs include both spin signs, both hemispheres, equator crossings, signed zero, and points at the ends of the permitted polar range. The Rust root calculation now preserves the Fortran SIGN convention for negative zero. This matters in the standalone asymmetric-root calculation where the initial cosine selects a hemisphere.
+
+For rays starting exactly at their first turning point, Rust counts the turn even at zero distance. The original uses a floating-to-integer conversion of a nonfinite quotient for this case. Rust handles it explicitly and agrees with GNU Fortran 14 at both optimization levels tested. Counts and sample grids above 2²⁴ also exercise the original single-precision integer conversions. These stress cases test arithmetic and do not require allocating a camera of that size.
+
+The regression also covers seven Jacobi complementary parameters including the hyperbolic and circular limits, the inverse hyperbolic secant near zero and one, and Gauss–Legendre rules of orders 1, 2, 7, 16 and 33 on ascending, descending and zero-length intervals. `gauleg_into` accepts larger caller-owned buffers and preserves their trailing entries. Of 3,014 values, all 3,013 finite results were exact on x86-64 Linux and both implementations returned NaN for the out-of-domain secant. The bounds-checked and optimized native builds agreed across the fixture. The Rust comparison allows an absolute difference divided by max(1, |reference|) below 2×10⁻¹³. [Native driver](../reference/upstream/geokerr_polar.f90) · [Rust regression](../crates/grtrans-geodesics/tests/polar_motion.rs)
+
+To regenerate from the Rust repository, set `upstream` to the absolute path of c76cb11:
+
+```sh
+gfortran -O0 -std=legacy -ffixed-line-length-132 -fcheck=bounds "$upstream/geokerr_wrapper.f" reference/upstream/geokerr_polar.f90 -o /tmp/grtrans-polar-motion
+/tmp/grtrans-polar-motion > /tmp/grtrans-polar-motion.txt
+cmp /tmp/grtrans-polar-motion.txt reference/fixtures/fortran/geokerr_polar.txt
+```
+
+### Geokerr camera initialization
+
+The native comparison covers standard modes 1 and 2 on rectangular and circular grids. It exercises both poles, signed equatorial inclinations, an inclined observer, single- and multi-sample rays, and spins below and at the small-spin cutoff. The native initializer evaluates the horizon and the first pixel before applying that cutoff. Its equatorial turning flag also distinguishes positive and negative zero. Two ten-sample rays trace that distinction through the radial solver. One returns the native invalid-radius sentinel throughout and the other takes radial case 5.
+
+On x86-64 Linux the original bounds-checked executable and Rust agreed exactly on 11,648 defined outputs from 224 camera configurations and all 140 sample fields on the two rays. The tests allow a difference divided by max(1, |reference|) below 2×10⁻¹⁴ for camera values and 2×10⁻⁹ for ray histories. Mode 1 leaves the final polar cosine and polar-turn flag untouched. Mode 2 leaves the final inverse radius and radial-turn flag untouched. The test uses sentinels to identify these fields and excludes them from the camera totals. The separate [prompt-reader regression](../tests/python/test_geokerr_prompt.py) covers input mode 99.
+
+For circular cameras with more rings than ray samples, the original indexes two work arrays beyond their declared length. The reproducer changes only their dimension from the sample count to the ring count in a temporary copy and requires identical output on the 224 shared cases. Under that correction, all 3,472 defined outputs for 56 additional single-sample circular cameras matched Rust exactly. The fixture marks these configurations as `resized`. [Reference generator](../reference/upstream/geokerr_camera.py) · [Native driver](../reference/upstream/geokerr_camera.f90) · [Rust regression](../crates/grtrans-geodesics/tests/camera_initialization.rs)
+
+To reproduce with GNU Fortran and compare the generated records:
+
+```sh
+python3 reference/upstream/geokerr_camera.py /path/to/grtrans-c76cb11 /tmp/geokerr_camera.txt
+cmp /tmp/geokerr_camera.txt reference/fixtures/fortran/geokerr_camera.txt
+```
+
+### Repeated radial roots and Schwarzschild pole crossings
+
+PHIFNKERR and TFNKERR are the azimuth and coordinate-time contributions used when two roots of the radial cubic coincide. The reference calls both functions over three root pairs, five spins and three angular momenta. It includes forward, reversed and zero-length intervals, endpoints approaching a repeated root from below, and endpoints exactly at that root. The arguments test the formulas directly. The Schwarzschild photon sphere supplies the root pair (−1/6, 1/3).
+
+Of 1,800 return values, all 1,440 finite results matched exactly on x86-64 Linux. At the singular endpoint both implementations returned the same signed infinity on 348 calls and NaN on 12. The Rust tests allow a finite absolute difference divided by max(1, |reference|) below 3×10⁻¹².
+
+A separate test follows two zero-angular-momentum Schwarzschild rays across the pole with spins supplied as +0.0 and −0.0. The original records the radial azimuth contribution as −π and +π respectively after the turn. This is the same direction modulo a full revolution, but it gives a different unwrapped azimuth history. Rust now preserves the sign bit here. All turn flags, radial case numbers and seven numerical outputs at each of ten samples agreed exactly on Linux. The numerical absolute tolerance is 3×10⁻¹⁰. The bounds-checked and optimized Fortran builds produced identical records. [Native driver](../reference/upstream/geokerr_critical.f90) · [Rust comparison](../crates/grtrans-geodesics/tests/geokerr_critical.rs)
+
+To reproduce, use the [polar-motion build command](#geokerr-polar-motion) with `geokerr_critical.f90` as the driver and compare its standard output with `reference/fixtures/fortran/geokerr_critical.txt`.
+
+### Emission frame and optical depth
+
+The reference uses five ray samples with independent Stokes emission, absorption and Faraday coefficients. It checks the Q/U rotation, invariant emissivity and absorption, intensity-only redshift powers −3, 0 and 3, and the cumulative optical depths of all seven polarized transfer columns. Both scalar and polarized data use a descending path with a repeated coordinate, including zero and negative transfer coefficients. Signed redshifts in the test exercise the algebra.
+
+The volume-emission transformation multiplies emissivity by the redshift twice in sequence. Squaring a large or small redshift first can overflow or underflow even when the transformed emissivity is finite. Two stress cases exercise both limits. All 367 fixture fields matched the original on x86-64 Linux, including the eight depth-column identifiers. The finite nonzero comparisons use a relative tolerance of 5×10⁻¹⁴. [Native driver](../reference/upstream/emis_frames.f90) · [Rust comparison](../crates/grtrans/tests/emis_frames.rs)
+
+With the module files and archive from the upstream `make libgrtrans` build in `upstream`, regenerate from the Rust repository:
+
+```sh
+gfortran -fopenmp -I"$upstream" reference/upstream/emis_frames.f90 "$upstream/libgrtrans.a" -o /tmp/grtrans-emis-frames
+/tmp/grtrans-emis-frames > /tmp/emis_frames.txt
+cmp /tmp/emis_frames.txt reference/fixtures/fortran/emis_frames.txt
+```
+
+### Emission-model dispatch
+
+The native reference runs the 22 names recognized by the active emissivity module. Each uses three fluid samples and three successive frequency sets. It seeds the transfer buffer and applies alternating, empty and full coefficient masks without clearing it between calls. For polarized models the dispatcher overwrites the emitted Stokes vector and only the selected transfer columns. For scalar models it writes the intensity and absorption on each call. The Rust standalone `calc_emissivity` entry point accepts both the mask and the per-call MAXJUTT or MAXCOMP arguments through `EmisParams`. The camera and the standalone routine share the same coefficient calculation. The test also checks the native zero pitch-angle initialization for BBPOL.
+
+Twenty names use the native generic dispatcher. The original has no generic branch for `lambda` or `FBB`, so their references use the original dedicated routines. For `INTERP` and `INTERPPOL` only the emitted intensity is defined in the native work array. The comparison excludes the other columns. The separate `polsynchemis_wrapper` path covers each of its six synchrotron model names. The `lambda` helper fills the complete scalar or polarized emission array with ones and clears its transfer array regardless of the selected model.
+
+Across the three paths, 1,680 defined coefficients were compared on x86-64 Linux. Every expected zero matched. The largest nonzero relative difference was 1.90×10⁻¹⁵. The regression allows 5×10⁻⁷ for nonzero coefficients, including models that use single-precision tabulations. This check covers emission from prescribed plasma parameters. Simulation-file ingestion and conversion to those parameters have their own tests. [Native driver](../reference/upstream/emis_dispatch.f90) · [Rust comparison](../crates/grtrans-physics/tests/emis_dispatch.rs)
+
+Build the [upstream archive](#emission-frame-and-optical-depth), then run the following from the Rust checkout. The executable reads the original Chandrasekhar table and writes `emis_dispatch.txt` in its working directory.
+
+```sh
+gfortran -fopenmp -I"$upstream" reference/upstream/emis_dispatch.f90 "$upstream/libgrtrans.a" -o /tmp/grtrans-emis-dispatch
+work=$(mktemp -d)
+cp "$upstream/ch24_vals.txt" "$work/"
+(cd "$work" && /tmp/grtrans-emis-dispatch)
+cmp "$work/emis_dispatch.txt" reference/fixtures/fortran/emis_dispatch.txt
+```
+
+### Geokerr inverse radius and angular integrals
+
+GEOR takes the final polar angle and solves for the inverse radius. On x86-64 Linux, 38 ray configurations yielded 140 comparisons of all 18 reported fields including the roots, turning flag and intermediate integrals. The largest absolute difference divided by max(1, |reference|) was 5.03×10⁻¹⁵. Tests cover radial classes 1, 2, 3, 5, 6, 7 and 8, class 0 rejections, both initial radial directions, repeated roots, equator-crossing and single-hemisphere orbits, and timing enabled and disabled. The degenerate equatorial input exits before reaching the native class 4 branch. [GEOR driver](../reference/upstream/geokerr_inverse.f90) · [Regression](../crates/grtrans-geodesics/tests/inverse_radius.rs)
+
+When the supplied starting radius lies between forbidden radial roots, the native routine moves it to the boundary chosen by the initial direction. Rust now reports the corrected coordinate and uses it on subsequent ray steps. It also retains completed angular terms on rejection and passes the real parameter H1 from the complex-root inversion to the timing routine. Five complete inverse-radius trajectories (twenty samples in total) check all seven sample fields. A sixth, radius-sampled trajectory checks that the corrected starting point leads to an empty result for the selected interval. The largest scaled sample difference was 9.51×10⁻¹⁴. The direct and trajectory regression limits are 3×10⁻¹⁰. The direct GEOR harness explicitly initializes the caller's work variables. In several exact-root paths the original leaves a work value untouched, so their direct comparisons use that supplied value.
+
+The standalone polar time and azimuth routines now take reusable integral state. The reference covers complete and incomplete Legendre integrals, phases on both sides of π/2, symmetric and asymmetric polar roots, both hemispheres, and the pole-crossing special case. On repeated calls the saved initial and complete terms are preserved or updated as in the native routine. The 300 Legendre calls and 40 angular-motion calls agreed exactly on all 2,720 output fields. The test supplies a zero initial RJ cache for the pole case and allows a scaled difference of 3×10⁻¹³. [Angular driver](../reference/upstream/geokerr_angular.f90) · [Regression](../crates/grtrans-geodesics/tests/angular_integrals.rs)
+
+The bounds-checked original and an optimized build with uninitialized real variables initialized to signaling NaN gave identical records for both fixtures. From the Rust checkout, set `upstream` to c76cb11 and run:
+
+```sh
+gfortran -O0 -fcheck=bounds -std=legacy -ffixed-line-length-132 "$upstream/geokerr_wrapper.f" reference/upstream/geokerr_angular.f90 -o /tmp/grtrans-angular
+/tmp/grtrans-angular > /tmp/geokerr_angular.txt
+cmp /tmp/geokerr_angular.txt reference/fixtures/fortran/geokerr_angular.txt
+gfortran -O0 -fcheck=bounds -std=legacy -ffixed-line-length-132 "$upstream/geokerr_wrapper.f" reference/upstream/geokerr_inverse.f90 -o /tmp/grtrans-inverse
+/tmp/grtrans-inverse > /tmp/geokerr_inverse.log
+grep -E '^(ray|sample|history|radial|point) ' /tmp/geokerr_inverse.log > /tmp/geokerr_inverse.txt
+cmp /tmp/geokerr_inverse.txt reference/fixtures/fortran/geokerr_inverse.txt
+```
+
+### Pixel-to-geodesic interface
+
+The native driver allocates a camera, initializes its pixels, runs the time pass on single-sample cameras, constructs each geodesic and releases the per-ray and camera storage. The Rust test repeats the same lifecycle with owned arrays. The six configurations cover both camera modes, rectangular and circular grids, and rays with one or twelve requested samples. The Rust camera runner and the standalone timing interface share the same parallel implementation. The selected pixels retain their arrival times and the timing pass disables extra samples around radial turns.
+
+A single-sample radial ray can start on the returning side of the turn. Rust previously skipped that sample and left zeros in its output. It now follows the returning branch even with zero preceding samples and no requested turn refinement. The ray structure also exposes the per-ray observer azimuth in radians, using the original single-precision value of π to convert the camera input.
+
+The regression compares 9,738 fields from 36 rays and 300 samples, including each sampled position, wave vector, both covariant metrics, affine parameter and both turn markers. With the optimized x86-64 Linux reference the largest difference divided by max(1, |reference|) was 7.28×10⁻¹². The test limit is 3×10⁻⁸. Recompiling the native geodesic routines with bounds checking and uninitialized reals initialized to signaling NaN kept all results finite. The largest scaled difference between the two native builds was 3.96×10⁻¹⁵.
+
+Two additional file-backed rays check the defined data from the original optional-file-unit entry point. They cover successful and negative-radius status, fractional turn markers, sky coordinates from the file header, and reading consecutive records. The original file loader leaves wave vectors and metrics unassigned. The Rust `TabulatedRay` type exposes its recorded quantities and the original radius-sum status. [Native driver](../reference/upstream/geodesic_camera.f90) · [Rust comparison](../crates/grtrans/tests/geodesic_camera.rs)
+
+To regenerate, build the [upstream archive](#emission-frame-and-optical-depth) and run the following from the Rust checkout:
+
+```sh
+gfortran -fopenmp -I"$upstream" reference/upstream/geodesic_camera.f90 "$upstream/libgrtrans.a" -o /tmp/grtrans-geodesic-camera
+work=$(mktemp -d)
+(cd "$work" && /tmp/grtrans-geodesic-camera)
+cmp "$work/geodesic_camera.txt" reference/fixtures/fortran/geodesic_camera.txt
+```

@@ -57,6 +57,16 @@ impl TabulatedRay {
         Ok(ray)
     }
 
+    /// Return the original initialize_geodesic status for a file-backed ray.
+    /// The native test uses the sum of all Boyer–Lindquist radii.
+    pub fn status(&self) -> i32 {
+        if self.x.iter().map(|point| point[1]).sum::<f64>() < 0.0 {
+            -1
+        } else {
+            1
+        }
+    }
+
     /// Interpolate a tabulated position with the same one-based bracket as interp_geo_point.
     pub fn position_at(&self, lambda: f64, index: &mut isize) -> Option<[f64; 4]> {
         let (lo, w) = bracket(&self.lambda, lambda, index)?;

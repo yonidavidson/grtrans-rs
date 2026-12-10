@@ -225,7 +225,15 @@ DIRECT_CHECKS = {
         ("besselk besselk0 besselk1 besseli0 besseli1", "crates/grtrans-core/src/bessel.rs"),
         ("poly poly_msk", "crates/grtrans-core/tests/bessel_limits.rs"),
     ],
+    "read_inputs.f90": [("read_inputs delete_inputs", "crates/grtrans/tests/namelist.rs")],
+    "phys_constants.f90": [("phys_constants_dummy", "crates/grtrans-core/src/constants.rs")],
     "geokerr_wrapper.f": [
+        ("geor", "crates/grtrans-geodesics/tests/inverse_radius.rs"),
+        ("ellphitmu calcphitmusym calcphitmuasym", "crates/grtrans-geodesics/tests/angular_integrals.rs"),
+        ("phifnkerr tfnkerr", "crates/grtrans-geodesics/tests/geokerr_critical.rs"),
+        ("initialize_camera_geokerr", "crates/grtrans-geodesics/tests/camera_initialization.rs"),
+        ("findmroots indep_muf asech calcimuasym calcimuasymf calcimusym calcimusymf sncndn gauleg",
+         "crates/grtrans-geodesics/tests/polar_motion.rs"),
         ("rf rc rd rj", "crates/grtrans-geodesics/tests/elliptic_fixture.rs"),
         ("ellcubicreal ellcubiccomplex ellquarticreal ellquarticcomplex elldoublecomplex geophitime",
          "crates/grtrans-geodesics/tests/geokerr_quartic.rs"),
@@ -235,6 +243,8 @@ DIRECT_CHECKS = {
         ("geokerr", "crates/grtrans-geodesics/tests/geokerr_fixture.rs"),
     ],
     "opkda1.f": [
+        ("dewset dvnorm dmnorm dfnorm dbnorm", "crates/grtrans-transfer/tests/odepack_norms.rs"),
+        ("dcfode dintdy", "crates/grtrans-transfer/tests/odepack_history.rs"),
         ("dainvg daigbt", "crates/grtrans-transfer/tests/fixed_initial_derivative.rs"),
         ("dstode dstoda dstodpk dstoka dstodi", "crates/grtrans-transfer/tests/ode_local_error.rs"),
         ("diprep dprep", "crates/grtrans-transfer/tests/dlsodes/continuation.rs"),
@@ -296,8 +306,16 @@ DIRECT_CHECKS = {
          "initialize_polsynchpl polsynchpl synchpl polsynchth synchemis synchemisnoabs "
          "sympolemisth bnu synchbinemis","tests/python/test_polsynchemis.py"),
     ],
-    "geodesics.f90": [("load_geodesic interp_geo_point get_geo_tabs","crates/grtrans-geodesics/tests/tabulated_ray.rs")],
-    "emis.f90": [("brememisgray select_emissivity_values","crates/grtrans-physics/tests/emis_historical.rs")],
+    "geodesics.f90": [
+        ("load_geodesic interp_geo_point get_geo_tabs", "crates/grtrans-geodesics/tests/tabulated_ray.rs"),
+        ("initialize_pixels initialize_geo_tabs construct_geodesic initialize_geokerr_args initialize_geodesic "
+         "geokerr_wrapper del_geodesic del_geokerr_args", "crates/grtrans/tests/geodesic_camera.rs"),
+    ],
+    "emis.f90": [
+        ("calc_emissivity polsynchemis_wrapper lambda", "crates/grtrans-physics/tests/emis_dispatch.rs"),
+        ("brememisgray select_emissivity_values", "crates/grtrans-physics/tests/emis_historical.rs"),
+        ("rotate_emis invariant_emis invariant_intensity calc_opt_depth", "crates/grtrans/tests/emis_frames.rs"),
+    ],
     "emis_old.f90": [("interpemis select_emissivity_values calc_emissivity rotate_emis invariant_emis "
                       "invariant_intensity calc_opt_depth emis_model_synchth","crates/grtrans-physics/tests/emis_historical.rs")],
 }
@@ -408,6 +426,8 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
              "An entry under further review may already run through a camera or module regression. "
              "Individual tests cover the cases described in the linked test and porting matrix.", ""]
     reconciled = 0
+    categories = {file: label for label, files in CATEGORIES for file in files}
+    coverage = {label: [0, 0] for label, _ in CATEGORIES}
     for source, procedures in routines.items():
         index = dict(procedures)
         if len(index) != len(procedures):
@@ -427,6 +447,10 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
                           ", ".join(map(link, members)), ""])
             checked.update(members)
         reconciled += len(checked)
+        area = categories.get(source, "Other Fortran sources")
+        totals = coverage.setdefault(area, [0, 0])
+        totals[0] += len(procedures)
+        totals[1] += len(checked)
         remaining = [n for n in index if n not in checked]
         if remaining:
             lines.extend(["Individual evidence under review", "", ", ".join(map(link, remaining)), ""])
@@ -441,7 +465,12 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
     summary = (f"The source audit covers {count} definitions in {len(routines)} Fortran files. "
                f"{reconciled} have individual reference checks linked in the inventory. "
                f"{count-reconciled} still need individual checks.")
-    return lines, summary
+    table = ["| Source area | Definitions | Individually checked | Still to check |",
+             "| --- | ---: | ---: | ---: |"]
+    for area, (total, covered) in coverage.items():
+        if total:
+            table.append(f"| {area} | {total} | {covered} | {total-covered} |")
+    return lines, summary + "\n\n" + "\n".join(table)
 
 
 def readme_with_summary(content: str, summary: str) -> str:

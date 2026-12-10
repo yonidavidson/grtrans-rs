@@ -422,34 +422,60 @@ pub fn read_inputs(path: &Path) -> Inputs {
     inp
 }
 
-/// Frequency grid (upstream `read_inputs` log spacing).
-pub fn freqs(inp: &Inputs) -> Vec<f64> {
-    let n = inp.nfreq as usize;
-    if n <= 1 {
-        return vec![inp.fmin];
+/// Arguments visible through the explicit-size PGRTRANS emissivity array.
+pub fn emissivity_arguments(inp: &Inputs) -> Result<Vec<f64>, String> {
+    if let Some(args) = &inp.epotherargs {
+        return Ok(args.clone());
+    }
+    // The native namelist initializes these double-precision weights from REAL literals.
+    #[allow(clippy::excessive_precision)]
+    const WEIGHTS: [f32; 6] = [
+        0.10714295, 0.4459917, 1.34219997, 2.17450422, 1.36515333, 0.52892829,
+    ];
+    if !(0..=6).contains(&inp.nweights) && matches!(inp.ename.as_str(), "MAXJUTT" | "MAXCOMP") {
+        return Err(format!(
+            "{} namelist nweights must be between 0 and 6",
+            inp.ename
+        ));
+    }
+    let mut args = vec![inp.delta];
+    if inp.nweights == 1 {
+        args.push(1.0);
+    } else {
+        args.extend(
+            WEIGHTS
+                .iter()
+                .take(inp.nweights.clamp(0, 6) as usize)
+                .copied()
+                .map(f64::from),
+        );
+    }
+    Ok(args)
+}
+
+fn log_grid(n: i64, min: f64, max: f64) -> Vec<f64> {
+    if n == 1 {
+        return vec![min];
     }
     (0..n)
-        .map(|i| inp.fmin * (((i as f64) * (inp.fmax / inp.fmin).ln()) / ((n - 1) as f64)).exp())
+        .map(|i| min * ((i as f64 * (max / min).ln()) / ((n - 1) as f64)).exp())
         .collect()
+}
+
+/// Frequency grid (upstream `read_inputs` log spacing).
+pub fn freqs(inp: &Inputs) -> Vec<f64> {
+    log_grid(inp.nfreq, inp.fmin, inp.fmax)
 }
 
 /// Mdot grid.
 pub fn mdots(inp: &Inputs) -> Vec<f64> {
-    let n = inp.nmdot as usize;
-    if n <= 1 {
-        return vec![inp.mdotmin];
-    }
-    (0..n)
-        .map(|i| {
-            inp.mdotmin * (((i as f64) * (inp.mdotmax / inp.mdotmin).ln()) / ((n - 1) as f64)).exp()
-        })
-        .collect()
+    log_grid(inp.nmdot, inp.mdotmin, inp.mdotmax)
 }
 
 /// Observer mu grid.
 pub fn mus(inp: &Inputs) -> Vec<f64> {
-    let n = inp.nmu as usize;
-    if n <= 1 {
+    let n = inp.nmu;
+    if n == 1 {
         return vec![inp.mumin];
     }
     (0..n)

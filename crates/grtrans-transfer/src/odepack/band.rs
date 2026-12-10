@@ -1,5 +1,5 @@
 //! ODEPACK band storage and LINPACK's DGBFA/DGBSL (zero-based indices).
-use super::{linpack::Layout, norm, Strategy, System};
+use super::{linpack::Layout, norms, Strategy, System};
 
 #[derive(Clone)]
 pub struct BandMatrix {
@@ -86,16 +86,12 @@ impl BandMatrix {
                 }
             }
         }
-        // DBNORM sums in column order before the identity is added.
-        let mut sums = [0.; N];
+        let pdnorm =
+            norms::matrix_norm(weights, lower, upper, |r, c| jac.data[jac.index(r, c)]) / hl.abs();
         for col in 0..N {
-            for row in jac.row_range(col) {
-                sums[row] += jac.data[jac.index(row, col)].abs() / weights[col];
-            }
             let diag = jac.index(col, col);
             jac.data[diag] += 1.;
         }
-        let pdnorm = norm(&sums, weights) / hl.abs();
         (jac.factor(), pdnorm, calls)
     }
 

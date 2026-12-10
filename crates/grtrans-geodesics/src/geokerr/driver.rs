@@ -16,6 +16,8 @@ use crate::geokerr::radial::{geor, GeorInputs};
 /// meaningful (upstream's modified NUP).
 #[derive(Clone, Debug, Default)]
 pub struct GeokerrResult {
+    /// Starting inverse radius after radial turning-point corrections.
+    pub u0: f64,
     /// Radial root classification returned by GEOR or GEOMU.
     pub ncase: i32,
     /// modified NUP (upstream updates the argument in place)
@@ -37,11 +39,7 @@ pub struct GeokerrResult {
 /// Fortran `SIGN(1d0, x)`.
 #[inline]
 fn fsign(x: f64) -> f64 {
-    if x >= 0.0 {
-        1.0
-    } else {
-        -1.0
-    }
+    1.0_f64.copysign(x)
 }
 
 /// Fortran `INT(x)`.
@@ -54,7 +52,7 @@ fn f_int(x: f64) -> i64 {
 /// (the MUFILL extension parameters from `initialize_pixels`).
 #[allow(clippy::too_many_arguments)]
 pub fn geokerr(
-    u0: f64,
+    mut u0: f64,
     uf_in: f64,
     uout: f64,
     mu0: f64,
@@ -124,6 +122,7 @@ pub fn geokerr(
             let res = geor(
                 u0, uf, mu0, mun, a, l, l2, q2, tpm, tpr, su, sm, &gr_cache, phit, true,
             );
+            u0 = res.u0;
             out.ncase = res.ncase;
             uf = res.uf;
             tpr = res.tpr;
@@ -161,6 +160,7 @@ pub fn geokerr(
                 let res = geor(
                     u0, uf, mu0, mun, a, l, l2, q2, tpm, tpr, su, sm, &gr_cache, phit, false,
                 );
+                u0 = res.u0;
                 out.ncase = res.ncase;
                 uf = res.uf;
                 tpr = res.tpr;
@@ -204,6 +204,7 @@ pub fn geokerr(
         out.muf = muf;
         out.tpr = tpr;
         out.tpm = tpm;
+        out.u0 = u0;
         return out;
     }
 
@@ -214,6 +215,7 @@ pub fn geokerr(
     let first = geomu(
         u0, uf, mu0, muf, a, l, l2, q2, tpm, tpr, su, sm, &gmu_cache, phit, true,
     );
+    u0 = first.u0;
     uf = first.uf;
     tpr = first.tpr;
     tpm = first.tpm;
@@ -286,6 +288,7 @@ pub fn geokerr(
             let res = geomu(
                 u0, un, mu0, mun, a, l, l2, q2, tpm, tpr1, su, sm, &gmu_cache, phit, false,
             );
+            u0 = res.u0;
             gmu_cache = res.cache;
             rffmu2 = res.rffmu2;
             let mut lambda = 0.0;
@@ -316,6 +319,7 @@ pub fn geokerr(
             let res = geomu(
                 u0, un, mu0, 0.0, a, l, l2, q2, tpm, tpr1, su, sm, &gmu_cache, phit, false,
             );
+            u0 = res.u0;
             gmu_cache = res.cache;
             rffmu2 = res.rffmu2;
             let mut lambda = 0.0;
@@ -339,7 +343,9 @@ pub fn geokerr(
             out.tpri[k - 1] = 0;
             out.lambdai[k - 1] = lambda;
         }
-        if tpr == 1 && kmax > kext {
+        // Filling around the turn needs a preceding sample. Ordinary rays can
+        // start on the returning leg, including a camera with only one sample.
+        if tpr == 1 && (kmax > kext || (!mufill && kext == 0 && npts == 0)) {
             if nup == 1 {
                 firstpt = true;
             }
@@ -351,6 +357,7 @@ pub fn geokerr(
                 let res = geomu(
                     uf, un, mu0, 0.0, a, l, l2, q2, tpm, tpr, su, sm, &gmu_cache, phit, false,
                 );
+                uf = res.u0;
                 gmu_cache = res.cache;
                 tpr = res.tpr;
                 let tpm1 = res.tpm;
@@ -373,6 +380,7 @@ pub fn geokerr(
                     let res2 = geor(
                         u0, un, mu0, mun, a, l, l2, q2, tpm, tpr, su, sm, &gr_cache, phit, false,
                     );
+                    u0 = res2.u0;
                     tpr = res2.tpr;
                     rffmu2 = res2.rffmu2;
                     // GEOR's UF argument is in/out: upstream updates UN in
@@ -437,6 +445,7 @@ pub fn geokerr(
                 let res = geomu(
                     uf, un, mu0, 0.0, a, l, l2, q2, tpm, tpr, su, sm, &gmu_cache, phit, false,
                 );
+                uf = res.u0;
                 gmu_cache = res.cache;
                 tpr = res.tpr;
                 rffmu2 = res.rffmu2;
@@ -473,6 +482,7 @@ pub fn geokerr(
     out.muf = muf;
     out.tpr = tpr;
     out.tpm = tpm;
+    out.u0 = u0;
     out
 }
 

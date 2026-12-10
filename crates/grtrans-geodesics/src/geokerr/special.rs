@@ -13,14 +13,25 @@ use num_complex::{Complex32, Complex64};
 /// quadrature (Numerical Recipes; algorithm of G. B. Rybicki). The returned
 /// `x`/`w` vectors are ordered as the upstream arrays `X(1..n)`, `W(1..n)`.
 pub fn gauleg(x1: f64, x2: f64, n: usize) -> (Vec<f64>, Vec<f64>) {
+    let mut x = vec![0.; n];
+    let mut w = vec![0.; n];
+    gauleg_into(x1, x2, n, &mut x, &mut w);
+    (x, w)
+}
+
+/// Write the first n nodes and weights. As with the native NS argument,
+/// callers may supply larger buffers, whose trailing entries are preserved.
+pub fn gauleg_into(x1: f64, x2: f64, n: usize, x: &mut [f64], w: &mut [f64]) {
+    assert!(
+        x.len() >= n && w.len() >= n,
+        "quadrature buffers must contain n entries"
+    );
     const PI: f64 = std::f64::consts::PI;
     const EPS: f64 = 3e-14;
 
     let m = n.div_ceil(2);
     let xm = 0.5 * (x2 + x1);
     let xl = 0.5 * (x2 - x1);
-    let mut x = vec![0.0f64; n];
-    let mut w = vec![0.0f64; n];
     for i in 1..=m {
         let mut z = (PI * (i as f64 - 0.25) / (n as f64 + 0.5)).cos();
         let pp;
@@ -51,7 +62,6 @@ pub fn gauleg(x1: f64, x2: f64, n: usize) -> (Vec<f64>, Vec<f64>) {
         w[i - 1] = 2.0 * xl / ((1.0 - z * z) * pp * pp);
         w[n - i] = w[i - 1];
     }
-    (x, w)
 }
 
 /// Find all roots of the complex polynomial `a[0..=m]` (upstream `zroots`).

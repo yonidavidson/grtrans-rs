@@ -3,7 +3,7 @@
 //! Mirrors the inclination, time, accretion-rate and frequency loops in upstream GRTRANS.
 
 use crate::driver::{trace_ray_with_diagnostics, TraceOptions};
-use crate::inputs::{freqs, mdots, mus, Inputs};
+use crate::inputs::{emissivity_arguments, freqs, mdots, mus, Inputs};
 use grtrans_geodesics::rays::{initialize_geodesic, initialize_pixels, GeokerrArgs};
 use grtrans_physics::fluid::{
     try_load_fluid_model, FluidArgs, ModelState, SourceParams, CONSTANT_SOURCE, TAIL_SOURCE,
@@ -11,6 +11,22 @@ use grtrans_physics::fluid::{
 use rayon::prelude::*;
 use std::io::Write;
 use std::path::Path;
+
+/// Run the native geodesic timing pass over the selected zero-based pixel range.
+pub fn initialize_geo_tabs(args: &mut GeokerrArgs, pixels: std::ops::Range<usize>) {
+    args.kext = 0;
+    args.next = 0;
+    args.mufill = 0;
+    let times: Vec<_> = pixels
+        .clone()
+        .into_par_iter()
+        .map(|i| {
+            let (ray, _) = initialize_geodesic(args, i);
+            ray.initial_time(false)
+        })
+        .collect();
+    args.t0[pixels].copy_from_slice(&times);
+}
 
 /// Load the fluid model and snapshot window specified by a main input deck.
 pub fn load_input_fluid(inp: &Inputs) -> Result<grtrans_physics::fluid::LoadedFluid, String> {
@@ -196,19 +212,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     let freq_grid = freqs(inp);
     let mdot_grid = mdots(inp);
     let mu_grid = mus(inp);
-    // upstream read_inputs: epotherargs = [delta, weights...] (one weight
-    // when nweights==1, else the six defaults).
-    let otherargs = inp.epotherargs.clone().unwrap_or_else(|| {
-        let mut args = vec![inp.delta];
-        if inp.nweights == 1 {
-            args.push(1.0);
-        } else {
-            args.extend_from_slice(&[
-                0.10714295, 0.4459917, 1.34219997, 2.17450422, 1.36515333, 0.52892829,
-            ]);
-        }
-        args
-    });
+    let otherargs = emissivity_arguments(inp)?;
     let min_args = match inp.ename.as_str() {
         "MAXJUTT" => 2,
         "MAXCOMP" => 3,
@@ -264,18 +268,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
             // initialize_geo_tabs disables extra turning-point samples for the
             // timing pass and leaves them disabled for the subsequent trace.
             args.nup = 1;
-            args.kext = 0;
-            args.next = 0;
-            args.mufill = 0;
-            let arrival_times: Vec<f64> = pixels
-                .clone()
-                .into_par_iter()
-                .map(|pixel| {
-                    let (ray, _) = initialize_geodesic(&args, pixel);
-                    ray.initial_time(false)
-                })
-                .collect();
-            args.t0[pixels.clone()].copy_from_slice(&arrival_times);
+            initialize_geo_tabs(&mut args, pixels.clone());
             let latest = args.t0.iter().copied().fold(0.0, f64::max);
             for t in &mut args.t0 {
                 *t = if *t > 0.0 { *t - latest } else { 0.0 };
