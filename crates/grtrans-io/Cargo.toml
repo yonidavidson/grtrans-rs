@@ -11,3 +11,7 @@ grtrans-core.workspace = true
 grtrans-geodesics.workspace = true
 grtrans-physics.workspace = true
 grtrans-transfer.workspace = true
+fitsio-sys = { version = "0.5.7", optional = true }
+
+[features]
+cfitsio = ["dep:fitsio-sys"]
