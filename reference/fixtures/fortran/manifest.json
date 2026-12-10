@@ -376,6 +376,9 @@
     "sparse_diagonal_work.txt": {
       "sha256": "eb589fccf12ca078beaeef7ab336add86cc27eb921e35b2d83cd103a99789a41"
     },
+    "sparse_integer_input.txt": {
+      "sha256": "7baeff2575baa8cd7a74ad2831a11fa259d1a77ca9e54b61e4f7cecb978bb024"
+    },
     "sparse_matrix.txt": {
       "sha256": "23b518893dc9e06f41ea1ff4805bdc6b8e4075319ebede7a1206c467e9ac5c4a"
     },
