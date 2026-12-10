@@ -28,10 +28,12 @@ for name in ("tvals", "rvals", "vvals"):
     nums = re.findall(NUM, m.group(1))
     out[name] = [float(n.lower().replace("d", "e")) for n in nums]
 
-uvals = [
-    struct.unpack("f", struct.pack("f", (i - 1) * 0.001 + 1.0 / 399.0))[0]
-    for i in range(1, 499)
-]
+def f32(value: float) -> float:
+    return struct.unpack("f", struct.pack("f", value))[0]
+
+
+# Each operation in real(I-1)*.001+1./399. uses default REAL.
+uvals = [f32(f32(i * f32(0.001)) + f32(1.0 / 399.0)) for i in range(498)]
 
 lines = [
     "//! Generated from fluid_model_sphacc.f90 (jadexter/grtrans @ c76cb11).",

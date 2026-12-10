@@ -136,6 +136,9 @@ def read_sources(up: Path, commit: str) -> dict[str, str]:
 # These names have individual comparisons against the original procedures.
 # Add entries with their evidence when an individual check is reconciled.
 DIRECT_CHECKS = {
+    "fluid_model_powerlaw.f90": [("init_powerlaw powerlaw_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
+    "fluid_model_sphacc.f90": [("init_sphacc sphacc_vals sphacc_vals%temper sphacc_vals%vel", "crates/grtrans-physics/tests/analytic_profiles.rs")],
+    "fluid_model_toy.f90": [("init_toy toy_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid.f90": [
         ("charles_e monika_e_orig monika_e ressler_e werner_e nonthermale_b2 convert_fluidvars_thickdisk convert_fluidvars_mb09",
          "crates/grtrans-physics/tests/electron_heating.rs"),
@@ -304,6 +307,9 @@ DIRECT_CHECKS["fluid_model_thickdisk.f90"].append((
     "calc_thickdisk_mdot calc_thickdisk_jet_power calc_thickdisk_shellavg_properties",
     "tests/python/test_thickdisk.py",
 ))
+
+
+DIRECT_CHECKS["emis.f90"].append(("interpemis_noabs", "crates/grtrans-physics/tests/interp_fixture.rs"))
 
 
 # Both FITS modules define the same twelve typed pixel overloads, four file

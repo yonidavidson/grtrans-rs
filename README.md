@@ -32,6 +32,7 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 | Feature | Rust status | Evidence or remaining work |
 | --- | --- | --- |
 | Analytic and bundled models | Tested for specific configurations | THINDISK, FFJET, SPHACC, POWERLAW, SARIAF, PHATDISK, HOTSPOT, SCHNITTMAN and TOY have fixtures. Some upstream calculations require documented choices for undefined values. |
+| Local POWERLAW, SARIAF, SPHACC and TOY profiles | Compared before ray integration | All 4,752 profile values matched the bounds-checked Fortran build on x86-64 Linux, including the SARIAF polar NaNs. SPHACC covers both table endpoints within the common radial domain. [Parameters, tables and domain](docs/PORTING_MATRIX.md#standalone-analytic-plasma-profiles) |
 | NUMDISK temperature tables | Tested on the distributed 136×136 table and a generated table | The standalone reader exposes scaled radii, azimuths and temperatures. All 192 values matched Fortran across twelve files with ordinary, padded or split records in both byte orders. All 72 sampled temperatures and angular velocities also matched on Linux at three black hole spins. [Table readback and sampling](docs/PORTING_MATRIX.md#standalone-numdisk-tables) On the original `phatdiskm8st25.bin` table all 864 Stokes samples matched the Fortran FITS output on Linux at two inclinations and three frequencies. [Data and reproduction](docs/PORTING_MATRIX.md#numdisk-distributed-temperature-table) |
 | HARM simulation snapshots | Tested on the shipped dump and generated sequences | The 2D formatted reader handles single dumps and sequences on a common grid. On generated sequences with varying density, internal energy and field strength, the largest relative difference in summed flux was 3.0×10⁻⁸ for density emission and 1.19×10⁻⁵ across the thermal Stokes components. With changing four-velocities, the largest normalized per-Stokes pixel error was 4.92×10⁻⁵ using the [corrected Fortran velocity history](docs/PORTING_MATRIX.md#harm-moving-velocity-reference). The shipped 150×150 intensity image differs by 0.0551%, within the upstream 1% tolerance. |
 | HARM grid headers and formatted records | Separate grid headers, wrapped records and packed cells tested | Single-dump and time-series cameras enforce the original spin tolerance. Both matched Fortran at the two limits and immediately outside them. On the distributed dump, all 168 stored field values sampled across twelve cells matched a scalar Fortran build. A three-frame run also checks all 192 Stokes values when each dump supplies its own timestamp. [Formats, build differences and comparisons](docs/PORTING_MATRIX.md#harm-snapshot-headers-and-polar-columns) |
@@ -135,14 +136,14 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 | --- | --- |
 | Solver diagnostics and work arrays | Compare the remaining high-level solver diagnostics, including combinations of invalid initialization inputs and failures after an accepted step. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | Simulation inputs | Compare the remaining standalone reader routines. For readers tested on generated snapshots, independent comparisons on production exports are still open. Each model row identifies its data source. [Fluid models and snapshots](#fluid-models-and-snapshots) |
-| Analytic plasma and emission | Reconcile the POWERLAW, SPHACC and TOY initializers and local profiles with their end-to-end camera fixtures. Several single-cell emissivity routines, including interpolated emission without absorption, still need individual evidence in the audit. [Analytic models](#fluid-models-and-snapshots) · [Emissivity matrix](docs/PORTING_MATRIX.md#emissivity) |
+| Analytic plasma and emission | Reconcile the PHATDISK and FFJET local profiles with their camera fixtures. Several single-cell emissivity routines, including color-corrected polarized blackbody emission, still need individual evidence in the audit. [Analytic models](#fluid-models-and-snapshots) · [Emissivity matrix](docs/PORTING_MATRIX.md#emissivity) |
 | Camera and program interfaces | Reconcile camera allocation, per-pixel writes and cleanup with the CLI and Python reference runs. The image validation table gives the tested resolutions, channels and errors. [Camera comparisons](#validation) |
 | Original source coverage | Review the remaining definitions file by file. Link a reproducible comparison for each newly verified behavior and record any input or numerical limit in its workflow row. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) |
 
 The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 412 definitions have individual reference checks linked in the inventory.
+The source audit covers 727 definitions in 59 Fortran files. 421 definitions have individual reference checks linked in the inventory.
 <!-- fortran-inventory:end -->
 
 A camera test exercises several routines together. The count above tracks individual comparisons. Use the feature tables for the models, file formats and observables tested on each workflow. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)
@@ -181,9 +182,9 @@ These camera tests compare the Rust output on x86-64 Linux with checked-in image
 | --- | --- | ---: | ---: |
 | THINDISK | 100×100 pixels, four Stokes components, 25 frequencies | 1.20e-7 | 1e-2 |
 | FFJET | 100×100 pixels, four Stokes components | 3.91e-5 | 1e-2 |
-| SPHACC image | 10,000 radial rays, Stokes I, 25 frequencies | 1.49e-4 | 1e-1 |
-| SPHACC radial profile | 10,000 radial rays, Stokes I at frequency 15 of 25 | 9.78e-5 | 1e-1 |
-| SPHACC spectrum | 25 flux densities integrated over the radial camera | 5.12e-4 | 1e-1 |
+| SPHACC image | 10,000 radial rays, Stokes I, 25 frequencies | 1.51e-4 | 1e-1 |
+| SPHACC radial profile | 10,000 radial rays, Stokes I at frequency 15 of 25 | 9.76e-5 | 1e-1 |
+| SPHACC spectrum | 25 flux densities integrated over the radial camera | 5.14e-4 | 1e-1 |
 | POWERLAW | 200×200 circular camera, four Stokes components | 2.06e-7 | 2e-2 |
 | HARM | 150×150 pixels, Stokes I | 5.51e-4 | 1e-2 |
 | SARIAF | 100×100 pixels, Stokes I | 2.35e-6 | 1e-2 |

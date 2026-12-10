@@ -2,41 +2,41 @@
 //!
 //! Direct translation of `fluid_model_sphacc.f90` (upstream GRTRANS). The
 //! stored flow solution (temperature and velocity profiles) is embedded
-//! from the upstream source; all arithmetic is single precision as upstream.
+//! from the upstream source. The profiles use the same single- and double-precision
+//! operations as the native routines.
 
 use crate::sphacc_tables::{RVALS, TVALS, UVALS, VVALS};
 use grtrans_core::constants::{C2, MP, PI};
 use grtrans_core::four_vector::FourVector;
 use grtrans_core::interpolate::get_weight_f32;
+use std::sync::LazyLock;
 
-/// Upstream `temper`: temperature profile interpolated at u = 1/r.
-fn temper(u: &[f32]) -> Vec<f32> {
-    let uv: Vec<f32> = RVALS.iter().map(|v| 1.0 / (*v as f32)).collect();
-    let tv: Vec<f32> = TVALS.iter().map(|v| *v as f32).collect();
-    let mut lindx: isize = 1;
-    let mut out = vec![0.0f32; u.len()];
-    for (i, &ui) in u.iter().enumerate() {
-        let (weight, j) = get_weight_f32(&uv, ui, lindx);
-        lindx = j;
-        let j0 = (j - 1) as usize;
-        out[i] = (1.0 - weight) * tv[j0] + weight * tv[j0 + 1];
-    }
-    out
+// Native grids have default REAL precision. The inverse temperature grid uses
+// a double-precision reciprocal before storing the result in default REAL.
+static TEMPERATURE_GRID: LazyLock<[f32; RVALS.len()]> =
+    LazyLock::new(|| RVALS.map(|r| (1.0 / f64::from(r as f32)) as f32));
+static VELOCITY_GRID: LazyLock<[f32; UVALS.len()]> = LazyLock::new(|| UVALS.map(|u| u as f32));
+
+fn profile(u: &[f32], grid: &[f32], values: &[f64]) -> Vec<f32> {
+    let mut bracket = 1;
+    u.iter()
+        .map(|&inverse_radius| {
+            let (weight, index) = get_weight_f32(grid, inverse_radius, bracket);
+            bracket = index;
+            let lower = (index - 1) as usize;
+            // Only the first product is promoted by Fortran's (1d0 - weight).
+            let first = (1.0 - f64::from(weight)) * f64::from(values[lower] as f32);
+            (first + f64::from(weight * values[lower + 1] as f32)) as f32
+        })
+        .collect()
 }
 
-/// Upstream `vel`: velocity profile interpolated on the stored u grid.
+fn temper(u: &[f32]) -> Vec<f32> {
+    profile(u, &*TEMPERATURE_GRID, &TVALS)
+}
+
 fn vel(u: &[f32]) -> Vec<f32> {
-    let uv: Vec<f32> = UVALS.iter().map(|v| *v as f32).collect();
-    let vv: Vec<f32> = VVALS.iter().map(|v| *v as f32).collect();
-    let mut lindx: isize = 1;
-    let mut out = vec![0.0f32; u.len()];
-    for (i, &ui) in u.iter().enumerate() {
-        let (weight, j) = get_weight_f32(&uv, ui, lindx);
-        lindx = j;
-        let j0 = (j - 1) as usize;
-        out[i] = (1.0 - weight) * vv[j0] + weight * vv[j0 + 1];
-    }
-    out
+    profile(u, &*VELOCITY_GRID, &VVALS)
 }
 
 /// Upstream `sphacc_vals`: returns `(n, B, T, ur)`.
@@ -46,9 +46,11 @@ pub fn sphacc_vals(u: &[f32]) -> (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>) {
     let ninf = 1.0f32;
     let tinf = 0.917e-9f32;
     let us = 0.94f32;
+    let density_scale =
+        f64::from(ninf * alpha / 4.0 / us) * f64::from(2.0 * gamma * tinf).powf(-1.5);
     let n: Vec<f32> = u
         .iter()
-        .map(|&ui| ninf * alpha / 4.0 / us * (2.0 * gamma * tinf).powf(-1.5) * (2.0 * ui).powf(1.5))
+        .map(|&ui| (density_scale * (2.0 * f64::from(ui)).powf(1.5)) as f32)
         .collect();
     let t = temper(u);
     let b: Vec<f32> = (0..u.len())
