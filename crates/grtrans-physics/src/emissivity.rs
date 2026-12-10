@@ -13,27 +13,30 @@ use grtrans_core::chandra::interp_chandra_tab24_f32;
 
 /// Upstream emissivity type constants (`emis.f90` lines 10-17).
 pub mod etype {
-    pub const ELAMBDA: i32 = 1;
-    pub const EINTERP: i32 = 10;
+    pub const ELAMBDA: i32 = 0;
+    pub const ESYNCHTH: i32 = 1;
+    pub const EPOLSYNCHTH: i32 = 2;
+    pub const ESYNCHPL: i32 = 3;
+    pub const EPOLSYNCHPL: i32 = 4;
+    pub const EBREMS: i32 = 5;
+    pub const ELINE: i32 = 6;
+    pub const EIRON: i32 = 7;
     pub const EBB: i32 = 8;
     pub const EBBPOL: i32 = 9;
+    pub const EINTERP: i32 = 10;
     pub const EFBB: i32 = 11;
     pub const ERHO: i32 = 12;
-    pub const EPOLSYNCHTH: i32 = 3;
-    pub const ESYNCHTHAV: i32 = 4;
-    pub const EPOLSYNCHPL: i32 = 2;
-    pub const ESYNCHPL: i32 = 6;
-    pub const EHYBRIDTH: i32 = 13;
-    pub const EHYBRIDPL: i32 = 14;
-    pub const EHYBRIDTHPL: i32 = 15;
-    pub const EBREMS: i32 = 16;
-    pub const ESYNCHTHBREMS: i32 = 17;
-    pub const ESYNCHTHAVNOABS: i32 = 18;
-    pub const EMAXJUTT: i32 = 19;
-    pub const EMAXCOMP: i32 = 20;
+    pub const ESYNCHTHAV: i32 = 13;
+    pub const ESYNCHTHAVNOABS: i32 = 14;
+    pub const EPOLSYNCHSYMTH: i32 = 15;
+    pub const EHYBRIDTHPL: i32 = 20;
+    pub const EHYBRIDTH: i32 = 21;
+    pub const EHYBRIDPL: i32 = 22;
+    pub const EMAXJUTT: i32 = 23;
+    pub const EMAXCOMP: i32 = 24;
     pub const EBINS: i32 = 25;
     pub const EHYBRIDTHBINS: i32 = 26;
-    pub const EPOLSYNCHSYMTH: i32 = 21;
+    pub const ESYNCHTHBREMS: i32 = 27;
 }
 
 /// Upstream `emis_params`.
@@ -81,7 +84,7 @@ impl Emis {
     /// Upstream `select_emissivity_values`.
     pub fn select(ename: &str) -> Emis {
         let mut e = Emis {
-            type_: 0,
+            type_: -1,
             neq: 0,
             nk: 0,
             npts: 0,
@@ -129,7 +132,7 @@ impl Emis {
             "INTERPPOL" => etype::EINTERP,
             _ => {
                 eprintln!("WARNING -- Emissivity not recognized: {ename}");
-                0
+                -1
             }
         };
         e.neq = match e.type_ {
@@ -248,6 +251,16 @@ impl Emis {
                 self.tcgs = tcgs.to_vec();
             }
             _ => {}
+        }
+    }
+
+    /// Historical `emis_old.f90` temperature prescription, applied after assigning
+    /// plasma inputs and before evaluating polarized thermal coefficients.
+    /// The active camera computes electron temperatures during fluid conversion.
+    pub fn apply_historical_temperature_ratio(&mut self, mu: &[f32]) {
+        assert_eq!(mu.len(), self.tcgs.len());
+        for (temperature, &ratio) in self.tcgs.iter_mut().zip(mu) {
+            *temperature *= f64::from(ratio);
         }
     }
 
@@ -517,17 +530,12 @@ pub fn rotate_emis(e: &mut Emis, s2xi: &[f64], c2xi: &[f64]) {
     }
 }
 
-/// Upstream `invariant_emis`: scale emission by `g^npow` and absorption by
-/// `1/g` (the driver uses `npow=3` for single-point rays and the 2-argument
-/// form, `j*=g^2`, `K/=g`, for integrated rays).
+/// Three-argument upstream `invariant_emis` (the `invariant_intensity` overload).
+/// For a surface ray the redshift acts only on the emitted Stokes vector.
 pub fn invariant_emis(e: &mut Emis, g: &[f64], npow: i32) {
-    let n = e.npts;
-    for i in 0..n {
-        for q in 0..e.neq {
-            e.j[i * e.neq + q] *= g[i].powi(npow);
-        }
-        for q in 0..e.nk {
-            e.kcoef[i * e.nk + q] /= g[i];
+    for (row, &redshift) in e.j.chunks_exact_mut(e.neq).zip(g) {
+        for value in row {
+            *value *= redshift.powi(npow);
         }
     }
 }
@@ -563,18 +571,38 @@ pub fn calc_emissivity(nu: &[f64], e: &mut Emis, _ep: &EmisParams) {
 /// index becomes 0 and reads out of bounds (undefined); we clamp to the
 /// first segment instead. Above the grid both use the last segment.
 pub fn interpemis_noabs(nu: &[f64], freqarr: &[f64], jnu: &[f64]) -> Vec<[f64; 11]> {
+    let mut out = vec![[0.; 11]; nu.len()];
+    interpolate_column(nu, freqarr, jnu, &mut out, 0);
+    out
+}
+
+/// Upstream tabulated emission and absorption. Other coefficient columns retain
+/// their caller-provided values, as in the original intent(inout) array.
+pub fn interpemis(nu: &[f64], freqarr: &[f64], jnu: &[f64], anu: &[f64], out: &mut [[f64; 11]]) {
+    interpolate_column(nu, freqarr, jnu, out, 0);
+    interpolate_column(nu, freqarr, anu, out, 4);
+}
+
+fn interpolate_column(
+    nu: &[f64],
+    freqarr: &[f64],
+    table: &[f64],
+    out: &mut [[f64; 11]],
+    column: usize,
+) {
+    assert_eq!(out.len(), nu.len());
     let nf = freqarr.len();
-    let np = nu.len();
-    let mut out = vec![[0.0f64; 11]; np];
-    let logj: Vec<f64> = jnu
+    assert!(nf > 0);
+    assert_eq!(table.len(), nu.len() * nf);
+    let logj: Vec<f64> = table
         .iter()
         .map(|v| if *v > 0.0 { v.ln() } else { -500.0 })
         .collect();
     if nf < 2 {
         for (i, row) in out.iter_mut().enumerate() {
-            row[0] = jnu[i * nf];
+            row[column] = table[i * nf];
         }
-        return out;
+        return;
     }
     let l0 = freqarr[0].ln();
     let ln1 = freqarr[nf - 1].ln();
@@ -600,7 +628,6 @@ pub fn interpemis_noabs(nu: &[f64], freqarr: &[f64], jnu: &[f64]) -> Vec<[f64; 1
         let xx = x as f32;
         let jslope = (yix1 - yix) / (xix1 - xix);
         let yy = yix + jslope * (xx - xix);
-        row[0] = yy.exp() as f64;
+        row[column] = yy.exp() as f64;
     }
-    out
 }

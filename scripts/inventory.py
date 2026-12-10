@@ -76,7 +76,7 @@ META = {
     "grtrans_program.f90": ("Main program reading files.in", "namelist files: ifile/ofile", "grtrans CLI", "grtrans.f90"),
     "fits.f90": ("Standalone FITS image IO via CFITSIO", "image headers, numeric and string keys, typed array reads/writes, extensions and null replacements", "grtrans-io::fits (optional cfitsio feature)", "cfitsio"),
     "fits_prealwin_07102014.f90": ("Historical FITS module (outside the upstream build)", "40-character filenames and the earlier keyword interface; native three-image file matches the active module", "grtrans-io::fits", "cfitsio"),
-    "emis_old.f90": ("Historical emissivity variant (unused)", "-", "-", "-"),
+    "emis_old.f90": ("Historical emissivity module outside the build", "12 selectors, temperature ratio, full opacity assignment, redshift and optical depth", "grtrans-physics::emissivity and polsynch", "math, polsynchemis, chandra_tab24"),
     # ---- tests (Fortran) -----------------------------------------------------
     "test_kerr.f90": ("Kerr-metric unit checks", "prints metric values along rays", "grtrans-core tests (fixtures)", "-"),
     "test_harm.f90": ("HARM reader check", "prints fluid values", "grtrans-physics tests (fixtures)", "fluid_model_harm"),

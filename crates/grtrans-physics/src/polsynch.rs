@@ -582,3 +582,43 @@ pub fn brememis_heroic(nu: &[f64], ne: &[f64], t: &[f64]) -> Vec<[f64; 11]> {
     }
     out
 }
+
+/// Standalone GRay free-free approximation from emis.f90. This writes the
+/// scalar emission and absorption columns in a caller-provided Stokes buffer.
+pub fn brememis_gray(nu: &[f64], ne: &[f64], t: &[f64], out: &mut [[f64; 11]]) {
+    let epsilon = 1e-32;
+    let con1 = (3. / PI).sqrt();
+    // The original evaluates these logarithms with default-real literals.
+    let con2 = f64::from((4.0_f32 / 1.7810724).ln());
+    let con4 = f64::from((4.0_f32 / 1.7810973_f32.powf(2.5)).ln());
+    assert_eq!(nu.len(), out.len());
+    assert_eq!(ne.len(), out.len());
+    assert_eq!(t.len(), out.len());
+    for (i, coeff) in out.iter_mut().enumerate() {
+        let temperature = t[i] + 100.;
+        let x = K * temperature / 2.178741e-11;
+        let y = H * nu[i] / (K * temperature);
+        let gaunt = if x > 1. {
+            if y > 1. {
+                con1 / y.sqrt()
+            } else {
+                con1 * (con2 - (y + epsilon).ln())
+            }
+        } else if x * y > 1. {
+            con2 / (x.sqrt() * y.sqrt())
+        } else if y > x.sqrt() {
+            1.
+        } else {
+            con1 * (con4 + (x.sqrt() / (y + epsilon)).ln())
+        };
+        let j = f64::from(6.38e-38_f32) * ne[i] * ne[i] * gaunt.max(epsilon)
+            / (temperature.sqrt() * y.exp() + epsilon)
+            / (4. * PI);
+        coeff[0] = j;
+        coeff[4] = if j.abs() > 0. {
+            j / planck_at(t[i], nu[i])
+        } else {
+            0.
+        };
+    }
+}
