@@ -3,15 +3,14 @@
 //! `get_phatdisk_fluidvars` / `convert_fluidvars_phatdisk` routines from
 //! `fluid.f90`. The per-point flux table feeds the INTERP emissivity.
 //!
-//! Single precision internally as upstream, with the same mixed-kind
-//! narrowing points. `r_tab` deliberately starts at index `i=1` (not `i-1`),
-//! an upstream off-by-one that shifts the radius grid.
+//! The native flux table and trapezoidal sums use double precision. The
+//! sampled spectra, coordinates and temperatures use single precision.
+//! The upstream radius grid starts at Fortran index `i=1`.
 
 use grtrans_core::constants::{C2, H, K as KB, PI};
 use grtrans_core::four_vector::FourVector;
 use grtrans_core::interpolate::get_weight_f32;
 use grtrans_core::kerr::{blmetric_cov_f32, calc_polvec};
-use grtrans_core::math::tsum;
 
 use crate::fluid::Fluid;
 use crate::models::thindisk::{thindisk_vals, ThindiskState};
@@ -39,7 +38,7 @@ pub struct PhatdiskState {
     pub r_tab: Vec<f32>,
     pub om_tab: Vec<f32>,
     /// `fnu_tab(i,k)` flattened as `i*nfreq_tab + k` (radius-major, freq-fast)
-    pub fnu_tab: Vec<f32>,
+    pub fnu_tab: Vec<f64>,
 }
 
 impl PhatdiskState {
@@ -63,6 +62,15 @@ impl PhatdiskState {
             fnu_tab: Vec::new(),
         }
     }
+    /// Release all five generated tables, retaining inputs for a subsequent
+    /// initialization, as in the native `del_phatdisk` routine.
+    pub fn release_tables(&mut self) {
+        self.w = Vec::new();
+        self.freq_tab = Vec::new();
+        self.r_tab = Vec::new();
+        self.om_tab = Vec::new();
+        self.fnu_tab = Vec::new();
+    }
 }
 
 /// Upstream `init_phatdisk`: build the frequency/radius tables and the
@@ -71,26 +79,18 @@ pub fn init_phatdisk(state: &mut PhatdiskState, a: f32) {
     let nw = state.nw as usize;
     let nft = state.nfreq_tab as usize;
     let nr = state.nr as usize;
-    // w, freq_tab log-spaced (i-1 convention)
-    state.w = (0..nw)
-        .map(|i| {
-            if nw == 1 {
-                state.wmin
-            } else {
-                state.wmin * ((i as f32) / ((nw - 1) as f32) * (state.wmax / state.wmin).ln()).exp()
-            }
-        })
-        .collect();
-    state.freq_tab = (0..nft)
-        .map(|i| {
-            if nft == 1 {
-                state.fmin
-            } else {
-                state.fmin
-                    * ((i as f32) / ((nft - 1) as f32) * (state.fmax / state.fmin).ln()).exp()
-            }
-        })
-        .collect();
+    // The native grids multiply by the logarithmic range before dividing.
+    fn log_grid(count: usize, lo: f32, hi: f32) -> Vec<f32> {
+        if count == 1 {
+            return vec![lo];
+        }
+        let span = (hi / lo).ln();
+        (0..count)
+            .map(|i| lo * (i as f32 * span / (count - 1) as f32).exp())
+            .collect()
+    }
+    state.w = log_grid(nw, state.wmin, state.wmax);
+    state.freq_tab = log_grid(nft, state.fmin, state.fmax);
     // r_tab: upstream uses (i, i=1, nr), i.e. starting at 1 (off-by-one)
     let rh = 1.0 + (1.0 - a * a).sqrt();
     state.r_tab = (0..nr)
@@ -106,46 +106,51 @@ pub fn init_phatdisk(state: &mut PhatdiskState, a: f32) {
     // log-normal flux weights
     let x: Vec<f32> = state.w.iter().map(|v| v.ln()).collect();
     let l10sigt = std::f32::consts::LN_10 * state.sigt;
+    let width_squared = l10sigt * l10sigt;
     let fw: Vec<f32> = x
         .iter()
-        .map(|xi| {
-            let arg = (xi + l10sigt * l10sigt) / l10sigt;
-            (-arg * arg).exp() / l10sigt / PI.sqrt() as f32
+        .map(|&xi| {
+            let exponent = -(xi + width_squared).powi(2) / width_squared;
+            (f64::from(exponent.exp() / l10sigt) / PI.sqrt()) as f32
         })
         .collect();
-    state.fnu_tab = vec![0.0f32; nr * nft];
-    for k in 0..nft {
-        for i in 0..nr {
-            // z = h*freq_tab(k)/(kb*T*fcol): f64 expression narrowed to f32
-            let z = ((H * (state.freq_tab[k] as f64)) / (KB * (t[i] as f64) * (state.fcol as f64)))
-                as f32;
-            let denom: Vec<f32> = (0..nw)
-                .map(|j| {
-                    let ratio = z / state.w[j];
-                    if ratio > 1e-4 {
-                        ratio.exp() - 1.0
-                    } else {
-                        ratio
-                    }
-                })
-                .collect();
-            let igrand: Vec<f32> = (0..nw)
-                .map(|j| if fw[j] > 0.0 { fw[j] / denom[j] } else { 0.0 })
-                .collect();
-            let xf: Vec<f64> = x.iter().map(|v| *v as f64).collect();
-            let yf: Vec<f64> = igrand.iter().map(|v| *v as f64).collect();
-            let integral = tsum(&xf, &yf)[nw - 1];
-            // fnu_tab(i,k): f64 expression narrowed to f32
-            let val = (state.fcol as f64).powi(-4)
-                * 2.0
-                * PI
-                * (z as f64).powi(3)
-                * (KB * (state.fcol as f64) * (t[i] as f64)).powi(3)
+    // The native denominator uses exp(log(w)). Rounding here is visible in
+    // the Wien tail and at a Rayleigh–Jeans branch boundary.
+    let widths: Vec<_> = x.iter().map(|xi| xi.exp()).collect();
+    let mut integrand = vec![0.0_f64; nw];
+    state.fnu_tab = vec![0.0; nr * nft];
+    let normalization = f64::from(state.fcol.powf(-4.) * 2.) * PI;
+    for (k, &freq) in state.freq_tab.iter().enumerate() {
+        for (i, &temperature) in t.iter().enumerate() {
+            let z =
+                (H * f64::from(freq) / KB / f64::from(temperature) / f64::from(state.fcol)) as f32;
+            for ((value, &weight), &width) in integrand.iter_mut().zip(&fw).zip(&widths) {
+                let ratio = z / width;
+                let denom = if ratio > 1e-4_f32 {
+                    ratio.exp() - 1.
+                } else {
+                    ratio
+                };
+                *value = if weight > 0. {
+                    f64::from(weight / denom)
+                } else {
+                    0.
+                };
+            }
+            // tsum accumulates in double precision, then the Fortran caller
+            // stores its last element in a default REAL before forming F_nu.
+            let integral = x
+                .windows(2)
+                .zip(integrand.windows(2))
+                .map(|(x, y)| (f64::from(x[1]) - f64::from(x[0])) * ((y[0] + y[1]) / 2.))
+                .sum::<f64>() as f32;
+            state.fnu_tab[i * nft + k] = normalization
+                * f64::from(z.powi(3))
+                * (KB * f64::from(state.fcol) * f64::from(temperature)).powi(3)
                 / H
                 / H
                 / C2
-                * integral;
-            state.fnu_tab[i * nft + k] = val as f32;
+                * f64::from(integral);
         }
     }
 }
@@ -164,8 +169,8 @@ pub fn phatdisk_vals(state: &PhatdiskState, r: &[f32], _a: f32) -> (Vec<f32>, Ve
         let lo = (j - 1) as usize; // 0-based lower bracket
         let hi = j as usize; // 0-based upper bracket
         for k in 0..nft {
-            fnu[p * nft + k] =
-                (1.0 - w) * state.fnu_tab[lo * nft + k] + w * state.fnu_tab[hi * nft + k];
+            fnu[p * nft + k] = (f64::from(1.0 - w) * state.fnu_tab[lo * nft + k]
+                + f64::from(w) * state.fnu_tab[hi * nft + k]) as f32;
         }
         omega[p] = (1.0 - w) * state.om_tab[lo] + w * state.om_tab[hi];
     }

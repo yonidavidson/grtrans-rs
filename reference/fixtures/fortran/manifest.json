@@ -418,6 +418,9 @@
     "odepack_session.txt": {
       "sha256": "66025526a5c6a15e92a33965576e7c3a02e3d347c3116dd8ba62934a2ed2dd91"
     },
+    "phatdisk_profiles.txt": {
+      "sha256": "c32a2bd0dcd798d405c3085e672ff680d652f1e9921fc88b7a75e7a944391fdd"
+    },
     "public_kerr_surface.txt": {
       "sha256": "5694c039f6b926f5a29c0d35f0a97019702ac808e3810d72e568911ba720442a"
     },

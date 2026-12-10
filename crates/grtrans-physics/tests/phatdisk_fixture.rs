@@ -89,7 +89,7 @@ fn phatdisk_matches_fortran() {
         let pairs = [
             (st.r_tab[i] as f64, row[2]),
             (st.freq_tab[k] as f64, row[3]),
-            (st.fnu_tab[i * nft + k] as f64, row[4]),
+            (st.fnu_tab[i * nft + k], row[4]),
             (st.om_tab[i] as f64, row[5]),
         ];
         for (ours, fort) in pairs {
