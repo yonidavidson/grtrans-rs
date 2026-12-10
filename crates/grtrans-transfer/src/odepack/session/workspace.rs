@@ -37,7 +37,7 @@ impl<const N: usize> OdeSession<N> {
         Ok(())
     }
 
-    pub(super) fn require_fixed_capacity(
+    pub(in crate::odepack) fn require_fixed_capacity(
         (real, integer): (usize, usize),
         (needed_real, needed_integer): (usize, usize),
     ) -> Result<(), SolverError> {

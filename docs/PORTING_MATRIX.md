@@ -259,6 +259,12 @@ A native eight-equation diagonal mass-matrix problem runs six phases in both tim
 
 The companion `reduce_dlsodi` and `reduce_dlsoibt` APIs return an independent session containing the first M active equations and the original history leading dimension. Supply callbacks for the reduced system and, for DLSOIBT, a valid new block partition. A second set of 72 returns repeats the comparison with eight equations reduced to four at the first method switch. All active state components, diagnostics and required work lengths matched on Linux. Run the same Fortran driver with `--reduce` to generate [the reduction fixture](../reference/fixtures/fortran/implicit_reductions.txt).
 
+### Implicit workspace limits
+
+For DLSODI and DLSOIBT, `Lsodi::work_lengths` reports the real and integer words required by the active or pending layout. Call `set_work_lengths` to apply the original LRW and LIW limits. Both drivers return illegal input (ISTATE=−3 in Fortran) if either array is one word short. The limit also applies when changing the order cap, matrix layout or number of active equations. The default Rust session allocates its own storage.
+
+The native comparison covers all eight DLSODI method flags and all four DLSOIBT flags. Across 120 returns the required lengths, 48 one-word-short rejections, accepted step counts, output times and all eight state components matched Fortran on Linux. A Rust regression retries after an unaffordable layout change and compares the result with a copy of the accepted session. Run the implicit continuation reference executable with `--workspace` to regenerate the fixture. [Fortran driver](../reference/upstream/implicit_changes.f90) · [Reference output](../reference/fixtures/fortran/implicit_workspace.txt) · [Rust tests](../crates/grtrans-transfer/tests/implicit_changes.rs)
+
 ### Block-tridiagonal systems with DLSOIBT
 
 Call `grtrans_transfer::odepack::dlsoibt` with the block size and the same residual and mass callbacks as DLSODI. The number of equations must be a multiple of the block size and give at least four blocks. The first and last block rows may couple to their two nearest neighbours. Mass and Jacobian callbacks address all entries using ordinary row and column indices. Numerical differentiation evaluates disjoint columns together; block factorization pivots within each diagonal block.
