@@ -20,6 +20,15 @@ the reference binary.
 All references to "upstream" in this repository mean the revision above.
 Line counts in `SOURCE_INVENTORY.md` were generated from that exact revision.
 
+When porting a feature, update its README row with the model or entry point, the inputs compared, the observable and its measured error. Record source-level comparisons in `DIRECT_CHECKS` in `scripts/inventory.py`. Run the following from the Rust repository with `GRTRANS_UPSTREAM` pointing to a checkout of the pinned revision.
+
+```bash
+python3 scripts/inventory.py --upstream "$GRTRANS_UPSTREAM"
+python3 scripts/inventory.py --upstream "$GRTRANS_UPSTREAM" --check
+```
+
+The first command regenerates the procedure inventory. The second verifies the saved document and its test-file references without editing it.
+
 ## 2. Authors and scientific references
 
 The code is described in, and should be cited as:
