@@ -1,7 +1,6 @@
 # Progress log and handoff notes
 
-This file records the state of the port, what is validated, and the exact
-next steps. It is updated at each milestone.
+These notes record earlier development milestones. For current support by model, input format and solver, see the [README feature tables](README.md#fortran-feature-parity), [open parity work](README.md#remaining-parity-work) and [camera measurements](README.md#validation).
 
 ## Coverage summary (2026-10-31)
 
@@ -34,7 +33,7 @@ Remaining blocked / open items:
   literals in BREMS (§3.3), output filenames padded with trailing blanks.
 
 
-## Current state (see docs/VALIDATION_PLAN.md for evidence)
+## Camera results recorded at this milestone
 
 Validated end-to-end against regenerated upstream fixtures (Fortran binary
 at `jadexter/grtrans` @ `c76cb11`):

@@ -99,6 +99,23 @@ fn sphacc_matches_reference() {
         "SPHACC image relative error {err:e} exceeds 1e-1"
     );
 
+    // The original public regression selects frequency index 14 for the radial profile.
+    let (profile_diff, profile_norm) = ours
+        .chunks_exact(nfreq)
+        .zip(reference.chunks_exact(nfreq))
+        .fold((0., 0.), |(diff, norm), (computed, native)| {
+            (
+                diff + (computed[14] - native[14]).abs(),
+                norm + native[14].abs(),
+            )
+        });
+    let profile_err = profile_diff / profile_norm;
+    println!("SPHACC radial profile relative error vs upstream reference: {profile_err:e}");
+    assert!(
+        profile_err < 1e-1,
+        "SPHACC radial profile error {profile_err:e} exceeds 1e-1"
+    );
+
     let spec_ref = fixture("sphacc/spec.f64.bin");
     let spec_err = spectrum
         .iter()
