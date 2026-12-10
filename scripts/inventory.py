@@ -312,6 +312,8 @@ for model in ("thindisk", "numdisk", "phatdisk", "hotspot", "schnittman_hotspot"
 for model in ("iharm", "mb09", "thickdisk"):
     DIRECT_CHECKS[f"fluid_model_{model}.f90"].append((f"advance_{model}_timestep", "tests/python/test_snapshot_cadence.py"))
 
+for filename in ("emis.f90", "emis_old.f90"):
+    DIRECT_CHECKS[filename].append(("emis_model_synchpl", "crates/grtrans-physics/tests/powerlaw_parameters.rs"))
 DIRECT_CHECKS["fluid.f90"].append(("get_hotspot_fluidvars get_schnittman_hotspot_fluidvars", "crates/grtrans-physics/tests/hotspot_fluid.rs"))
 DIRECT_CHECKS["fluid.f90"].append((
     "convert_fluidvars_ffjet convert_fluidvars_thindisk convert_fluidvars_numdisk convert_fluidvars_sphacc "
