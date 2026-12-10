@@ -800,9 +800,13 @@ Individual evidence under review
 
 <details><summary>opkda2.f (15 definitions)</summary>
 
+Compared by [odepack_blas.rs](../crates/grtrans-transfer/tests/odepack_blas.rs)
+
+[`daxpy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L582), [`dcopy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L673), [`ddot`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L765), [`dnrm2`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L853), [`dscal`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1014), [`idamax`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1093)
+
 Individual evidence under review
 
-[`dgefa`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L2), [`dgesl`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L118), [`dgbfa`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L248), [`dgbsl`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L434), [`daxpy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L582), [`dcopy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L673), [`ddot`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L765), [`dnrm2`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L853), [`dscal`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1014), [`idamax`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1093), [`xerrwd`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1174), [`xsetf`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1269), [`xsetun`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1304), [`ixsav`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1337), [`iumach`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1410)
+[`dgefa`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L2), [`dgesl`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L118), [`dgbfa`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L248), [`dgbsl`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L434), [`xerrwd`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1174), [`xsetf`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1269), [`xsetun`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1304), [`ixsav`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1337), [`iumach`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda2.f#L1410)
 
 </details>
 
@@ -950,5 +954,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 487 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 493 of 727 definitions. The README lists scientific feature coverage.
 

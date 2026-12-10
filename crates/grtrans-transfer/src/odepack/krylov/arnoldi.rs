@@ -68,9 +68,8 @@ fn orthogonalize<const N: usize>(
     let start = basis.len().saturating_sub(window);
     for i in start..basis.len() {
         col[i] = dot(&basis[i], v);
-        for (x, b) in v.iter_mut().zip(&basis[i]) {
-            *x -= col[i] * b;
-        }
+        super::super::blas::daxpy(N, -col[i], &basis[i], 1, v, 1)
+            .expect("unit-stride arrays have N entries");
     }
     let length = euclidean(v);
     if initial + 0.001 * length != initial {
@@ -83,9 +82,8 @@ fn orthogonalize<const N: usize>(
             continue;
         }
         col[i] -= factor;
-        for (x, b) in v.iter_mut().zip(&basis[i]) {
-            *x += factor * b;
-        }
+        super::super::blas::daxpy(N, factor, &basis[i], 1, v, 1)
+            .expect("unit-stride arrays have N entries");
         removed += factor * factor;
     }
     if removed == 0. {

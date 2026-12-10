@@ -445,6 +445,9 @@
     "odepack_band.txt": {
       "sha256": "8f60dea5a7a9026c06a3a54e6e2e630ad4a33857abb1a86baf8b0d65fb5f0d6e"
     },
+    "odepack_blas.txt": {
+      "sha256": "66b6cd43c93e47ba268d61412b708c0c2bd224149dbf5aba62de3903120e2b39"
+    },
     "odepack_session.txt": {
       "sha256": "66025526a5c6a15e92a33965576e7c3a02e3d347c3116dd8ba62934a2ed2dd91"
     },

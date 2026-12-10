@@ -168,6 +168,9 @@ DIRECT_CHECKS = {
         ("get_weight dget_weight get_weight_indx get_weight_arr bilininterp dbilininterp "
          "trilininterp dtrilininterp quadlininterp dquadlininterp", "crates/grtrans-core/tests/interpolation_kernels.rs"),
     ],
+    "opkda2.f": [
+        ("daxpy dcopy ddot dnrm2 dscal idamax", "crates/grtrans-transfer/tests/odepack_blas.rs"),
+    ],
     "fluid_model_harmpi.f90": [
         ("harmpi_vals initialize_harmpi_model load_harmpi_data advance_harmpi_timestep update_harmpi_data "
          "init_harmpi_data del_harmpi_data init_harmpi_grid_data del_harmpi_grid_data", "crates/grtrans-physics/tests/harmpi_window.rs"),

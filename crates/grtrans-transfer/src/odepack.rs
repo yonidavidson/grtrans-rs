@@ -6,6 +6,7 @@
 use std::sync::OnceLock;
 
 mod band;
+pub mod blas;
 mod block;
 mod implicit;
 mod krylov;
