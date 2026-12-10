@@ -16,7 +16,7 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 ### Source coverage
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 616 have individual reference checks linked in the inventory. 1 has no defined upstream result. 110 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 617 have individual reference checks linked in the inventory. 1 has no defined upstream result. 109 still need individual checks.
 
 | Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
 | --- | ---: | ---: | ---: | ---: |
@@ -24,7 +24,7 @@ The source audit covers 727 definitions in 59 Fortran files. 616 have individual
 | Geodesics | 52 | 52 | 0 | 0 |
 | Emissivity | 83 | 66 | 0 | [17](docs/SOURCE_INVENTORY.md#emissivity-awaiting-checks) |
 | Radiative transfer | 133 | 93 | 0 | [40](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
-| Fluid models | 266 | 212 | 1 | [53](docs/SOURCE_INVENTORY.md#fluid-models-awaiting-checks) |
+| Fluid models | 266 | 213 | 1 | [52](docs/SOURCE_INVENTORY.md#fluid-models-awaiting-checks) |
 | Driver, IO, program | 47 | 47 | 0 | 0 |
 | Fortran tests | 4 | 4 | 0 | 0 |
 <!-- fortran-inventory:end -->
@@ -95,7 +95,7 @@ A camera test exercises several routines together. The table counts individual c
 | THICKDISK coordinate transforms | Eleven original routines compared | Covers the stretched radial grid, both polar precisions, inverse coordinates and four-vectors. Across five radial breakpoints, the largest scaled inverse-coordinate error was 6.99×10⁻⁹. The five camera reference cases still passed. [Coordinate conventions and results](docs/PORTING_MATRIX.md#thickdisk-coordinate-transforms) |
 | MB09 and THICKDISK coordinate grids | Standalone reader tested for both models | Reads every cell’s coordinates from the original sequential grid file, including singleton axes and nonseparable grids. Across twelve generated files, all 432 coordinate comparisons matched the two Fortran readers exactly. The camera uses separable grids with at least two cells per axis. [Grid formats and camera checks](docs/PORTING_MATRIX.md#mb09-and-thickdisk-coordinate-grids) |
 | MB09 coordinate transforms | Fifteen original routines compared | Covers both polar maps, both precisions, stretched radius, inverse coordinates and four-vectors. All 180 inverse-coordinate values matched Fortran on Linux. The largest scaled vector-component difference was 1.88×10⁻¹². [Maps and camera results](docs/PORTING_MATRIX.md#mb09-coordinate-transforms) |
-| Time series | Partial | `nt` and `dt` step the analytic hotspots. Tests compare three HOTSPOT and SCHNITTMAN frames with and without the `nload > 1` light-travel-time calculation. Partial cameras use zero for untraced arrival times, which upstream leaves uninitialized. HARM, HARM3D, 2D KORAL, KORAL3D, IHARM, MB09, HARMPI and THICKDISK sequences support travel-time look-back and fractional observer steps. |
+| Time series | Tested for the listed models and snapshot windows | `nt` and `dt` step the analytic hotspots. The camera and Rust library share the same timestep routine. Direct comparisons cover both hotspot clocks and a rolling HARMPI window. Tests compare three HOTSPOT and SCHNITTMAN frames with and without the `nload > 1` light-travel-time calculation. Partial cameras use zero for untraced arrival times, which upstream leaves uninitialized. HARM, HARM3D, 2D KORAL, KORAL3D, IHARM, MB09, HARMPI and THICKDISK sequences support travel-time look-back and fractional observer steps. [Timestep interfaces and checked cases](docs/PORTING_MATRIX.md#advancing-a-loaded-fluid-model) |
 
 ### Emission and transfer
 

@@ -1368,3 +1368,11 @@ gfortran -fcheck=all "$repo/reference/upstream/odepack_controls.f90" \
 ./controls
 cmp odepack_controls.txt "$repo/reference/fixtures/fortran/odepack_controls.txt"
 ```
+
+## Advancing a loaded fluid model
+
+Rust callers can advance the observer time of a loaded model with `LoadedFluid::advance(dt)`. This is the same operation the camera uses between frames. An analytic hotspot receives the single-precision timestep of its original routine. Snapshot series receive a double-precision timestep and retain the precision of each model’s stored time offset. A failed HARMPI reload leaves the previous window available for a retry. For HARM and HARM3D with one resident dump, select the series loader when planning to advance it. The standalone single-snapshot loader holds a fixed snapshot. [Library method](../crates/grtrans-physics/src/fluid.rs) · [Camera loop](../crates/grtrans/src/run.rs)
+
+On Linux the original dispatch routine and direct calls to the individual model routines produced byte-identical output in two Fortran drivers. Together they cover three spins and both hotspot clocks, plus compact HARMPI sequences with and without electron heating. The Rust public interface matched all 6,336 hotspot samples and all 2,208 HARMPI fields in the existing bounds-checked references, including partial steps, ordinary advances and a full reload. The HARMPI comparison uses the documented correction to the original snapshot shift. [Orbiting hotspots](#orbiting-hotspot-fluid-samples) · [Native HARMPI driver](../reference/upstream/harmpi_window.f90) · [HARMPI correction](../reference/upstream/harmpi-series.patch)
+
+To compare the native entry points, link each driver to the full upstream library. For HARMPI, put the corrected HARMPI object before the static library. Each driver accepts `dispatch` to use `advance_fluid_timestep`. In an empty working directory run each executable once without arguments and once with `dispatch`, saving the first result before the second run. Compare `hotspot_fluid.txt` or `window.txt` with the first result. [Native hotspot driver](../reference/upstream/hotspot_fluid.f90) · [Hotspot regression](../crates/grtrans-physics/tests/hotspot_fluid.rs) · [HARMPI regression](../crates/grtrans-physics/tests/harmpi_window.rs)

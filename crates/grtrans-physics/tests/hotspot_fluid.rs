@@ -42,9 +42,9 @@ fn two_orbiting_hotspots_match_sampled_fortran_fluid_states() {
                     ray.push(FourVector::flat(position));
                     expected.push(f.map(|w| w.parse::<f64>().unwrap()).collect::<Vec<_>>());
                 }
-                let direct = match &mut model.state {
+                model.advance(dt).unwrap();
+                let direct = match &model.state {
                     ModelState::Schnittman(spot) => {
-                        spot.advance(dt as f32);
                         assert_eq!(
                             [spot.rspot, spot.r0spot, spot.n0spot, spot.tspot],
                             [rs, r0, n0, time]
@@ -52,7 +52,6 @@ fn two_orbiting_hotspots_match_sampled_fortran_fluid_states() {
                         Some(schnittman_hotspot_vals(spot, &ray, a))
                     }
                     ModelState::Hotspot(spot) => {
-                        spot.advance(dt as f32);
                         assert_eq!(spot.tspot, -time);
                         None
                     }

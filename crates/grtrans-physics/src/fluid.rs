@@ -334,6 +334,34 @@ pub struct LoadedFluid {
     pub state: ModelState,
 }
 
+impl LoadedFluid {
+    /// Advance this model's observer time, as in Fortran `advance_fluid_timestep`.
+    /// Snapshot series keep their full timestep precision. Both analytic hotspots
+    /// receive a single-precision increment. Static models retain their state.
+    /// For a rolling window of one HARM or HARM3D dump, use [`load_harm_series`]
+    /// or [`load_harm3d_series`].
+    pub fn advance(&mut self, dt: f64) -> Result<(), String> {
+        match &mut self.state {
+            ModelState::Harmpi(series) => Arc::make_mut(series).advance(dt),
+            ModelState::Thickdisk(series) => Arc::make_mut(series).advance(dt),
+            ModelState::Mb09(series) => Arc::make_mut(series).advance(dt),
+            ModelState::Iharm(series) => Arc::make_mut(series).advance(dt),
+            ModelState::Koral(series) => Arc::make_mut(series).advance(dt),
+            ModelState::HarmSeries(series) => Arc::make_mut(series).advance(dt),
+            ModelState::Harm3dSeries(series) => Arc::make_mut(series).advance(dt),
+            ModelState::Hotspot(spot) => {
+                spot.advance(dt as f32);
+                Ok(())
+            }
+            ModelState::Schnittman(spot) => {
+                spot.advance(dt as f32);
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
 /// Upstream `fluid`.
 #[derive(Clone, Debug)]
 pub struct Fluid {
