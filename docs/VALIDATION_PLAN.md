@@ -55,21 +55,16 @@ defect.
 | Case | Metric | Upstream tolerance | Rust result |
 | --- | --- | --- | --- |
 | THINDISK (100×100, 4 Stokes, 25 ν) | Σ|ΔI|/Σ|I| | 1e-2 | **1.2e-7** |
-| FFJET (`POLSYNCHPL`, 100×100, 4 Stokes) | Σ|ΔI|/Σ|I| | 1e-2 | **2.9e-4** |
-| SPHACC (`SYNCHTHAV`, 10000 rays, 25 ν) | Σ|ΔI|/Σ|I| | 1e-1 | **6.3e-4** image, **5.2e-4** spectrum |
-| POWERLAW (`POLSYNCHTH`, 200×200, 4 Stokes) | Σ|ΔI|/Σ|I| | 2e-2 | **6.8e-4** |
-| HARM (150×150, Stokes I) | Σ|ΔI|/Σ|I| | 1e-2 | **4.98e-4** (see §3.1) |
-| SARIAF (`POLSYNCHTH`, 100×100, Stokes I) | Σ|ΔI|/Σ|I| | 1e-2 | **3.90e-4** (see §3.2) |
-| SPHACC profile + spectrum | Σ|ΔI|/Σ|I| | 1e-1 | pending (model not yet ported) |
-| POWERLAW toroidal | Σ|ΔI|/Σ|I| | 2e-2 | pending (model not yet ported) |
+| FFJET (`POLSYNCHPL`, 100×100, 4 Stokes) | Σ|ΔI|/Σ|I| | 1e-2 | **3.91e-5** |
+| SPHACC (`SYNCHTHAV`, 10000 rays, 25 ν) | Σ|ΔI|/Σ|I| | 1e-1 | **1.49e-4** image, **5.12e-4** spectrum |
+| POWERLAW (`POLSYNCHTH`, 200×200, 4 Stokes) | Σ|ΔI|/Σ|I| | 2e-2 | **2.06e-7** |
+| HARM (150×150, Stokes I) | Σ|ΔI|/Σ|I| | 1e-2 | **5.99e-4** (see §3.1) |
+| SARIAF (`POLSYNCHTH`, 100×100, Stokes I) | Σ|ΔI|/Σ|I| | 1e-2 | **2.36e-6** (see §3.2) |
 
 ## 3. Transfer integration: the `radtrans_aux` interpolation quirk
 
 Upstream integrates the transfer equation with ODEPACK LSODA (rtol=1e-6,
-atol=1e-8, hmax=10, integration window trimmed at τ=10). The Rust port
-substitutes an adaptive solver (see below) and, importantly, reproduces an
-upstream interpolation quirk that is the dominant source of apparent
-"integrator deviations".
+atol=1e-8, default camera hmax=0.1, integration window trimmed at τ=10). The Rust solver follows the upstream coefficient interpolation described below.
 
 **The quirk.** `radtrans_aux` (radtrans_integrate.f90) reverses the affine
 parameter array (`ss(1:npts)=s0(npts:1:-1)`) and locates the bracket
@@ -99,34 +94,26 @@ the four regression images differed from the reference by 1.7e-2 (FFJET),
 1.8e-2 (SPHACC) and 5.1e-2 (POWERLAW). After reproducing the shift they
 agree to ≤8e-4 (see the table above).
 
-**Solver substitution.** LSODA itself (opkda*.f, ~28k lines) is not ported.
-The substitute is:
+### Native LSODA validation
 
-* four-Stokes: a stiff-stable exponential integrator. Each substep freezes
-  the coefficients at the midpoint and applies the exact constant-coefficient
-  update `I <- e^{-K h} I0 + (I - e^{-K h}) K^{-1} j` (`calc_o` matrix
-  exponential, `imatrix_4` inverse), with the substep count per interval
-  chosen adaptively by step doubling to ~1e-6 relative accuracy. This replaced
-  an earlier explicit Dormand–Prince 5(4), which was unstable on very
-  optically thick rays (K·Δs up to ~50 per maximum step).
-* intensity-only (`nequations==1`): an unconditionally stable exponential
-  integrator with bounded adaptive substepping (the scalar transfer
-  equation is stiff for optically thick sources, e.g. SPHACC where
-  K·Δs ~ 1e6, so an explicit method is not usable there).
+Rust implements the ODEPACK DLSODA path called by GRTRANS, including automatic Adams/BDF switching, a dense analytic Jacobian and interpolated output at each requested ray sample. The previous release used an exponential integrator. The Rust port covers both linear and experimental spherical Stokes transfer. Other ODEPACK solvers bundled with upstream have no GRTRANS camera call sites.
 
-Both integrate the same ODE (with the shifted interpolation) to well below
-the reference tolerances; the end-to-end results above bound any residual
-solver difference.
+The [transfer driver](../reference/fortran/test_lsoda_transfer.f90) generates eight 15-point histories, covering each solver mode with one and four equations and weak and stiff absorption. It exercises the upstream optical-depth cutoff and a leading zero-emission sample. The regression checks every returned channel, its sample index, and the output length. Scalar and linear histories use a 1e-12 absolute floor and 2e-7 relative allowance. Four-component spherical histories use the requested solver tolerances of 1e-8 absolute and 1e-6 relative. With the adaptive angular equations, macOS and Linux differed by 1.05e-11 on one weak Q sample. The four linear histories matched every printed value on Linux x86-64. Use `scripts/build_fortran_fixtures.sh WORKDIR` with the built upstream tree to regenerate the fixtures.
 
-Open item (tracked in `docs/PORTING_MATRIX.md`): a faithful ODEPACK LSODA
-port would make the agreement bit-exact; it is not required for the
-validated tolerances.
+The [stored SARIAF ray](../reference/fortran/test_lsoda_pixel.f90) exercises both scalar and polarized transfer using identical inputs in the two implementations. They returned 157 samples. With `atol=1e-8`, `rtol=1e-6` and `hmax=10`, both gave a final polarized-system I of 2.49949217e-8. At this intensity, the absolute tolerance is large. Independent 400,000-step RK4 gave 2.06914107e-8. A second Rust run with `atol=1e-15`, `rtol=1e-10` and `hmax=0.1` differed from RK4 by 3.46e-6 relative.
+
+For the 3×3 SARIAF deck specified in §3.2, set `nvals=4` and run the two LSODA modes. Normalizing each channel's sum of absolute differences by that channel's sum of absolute reference values gives the following errors. Weak polarization can have large relative errors even when intensity agrees closely.
+
+| Solver | I | Q | U | V |
+| --- | ---: | ---: | ---: | ---: |
+| LSODA | 5.6e-6 | 2.5e-3 | 8.7e-2 | 4.9e-5 |
+| Spherical LSODA | 2.6e-6 | 3.2e-2 | 1.7e-2 | 9.8e-6 |
 
 ## 3.1 HARM intensity-only camera
 
 The shipped HARM deck selects polarized thermal synchrotron coefficients and requests `nvals=1`. In `grtrans_driver.f90` the camera's `nvals` sets the transfer equation count. This run integrates `dI/ds = jI − αI I`. With `nvals=4` the same emission model supplies the polarized system.
 
-Earlier Rust versions integrated the four-equation system for both settings. This caused a 4.8% normalized error in the 150×150 intensity image. After correcting the dispatch the error is **4.98e-4** against the original 1% criterion. On one-based pixel 5775 of the shipped deck, the scalar DELO and formal measurements agreed with Fortran to 9.1e-7 relative and the scalar LSODA substitute to 1.9e-4. The reference image regression enforces the upstream threshold.
+Earlier Rust versions integrated the four-equation system for both settings. This caused a 4.8% normalized error in the 150×150 intensity image. With native LSODA and corrected dispatch the error is **5.99e-4** against the original 1% criterion. On one-based pixel 5775 of the shipped deck, the scalar DELO and formal measurements agreed with Fortran to 9.1e-7 relative and native scalar LSODA to 2.1e-5. The reference image regression enforces the upstream threshold.
 
 ## 4. Upstream nondeterminism resolved deterministically
 
@@ -165,9 +152,9 @@ suite (fixtures are checked in; no Fortran needed).
 
 ## 3.2 SARIAF intensity and polarization
 
-The 100×100 SARIAF reference also uses `POLSYNCHTH` with `nvals=1`. Its normalized image error decreased from 4.1e-3 to **3.90e-4** after correcting the equation count. The [thick-pixel test](../crates/grtrans-transfer/tests/lsoda_thick_pixel.rs) checks the four-component transfer equation against an independent RK4 integration using the stored coefficients. The earlier comparison between its Stokes I and the upstream scalar intensity used different equations.
+The 100×100 SARIAF reference also uses `POLSYNCHTH` with `nvals=1`. Its normalized image error decreased from 4.1e-3 to 3.90e-4 after correcting the equation count, and to **2.36e-6** with native LSODA. The [thick-pixel test](../crates/grtrans-transfer/tests/lsoda_thick_pixel.rs) checks the four-component transfer equation against an independent RK4 integration using the stored coefficients. The earlier comparison between its Stokes I and the upstream scalar intensity used different equations.
 
-A separate 3×3 camera comparison covers scalar DELO, formal and LSODA dispatch with polarized thermal emissivity. With the shipped SARIAF input deck, set `nn=3,3,120`, `i2=9`, `gridvals=5,15,5,15`, `nvals=1` and `cflag=1`. Run `iname='delo'`, `'formal'` and `'lsoda'` in order. DELO and formal both select the upstream scalar quadrature and agree within 2.9e-8 in normalized image error. The Rust LSODA substitute agrees within 1.1e-4. The fixture columns hold the three original executable outputs.
+A separate 3×3 camera comparison covers scalar DELO, formal and LSODA dispatch with polarized thermal emissivity. With the shipped SARIAF input deck, set `nn=3,3,120`, `i2=9`, `gridvals=5,15,5,15`, `nvals=1` and `cflag=1`. Run `iname='delo'`, `'formal'` and `'lsoda'` in order. DELO and formal both select the upstream scalar quadrature and agree within 2.9e-8 in normalized image error. Native Rust LSODA agrees within 3.3e-6. The fixture columns hold the three original executable outputs.
 
 ## 3.3 Emissivity additions and the single-precision-literal quirk
 
@@ -237,27 +224,9 @@ image. INTERP also uses single-precision interpolation arithmetic
 grid the upstream reads `freqarr(0)` out of bounds (NaN) and we clamp to the
 first segment instead (documented edge deviation).
 
-## 3.5 SCHNITTMAN: delo validation and the lsoda-substitute's sharp-feature limit
+## 3.5 SCHNITTMAN sharp hot spot
 
-SCHNITTMAN (Cartesian Gaussian hot spot, unit-normalized toroidal field) was
-ported with a documented convert choice (ncgsnth=rho, tcgs=0, since upstream
-leaves them unassigned). The fluid matches a dedicated Fortran fixture to
-1.3e-8. The end-to-end comparison is done with the exact `delo` integrator:
-
-| comparison | relative error |
-| --- | --- |
-| our delo vs upstream delo | **3.0e-7** |
-| our lsoda-substitute vs upstream LSODA | 1.10e-1 |
-| upstream LSODA vs upstream delo (shift effect) | 1.4e-2 |
-
-Our delo is exact, so the fluid/chain is correct. The lsoda-substitute
-(piecewise-constant midpoint coefficients with adaptive step doubling)
-under-resolves the very sharp spot cutoff and deviates by 11% from both delo
-and upstream LSODA. For very sharp emission features the delo/formal schemes
-(piecewise-linear coefficients) should be used; the lsoda-substitute is
-accurate for smooth emission (all the other regression cases, and the thick
-SARIAF pixel where it matches an independent RK4 to 3e-6). This is a known
-limitation, not a model defect.
+The Gaussian hot spot has a sharp cutoff. The original exponential substitute differed from upstream LSODA by 11% on this image. Native LSODA reduces that difference to 5.27e-5 in summed absolute error normalized by the reference image. DELO agrees with its own Fortran reference to 3.05e-7. Upstream LSODA and DELO differ from each other by 1.45e-2 on the same input. Both same-method comparisons run in CI. For source conversion, Rust uses `ncgsnth=rho` and `tcgs=0` where the original leaves values unassigned.
 
 ## 3.6 TOY: validated profile and velocity, documented aleph/bb defects
 

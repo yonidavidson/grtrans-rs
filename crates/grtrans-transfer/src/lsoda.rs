@@ -1,403 +1,223 @@
-//! Adaptive ODE integration for the transfer equation (upstream `lsoda`).
-//!
-//! ## Documented substitution
-//!
-//! Upstream integrates the polarized transfer equation with ODEPACK's LSODA
-//! (rtol=1e-6, atol=1e-8, hmax=10 in affine units) on the RHS
-//! `dI/ds = j(s) - K(s) I` with the (one-index-shifted) piecewise-linear
-//! coefficient interpolation of `radtrans_aux`. Porting the 28k-line F77
-//! ODEPACK sources is out of scope, so this module uses a stiff-stable
-//! exponential integrator: on each substep the coefficients are frozen at the
-//! midpoint and the exact constant-coefficient solution
-//! `I <- e^{-K h} I0 + (I - e^{-K h}) K^{-1} j` is applied (`calc_o` for the
-//! matrix exponential, `imatrix_4` for the inverse). Substep counts are chosen
-//! adaptively by step doubling to ~1e-6 relative accuracy per interval. This
-//! is unconditionally stable, unlike an explicit scheme, for the extremely
-//! stiff optically thick rays (K*ds up to ~1e6).
-//!
-//! Validation: matches the upstream regression images within tolerance and,
-//! crucially, matches an independent high-accuracy RK4 solution of the same
-//! shifted ODE to ~3e-6 on a very thick SARIAF pixel where upstream LSODA
-//! itself deviates by ~20% (see docs/VALIDATION_PLAN.md). Where upstream LSODA
-//! is inaccurate we reproduce the exact solution, not LSODA's error.
+//! LSODA transfer dispatch, including the sample convention of radtrans_aux.
+use crate::odepack::{self, System};
 
-use crate::opacity_matrix;
+struct Transfer<'a, const N: usize> {
+    s: &'a [f64],
+    emission: &'a [[f64; N]],
+    opacity: &'a [[[f64; N]; N]],
+}
 
-/// Stiff-stable adaptive integration of the polarized transfer equation
-/// `dI/ds = j(s) - K(s) I` with the shifted coefficient interpolation of
-/// upstream `radtrans_aux` + `radtrans_rhs_form`.
-///
-/// `s` is the affine-parameter array as passed to the other integrators
-/// (decreasing along the ray); the integration internally reverses it to be
-/// increasing, exactly as upstream does before calling LSODA. `tau` is the
-/// positive optical depth array; the integration range is trimmed to the
-/// region with nonzero emission and tau <= MAX_TAU (10), as upstream.
-///
-/// Returns `(intensity, nptsout)` with the intensity (4 x npts) at the
-/// original sample points and the upstream output index.
+fn samples(s: &[f64], lambda: f64) -> (usize, usize, f64) {
+    // radtrans_aux hunts the ascending reversed coordinate array, then
+    // interpolates values using the next index on the original grid.
+    let i = s.partition_point(|&v| v > lambda).clamp(1, s.len() - 1);
+    let weight = (lambda - s[i]) / (s[i - 1] - s[i]);
+    (i, (i + 1).min(s.len() - 1), weight)
+}
+
+impl<const N: usize> System<N> for Transfer<'_, N> {
+    fn rhs(&self, t: f64, y: &[f64; N]) -> [f64; N] {
+        let (i, k, w) = samples(self.s, t);
+        std::array::from_fn(|r| {
+            let j = (1.0 - w) * self.emission[i][r] + w * self.emission[k][r];
+            let mut loss = 0.0;
+            for (c, &value) in y.iter().enumerate() {
+                loss += ((1.0 - w) * self.opacity[i][r][c] + w * self.opacity[k][r][c]) * value;
+            }
+            j - loss
+        })
+    }
+    fn jacobian(&self, t: f64, _y: &[f64; N]) -> [[f64; N]; N] {
+        let (i, k, w) = samples(self.s, t);
+        std::array::from_fn(|r| {
+            std::array::from_fn(|c| {
+                -((1.0 - w) * self.opacity[i][r][c] + w * self.opacity[k][r][c])
+            })
+        })
+    }
+}
+fn solve_ray<const N: usize>(
+    system: &impl System<N>,
+    s: &[f64],
+    emission: &[[f64; N]],
+    tau: &[f64],
+    initial: [f64; N],
+    atol: f64,
+    rtol: f64,
+    hmax: f64,
+) -> (Vec<[f64; N]>, usize) {
+    let n = s.len();
+    let mut result = vec![[0.0; N]; n];
+    if n == 0 {
+        return (result, 0);
+    }
+    if n == 1 {
+        result[0] = emission[0];
+        return (result, 1);
+    }
+    let cutoff = tau.iter().position(|&v| v > 10.0).unwrap_or(n - 1);
+    let first = emission.iter().position(|v| v[0] != 0.0).unwrap_or(0);
+    let last = emission[..=cutoff]
+        .iter()
+        .rposition(|v| v[0] != 0.0)
+        .unwrap_or(n - 1);
+    if first <= last {
+        result[first] = initial;
+        if first < last {
+            let times: Vec<_> = s[first..=last].iter().rev().copied().collect();
+            if !odepack::solve(system, &times, &mut result[first..=last], atol, rtol, hmax) {
+                result.fill([0.0; N]);
+            }
+        }
+    }
+    (result, last + 1)
+}
+
 pub fn integrate_lsoda(
     s: &[f64],
     j: &[[f64; 4]],
     a: &[[f64; 4]],
     rho: &[[f64; 3]],
     tau: &[f64],
-    _atol: f64,
-    _rtol: f64,
-    _hmax: f64,
+    atol: f64,
+    rtol: f64,
+    hmax: f64,
 ) -> (Vec<[f64; 4]>, usize) {
-    const MAX_TAU: f64 = 10.0;
-    let npts = s.len();
-    let mut intensity = vec![[0.0f64; 4]; npts];
-    if npts == 1 {
-        intensity[0] = j[0];
-        return (intensity, 1);
-    }
-    // upstream: lamdex = npts if maxval(tau) <= MAX_TAU, else locate+1
-    let mut lamdex = npts;
-    if tau.iter().cloned().fold(f64::NEG_INFINITY, f64::max) > MAX_TAU {
-        // locate(tau, MAX_TAU): 1-based bracket index on an ascending array
-        let mut jl = 0isize;
-        let mut ju = npts as isize + 1;
-        while ju - jl > 1 {
-            let jm = (ju + jl) / 2;
-            if MAX_TAU >= tau[(jm - 1) as usize] {
-                jl = jm;
-            } else {
-                ju = jm;
-            }
-        }
-        lamdex = (jl + 1) as usize;
-    }
-    // only use the parts of the ray where emissivity is non-zero
-    let mut i1 = 0usize; // 0-based
-    if j[0][0] == 0.0 {
-        for ii in 1..npts {
-            if j[ii][0] != 0.0 {
-                i1 = ii;
-                break;
-            }
-        }
-    }
-    let mut i2 = lamdex - 1; // 0-based inclusive
-    if j[lamdex - 1][0] == 0.0 {
-        for ii in 1..lamdex {
-            if j[lamdex - 1 - ii][0] != 0.0 {
-                i2 = lamdex - 1 - ii;
-                break;
-            }
-        }
-    }
-    let nptsout = i2 + 1;
-    // integration range (0-based, inclusive): i1..=i2; upstream s(i1:i2)
-    let m0 = i2 - i1 + 1;
-    // Upstream reverses the FULL array and its `radtrans_aux` interpolates
-    // VALUES with a one-index shift that reaches one sample beyond the
-    // trimmed window (where the emissivity may be zero). Include that
-    // sample so the shifted interpolation can reproduce upstream exactly.
-    let ext = if i2 + 1 < npts { 1 } else { 0 };
-    let m = m0 + ext;
-    let ss: Vec<f64> = (0..m).map(|k| s[i2 + ext - k]).collect();
-    let jj: Vec<[f64; 4]> = (0..m).map(|k| j[i2 + ext - k]).collect();
-    let karr: Vec<[[f64; 4]; 4]> = (0..m)
-        .map(|k| opacity_matrix(&a[i2 + ext - k], &rho[i2 + ext - k]))
+    let opacity: Vec<_> = a
+        .iter()
+        .zip(rho)
+        .map(|(a, r)| crate::opacity_matrix(a, r))
         .collect();
-    if m0 == 1 {
-        intensity[i2] = jj[ext];
-        return (intensity, nptsout);
-    }
-    // output at the reversed points, then map back
-    // Stiff-stable substepped integration.
-    //
-    // On each substep the coefficients are frozen at the substep midpoint and
-    // the exact constant-coefficient solution is used:
-    //   I <- e^{-K h} I0 + (I - e^{-K h}) K^{-1} j
-    // with e^{-K h} from `calc_o` and K^{-1} from `imatrix_4`. The substep
-    // count per interval is chosen adaptively by step doubling (~1e-6
-    // relative); for near-singular K the formal update e^{-K h}(I0 + j h) is
-    // used instead.
-    let identity = crate::identity4();
-    let mut yout = vec![[0.0f64; 4]; m];
-    let mut y = [0.0f64; 4];
-    yout[ext] = y;
-    let interp = |lam: f64| -> ([f64; 4], [[f64; 4]; 4]) {
-        let mut kk0 = 0usize;
-        if lam <= ss[0] {
-            kk0 = 0;
-        } else if lam >= ss[m - 1] {
-            kk0 = m - 2;
-        } else {
-            let mut lo = 0usize;
-            let mut hi = m - 1;
-            while hi - lo > 1 {
-                let mid = (lo + hi) / 2;
-                if lam >= ss[mid] {
-                    lo = mid;
-                } else {
-                    hi = mid;
-                }
-            }
-            kk0 = lo;
-        }
-        let w = (lam - ss[kk0]) / (ss[kk0 + 1] - ss[kk0]);
-        let (ka, kb) = if kk0 == 0 { (0, 0) } else { (kk0, kk0 - 1) };
-        let mut jv = [0.0f64; 4];
-        let mut km = [[0.0f64; 4]; 4];
-        for i in 0..4 {
-            jv[i] = (1.0 - w) * jj[ka][i] + w * jj[kb][i];
-            for q in 0..4 {
-                km[i][q] = (1.0 - w) * karr[ka][i][q] + w * karr[kb][i][q];
-            }
-        }
-        (jv, km)
+    let transfer = Transfer {
+        s,
+        emission: j,
+        opacity: &opacity,
     };
-    let matvec = |mm: &[[f64; 4]; 4], v: &[f64; 4]| -> [f64; 4] {
-        let mut out = [0.0f64; 4];
-        for i in 0..4 {
-            out[i] = mm[i][0] * v[0] + mm[i][1] * v[1] + mm[i][2] * v[2] + mm[i][3] * v[3];
-        }
-        out
-    };
-    // One segment integrated with `nsub` midpoint-exponential substeps
-    // (exact for frozen coefficients; stiff-stable).
-    let segment = |y0: &[f64; 4], seg: usize, nsub: usize| -> [f64; 4] {
-        let sa = ss[seg];
-        let sb = ss[seg + 1];
-        let hs = (sb - sa) / nsub as f64;
-        let mut yy = *y0;
-        for q in 0..nsub {
-            let sm = sa + (q as f64 + 0.5) * hs;
-            let (jm, km) = interp(sm);
-            let a_terms = [km[0][0], km[0][1], km[0][2], km[0][3]];
-            // Faraday terms (rhoQ, rhoU, rhoV) = (K5, K6, K7); in the
-            // opacity matrix: k[2][3]=rhoQ, k[1][3]=-rhoU, k[1][2]=rhoV
-            let rho_terms = [km[2][3], -km[1][3], km[1][2]];
-            let mut m1 = identity;
-            let mut m2 = identity;
-            let mut m3 = identity;
-            let mut m4 = identity;
-            let o = crate::calc_o(
-                &a_terms, &rho_terms, hs, &identity, &mut m1, &mut m2, &mut m3, &mut m4,
-            );
-            let oy = matvec(&o, &yy);
-            let im = crate::imatrix_4(&km);
-            let x = matvec(&im, &jm);
-            let mut finite = true;
-            for v in x.iter() {
-                if !v.is_finite() {
-                    finite = false;
-                }
-            }
-            if finite {
-                let mut io = [[0.0f64; 4]; 4];
-                for i in 0..4 {
-                    for qq in 0..4 {
-                        io[i][qq] = identity[i][qq] - o[i][qq];
-                    }
-                }
-                let corr = matvec(&io, &x);
-                for i in 0..4 {
-                    yy[i] = oy[i] + corr[i];
-                }
-            } else {
-                let oj = matvec(&o, &jm);
-                for i in 0..4 {
-                    yy[i] = oy[i] + oj[i] * hs;
-                }
-            }
-        }
-        yy
-    };
-    for seg in ext..m - 1 {
-        if ss[seg + 1] - ss[seg] <= 0.0 {
-            yout[seg + 1] = y;
-            continue;
-        }
-        // adaptive substep count by step doubling
-        let mut nsub = 1usize;
-        let mut coarse = segment(&y, seg, nsub);
-        loop {
-            let fine = segment(&y, seg, 2 * nsub);
-            let mut worst = 0.0f64;
-            for i in 0..4 {
-                let scale = fine[i].abs().max(coarse[i].abs()).max(1e-300);
-                worst = worst.max((fine[i] - coarse[i]).abs() / scale);
-            }
-            if worst < 1e-6 || nsub >= 512 {
-                y = fine;
-                break;
-            }
-            nsub *= 2;
-            coarse = fine;
-        }
-        yout[seg + 1] = y;
-    }
-    // Map back following the upstream array-section semantics: the
-    // solution at s(i1 + (k-ext)) (section order, i.e. reversed) is
-    // yout[k], so the observer value (largest s) lands at index i2.
-    for k in ext..m {
-        intensity[i1 + (k - ext)] = yout[k];
-    }
-    (intensity, nptsout)
+    solve_ray(&transfer, s, j, tau, [0.; 4], atol, rtol, hmax)
 }
 
-/// Scalar (intensity-only) version of the adaptive transfer integration,
-/// matching upstream `radtrans_integrate_lsoda` with `nequations==1`
-/// (`lsoda_basic` on `radtrans_lsoda_calc_rhs_npol`).
-///
-/// `s` is the affine-parameter array (decreasing along the ray), `j` and `k`
-/// the emission and absorption coefficients after the driver scalings, and
-/// `tau` the positive optical depth. The integration window is trimmed to
-/// tau <= MAX_TAU and nonzero emission, as upstream.
 pub fn integrate_lsoda_scalar(
     s: &[f64],
     j: &[f64],
     k: &[f64],
     tau: &[f64],
-    _atol: f64,
-    _rtol: f64,
-    _hmax: f64,
+    atol: f64,
+    rtol: f64,
+    hmax: f64,
 ) -> (Vec<f64>, usize) {
-    const MAX_TAU: f64 = 10.0;
-    let npts = s.len();
-    let mut intensity = vec![0.0f64; npts];
-    if npts == 1 {
-        intensity[0] = j[0];
-        return (intensity, 1);
-    }
-    // window trimming (upstream radtrans_integrate_lsoda)
-    let mut lamdex = npts;
-    if tau.iter().cloned().fold(f64::NEG_INFINITY, f64::max) > MAX_TAU {
-        let mut jl = 0isize;
-        let mut ju = npts as isize + 1;
-        while ju - jl > 1 {
-            let jm = (ju + jl) / 2;
-            if MAX_TAU >= tau[(jm - 1) as usize] {
-                jl = jm;
-            } else {
-                ju = jm;
-            }
-        }
-        lamdex = (jl + 1) as usize;
-    }
-    let mut i1 = 0usize;
-    if j[0] == 0.0 {
-        for ii in 1..npts {
-            if j[ii] != 0.0 {
-                i1 = ii;
-                break;
-            }
-        }
-    }
-    let mut i2 = lamdex - 1;
-    if j[lamdex - 1] == 0.0 {
-        for ii in 1..lamdex {
-            if j[lamdex - 1 - ii] != 0.0 {
-                i2 = lamdex - 1 - ii;
-                break;
-            }
-        }
-    }
-    let nptsout = i2 + 1;
-    let m0 = i2 - i1 + 1;
-    // extended reversed arrays (see the 4-vector integrator for the
-    // rationale of the one-sample extension)
-    let ext = if i2 + 1 < npts { 1 } else { 0 };
-    let m = m0 + ext;
-    let ss: Vec<f64> = (0..m).map(|q| s[i2 + ext - q]).collect();
-    let jj: Vec<f64> = (0..m).map(|q| j[i2 + ext - q]).collect();
-    let kk: Vec<f64> = (0..m).map(|q| k[i2 + ext - q]).collect();
-    if m0 == 1 {
-        intensity[i2] = jj[ext];
-        return (intensity, nptsout);
-    }
-    // Exponential integrator with adaptive substepping.
-    //
-    // The scalar transfer equation is stiff whenever K*ds is large (optically
-    // thick rays; for SPHACC K*ds ~ 1e6), which an explicit method cannot
-    // handle (upstream LSODA switches to BDF). Here the ODE is linear with
-    // piecewise-linear coefficients, so on each substep we freeze j and K at
-    // the substep midpoint and use the exact solution
-    //   I <- j/K + (I - j/K) exp(-K h),
-    // which is unconditionally stable and second-order accurate. The substep
-    // count is chosen to keep the relative change of the coefficients below
-    // 1e-3, giving ~1e-6 relative accuracy per interval, matching LSODA's
-    // tolerances.
-    let mut yout = vec![0.0f64; m];
-    let mut y = 0.0f64;
-    yout[ext] = y;
-    let interp = |lam: f64| -> (f64, f64) {
-        let mut kk0 = 0usize;
-        if lam <= ss[0] {
-            kk0 = 0;
-        } else if lam >= ss[m - 1] {
-            kk0 = m - 2;
-        } else {
-            let mut lo = 0usize;
-            let mut hi = m - 1;
-            while hi - lo > 1 {
-                let mid = (lo + hi) / 2;
-                if lam >= ss[mid] {
-                    lo = mid;
-                } else {
-                    hi = mid;
-                }
-            }
-            kk0 = lo;
-        }
-        let w = (lam - ss[kk0]) / (ss[kk0 + 1] - ss[kk0]);
-        // shifted VALUE interpolation as upstream `radtrans_aux` (see the
-        // 4-vector RHS above for the rationale)
-        let (ka, kb) = if kk0 == 0 { (0, 0) } else { (kk0, kk0 - 1) };
-        (
-            (1.0 - w) * jj[ka] + w * jj[kb],
-            (1.0 - w) * kk[ka] + w * kk[kb],
-        )
+    let emission: Vec<_> = j.iter().map(|&x| [x]).collect();
+    let opacity: Vec<_> = k.iter().map(|&x| [[x]]).collect();
+    let transfer = Transfer {
+        s,
+        emission: &emission,
+        opacity: &opacity,
     };
-    for seg in ext..m - 1 {
-        let sa = ss[seg];
-        let sb = ss[seg + 1];
-        let h = sb - sa;
-        if h <= 0.0 {
-            yout[seg + 1] = y;
-            continue;
-        }
-        let (ja, ka) = interp(sa);
-        let (jb, kb) = interp(sb);
-        let rel = |a: f64, b: f64| -> f64 {
-            let scale = a.abs().max(b.abs()).max(1e-300);
-            (a - b).abs() / scale
-        };
-        let var = rel(ka, kb).max(rel(ja, jb));
-        // bounded substepping: 2% coefficient variation per substep keeps
-        // the exponential-Euler truncation error ~(0.02)^2/24 ~ 2e-5
-        // relative per interval, and caps the cost for sharp profile cuts
-        let nsub = ((var / 0.02).ceil() as usize).clamp(1, 1024);
-        let hs = h / nsub as f64;
-        for q in 0..nsub {
-            let sm = sa + (q as f64 + 0.5) * hs;
-            let (jm, km) = interp(sm);
-            if km.abs() < 1e-300 {
-                y += jm * hs;
-            } else {
-                // stable exponential-Euler update:
-                //   y <- j*phi(k h)*h + y*exp(-k h),  phi(x) = (1-e^-x)/x
-                // (the naive equilibrium form suffers catastrophic
-                // cancellation when k h is small)
-                let x = -km * hs;
-                let ex = x.exp();
-                let phi = x.exp_m1() / x;
-                y = jm * hs * phi + y * ex;
-            }
-        }
-        yout[seg + 1] = y;
+    let (intensity, n) = solve_ray(&transfer, s, &emission, tau, [0.], atol, rtol, hmax);
+    (intensity.into_iter().map(|v| v[0]).collect(), n)
+}
+
+// Experimental spherical Stokes equations in radtrans_integrate.f90.
+// The solver evolves intensity, polarized amplitude, azimuth and polar angle.
+struct Spherical<'a> {
+    s: &'a [f64],
+    emission: &'a [[f64; 4]],
+    opacity: &'a [[f64; 7]],
+}
+
+impl Spherical<'_> {
+    fn coefficients(&self, t: f64) -> ([f64; 4], [f64; 7]) {
+        let (i, k, w) = samples(self.s, t);
+        (
+            std::array::from_fn(|q| (1.0 - w) * self.emission[i][q] + w * self.emission[k][q]),
+            std::array::from_fn(|q| (1.0 - w) * self.opacity[i][q] + w * self.opacity[k][q]),
+        )
     }
-    // Map back following the upstream array-section semantics: the
-    // solution at s(i1 + (k-ext)) (section order, i.e. reversed) is
-    // yout[k], so the observer value (largest s) lands at index i2.
-    for k in ext..m {
-        intensity[i1 + (k - ext)] = yout[k];
+}
+
+impl System<4> for Spherical<'_> {
+    fn rhs(&self, t: f64, y: &[f64; 4]) -> [f64; 4] {
+        let ([ji, jq, ju, jv], [ai, aq, au, av, rq, ru, rv]) = self.coefficients(t);
+        let [i, p, phi, psi] = *y;
+        let (sf, cf) = phi.sin_cos();
+        let (sp, cp) = psi.sin_cos();
+        [
+            ji - ai * i - (cf * sp * aq + sf * sp * au + cp * av) * p,
+            -ai * p - cf * sp * aq * i - sf * sp * au * i
+                + sp * (cf * jq + sf * ju)
+                + cp * (-i * av + jv),
+            1.0 / p / sp * (cf * (ju - i * au) + sf * (-jq + i * aq))
+                - cp / sp * (cf * rq + sf * ru)
+                + rv,
+            1.0 / p * (sp * (-jv + i * av) + cp * (cf * (jq - aq * i) + sf * (-i * au + ju)))
+                + cf * ru
+                - sf * rq,
+        ]
     }
-    (intensity, nptsout)
+    fn jacobian(&self, t: f64, y: &[f64; 4]) -> [[f64; 4]; 4] {
+        let ([_ji, jq, ju, jv], [ai, aq, au, av, rq, ru, _rv]) = self.coefficients(t);
+        let [i, p, phi, psi] = *y;
+        let (sf, cf) = phi.sin_cos();
+        let (sp, cp) = psi.sin_cos();
+        let cross = -cf * sp * aq - sf * sp * au - cp * av;
+        let q = i * aq - jq;
+        let u = i * au - ju;
+        let v = i * av - jv;
+        [
+            [
+                -ai,
+                cross,
+                -p * (-sf * sp * aq + cf * sp * au),
+                -p * (cf * cp * aq + cp * sf * au - sp * av),
+            ],
+            [
+                cross,
+                -ai,
+                i * sp * (sf * aq - cf * au) + sp * (cf * ju - sf * jq),
+                -i * cp * (cf * aq + sf * au) + cp * (cf * jq + sf * ju) + sp * v,
+            ],
+            [
+                1.0 / sp / p * (sf * aq - cf * au),
+                1.0 / sp / p.powi(2) * (cf * u - sf * q),
+                1.0 / p / sp * (sf * u + cf * q) + 1.0 / sp * (sf * rq - cf * ru),
+                cp / sp / sp / p * (cf * u - sf * q) + 1.0 / sp / sp * (cf * rq + sf * ru),
+            ],
+            [
+                (-cf * cp * aq - cp * sf * au + sp * av) / p,
+                1.0 / p.powi(2) * (cf * cp * q - sp * v + sf * cp * u),
+                1.0 / p * (cp * sf * q - cp * cf * u) - cf * rq - sf * ru,
+                1.0 / p * (cf * sp * q + sf * sp * u + cp * v),
+            ],
+        ]
+    }
+}
+
+pub(crate) fn integrate_spherical(
+    s: &[f64],
+    j: &[[f64; 4]],
+    k: &[[f64; 7]],
+    tau: &[f64],
+    atol: f64,
+    rtol: f64,
+    hmax: f64,
+) -> (Vec<[f64; 4]>, usize) {
+    let system = Spherical {
+        s,
+        emission: j,
+        opacity: k,
+    };
+    // The two initial angles are default REAL literals in the original.
+    let initial = [1e-8, 1e-8, 0.1_f32 as f64, -0.1_f32 as f64];
+    let (mut result, n) = solve_ray(&system, s, j, tau, initial, atol, rtol, hmax);
+    for state in &mut result[..n] {
+        let [i, p, phi, psi] = *state;
+        *state = [
+            i,
+            p * psi.sin() * phi.cos(),
+            p * psi.sin() * phi.sin(),
+            p * psi.cos(),
+        ];
+    }
+    (result, n)
 }
 
 #[cfg(test)]

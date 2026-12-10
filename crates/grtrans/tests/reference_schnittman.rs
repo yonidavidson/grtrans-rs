@@ -83,8 +83,8 @@ fn schnittman_matches_reference() {
         "SCHNITTMAN lsoda relative error vs upstream: {:e}",
         num / den
     );
-    // also with the exact delo integrator, to check whether the deviation is
-    // upstream LSODA error on the spiky spot emission (as in HARM)
+    assert!(num / den < 1e-3, "SCHNITTMAN LSODA error: {}", num / den);
+    // Compare the two methods on the same sharply peaked source.
     let opts_delo = TraceOptions {
         ename: "POLSYNCHPL".to_string(),
         iname: "delo".to_string(),
@@ -120,10 +120,7 @@ fn schnittman_matches_reference() {
         .map(|(a, b)| (a - b).abs())
         .sum();
     let den3: f64 = ours2.iter().map(|b| b.abs()).sum();
-    println!(
-        "SCHNITTMAN lsoda-substitute vs delo (both exact): {:e}",
-        num3 / den3
-    );
+    println!("SCHNITTMAN LSODA vs DELO: {:e}", num3 / den3);
     // compare our delo to the upstream delo reference (both unshifted/exact)
     let dref: Vec<f64> = std::fs::read(format!(
         "{}/../../reference/fixtures/schnittman/delo_ivals.f64.bin",
@@ -158,6 +155,4 @@ fn schnittman_matches_reference() {
         "our delo deviates from upstream delo: {:e}",
         num4 / den4
     );
-    // the lsoda-substitute under-resolves this very sharp spot (documented);
-    // we print it for context but do not assert on it here.
 }
