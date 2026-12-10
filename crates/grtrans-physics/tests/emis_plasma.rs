@@ -12,7 +12,7 @@ fn plasma_assignment_preserves_unselected_fields() {
     for (legacy, data, expected_models) in [(false, active, 22), (true, historical, 12)] {
         let rows: Vec<_> = data.lines().collect();
         assert_eq!(rows.len(), 2 * expected_models);
-        for pair in rows.chunks_exact(2) {
+        for pair in rows.as_chunks::<2>().0 {
             let name = pair[0].split_whitespace().next().unwrap();
             let mut e = Emis::select(name);
             e.npts = 3;
