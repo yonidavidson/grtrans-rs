@@ -61,7 +61,7 @@ pub fn load_input_fluid(inp: &Inputs) -> Result<grtrans_physics::fluid::LoadedFl
         ..Default::default()
     };
     if inp.fname == "HARM" && inp.nt > 1 {
-        grtrans_physics::fluid::load_harm_series(&fargs)
+        grtrans_physics::fluid::load_harm_series_for_camera(&fargs, Some(inp.spin))
     } else if inp.fname == "HARM3D" && inp.nt > 1 {
         grtrans_physics::fluid::load_harm3d_series(&fargs, inp.spin)
     } else {

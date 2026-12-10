@@ -100,3 +100,42 @@ fn harm_matches_reference() {
         "HARM relative error {err:e} exceeds upstream 1e-2"
     );
 }
+
+#[test]
+fn harm_camera_spin_matches_fortran() {
+    use grtrans::{inputs::Inputs, run::load_input_fluid};
+    let prefix = format!(
+        "{}/../../reference/fixtures/harm/dump",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    for row in include_str!("../../../reference/fixtures/fortran/harm_camera_spin.txt").lines() {
+        let mut fields = row.split_whitespace();
+        let spin = fields.next().unwrap().parse().unwrap();
+        let accepted = fields.next() == Some("1");
+        for nt in [1, 2] {
+            // Exercise a single dump using its own header and a rolling camera
+            // window with an explicitly supplied grid and one resident snapshot.
+            let input = Inputs {
+                fname: "HARM".into(),
+                fdfile: prefix.clone(),
+                fhfile: if nt == 1 {
+                    String::new()
+                } else {
+                    format!("{prefix}040")
+                },
+                findf: 40,
+                fnt: 1,
+                nt,
+                spin,
+                ..Inputs::default()
+            };
+            match load_input_fluid(&input) {
+                Ok(_) => assert!(accepted, "spin {spin:.17} nt {nt}"),
+                Err(message) => {
+                    assert!(!accepted, "{message}");
+                    assert!(message.contains("HARM header spin"), "{message}");
+                }
+            }
+        }
+    }
+}
