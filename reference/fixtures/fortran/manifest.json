@@ -469,6 +469,9 @@
     "powerlaw_heating_camera.txt": {
       "sha256": "a7c5888f8c7415be27f90d561b45d0c517afa27f21c438013e0a03058c11bc46"
     },
+    "powerlaw_parameter_camera.txt": {
+      "sha256": "7a84509cc5a58b2d3bac2161466b075952fadd7b86624d181c99af266c308def"
+    },
     "powerlaw_parameters.txt": {
       "sha256": "b8eceb90273b4ad0e2d5d49cc89451e09a11cd8cd72caba2f9e7d831c561a5ac"
     },
