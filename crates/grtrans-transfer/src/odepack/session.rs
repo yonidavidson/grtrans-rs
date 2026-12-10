@@ -89,6 +89,13 @@ pub enum StepFailure {
     Convergence { component: Option<usize> },
 }
 
+/// Source of a rejected DLSODIS initial derivative (DAINVGS).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InitialDerivativeFailure {
+    Residual(super::ResidualError),
+    SingularMass,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum SolverError {
     InvalidInput,
@@ -117,6 +124,12 @@ pub enum SolverError {
         column: Option<usize>,
         required_real: usize,
         required_integer: usize,
+    },
+    /// ISTATE=-8 after successful sparse preprocessing and before the first
+    /// step. Packed-array callers can inspect the available workspace outputs.
+    SparseInitialDerivative {
+        reason: InitialDerivativeFailure,
+        workspace: Box<super::SparseWorkspace>,
     },
     StepFailed,
     HistoryRange,
@@ -152,6 +165,8 @@ impl fmt::Display for SolverError {
                 "sparse preprocessing flag {preprocess_flag}, reported real workspace {required}"
             )
             }
+            Self::SparseInitialDerivative { reason, workspace } =>
+                return write!(f,"DLSODIS initial derivative failed ({reason:?}, LRW {}, LIW {})",workspace.real_words,workspace.integer_words),
             Self::SparseDiscoveryResidual { reason, column, required_real, required_integer } => {
                 write!(f, "sparse discovery residual {reason:?} on ")?;
                 match column {

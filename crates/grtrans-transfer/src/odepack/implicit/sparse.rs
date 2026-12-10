@@ -1,7 +1,7 @@
 //! DIPREPI / DPREPI form the union of the mass and residual Jacobian patterns.
 use super::*;
 use crate::odepack::sparse::{MatrixCapacity, PreprocessPhase, SparseAllocation};
-use crate::odepack::StepLimits;
+use crate::odepack::{InitialDerivativeFailure, SparseWorkspace, StepLimits};
 
 pub enum ImplicitSparseSource<'a, const N: usize> {
     /// MOSS=0, row indices for each mass and Jacobian column.
@@ -209,6 +209,7 @@ pub fn dlsodis<'a, 's, const N: usize>(
         return Err(SolverError::InvalidInput);
     }
     let allocation = source.into();
+    let report_initial_failure = derivative.is_none() && allocation.has_packed_arrays();
     let limits = allocation.initial_limits();
     let (source, capacity) = allocation.prepare_implicit(
         N,
@@ -226,8 +227,38 @@ pub fn dlsodis<'a, 's, const N: usize>(
     }
     let (layout, stats) = sparse_layout(pattern, jacobian.is_some(), 0, integer_words);
     let mut session = Lsodi::initialize(
-        layout, system, jacobian, start, y, derivative, target, rtol, atol, options, method,
-    )?;
+        layout.clone(),
+        system,
+        jacobian,
+        start,
+        y,
+        derivative,
+        target,
+        rtol,
+        atol,
+        options,
+        method,
+    )
+    .map_err(|error| {
+        if !report_initial_failure {
+            return error;
+        }
+        let reason = match error {
+            SolverError::ResidualStop => InitialDerivativeFailure::Residual(ResidualError::Stop),
+            SolverError::ResidualRetry => InitialDerivativeFailure::Residual(ResidualError::Retry),
+            SolverError::SingularMass => InitialDerivativeFailure::SingularMass,
+            _ => return error,
+        };
+        let history_words = (limits.order(method) + 1) * N;
+        match layout.sparse_workspace(jacobian.is_some(), history_words) {
+            Ok(workspace) => SolverError::SparseInitialDerivative {
+                reason,
+                workspace: Box::new(workspace),
+            },
+            // Retain the initiating failure if workspace readback itself fails.
+            Err(_) => error,
+        }
+    })?;
     session.set_step_limits(limits)?;
     session.solver.state.implicit_stats = Some(stats);
     Ok(session)
@@ -315,17 +346,30 @@ impl<const N: usize> SparseAllocation<ImplicitSparseSource<'_, N>> {
     }
 }
 
-impl<'a, const N: usize> Lsodi<'a, N> {
-    /// Native DLSODIS work lengths, offsets and the two structure arrays for
-    /// the current or pending layout following successful preprocessing.
-    pub fn dlsodis_workspace(&self) -> Result<crate::odepack::SparseWorkspace, SolverError> {
-        let Layout::Sparse(layout) = &self.equations.layout else {
+impl Layout {
+    fn sparse_workspace(
+        &self,
+        analytic: bool,
+        history_words: usize,
+    ) -> Result<SparseWorkspace, SolverError> {
+        let Layout::Sparse(layout) = self else {
             return Err(SolverError::InvalidInput);
         };
         layout.pattern.workspace(
             &layout.analysis,
-            self.equations.jacobian.is_some(),
+            analytic,
             layout.integer_words,
+            history_words,
+        )
+    }
+}
+
+impl<'a, const N: usize> Lsodi<'a, N> {
+    /// Native DLSODIS work lengths, offsets and the two structure arrays for
+    /// the current or pending layout following successful preprocessing.
+    pub fn dlsodis_workspace(&self) -> Result<SparseWorkspace, SolverError> {
+        self.equations.layout.sparse_workspace(
+            self.equations.jacobian.is_some(),
             self.solver.fixed_history_words(),
         )
     }

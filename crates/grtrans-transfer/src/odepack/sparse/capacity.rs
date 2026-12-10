@@ -50,6 +50,10 @@ impl<S> SparseAllocation<S> {
         }
     }
 
+    pub(in crate::odepack) fn has_packed_arrays(&self) -> bool {
+        matches!(&self.source, SourceInput::Packed { .. })
+    }
+
     fn packed(iwork: impl Into<Vec<i32>>, real_words: usize, moss: u8, threshold: f64) -> Self {
         Self {
             source: SourceInput::Packed {
@@ -87,7 +91,7 @@ impl<S> SparseAllocation<S> {
             return Err(SolverError::InvalidInput);
         }
         let required_real = base + minimum;
-        let packed = matches!(&self.source, SourceInput::Packed { .. });
+        let packed = self.has_packed_arrays();
         let source = match self.source {
             SourceInput::Typed(source) => source,
             SourceInput::Packed {

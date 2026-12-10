@@ -880,6 +880,14 @@ A second fixture uses a dense residual Jacobian for 24 equations. As each numeri
 
 Run the corrected driver with `storage` to regenerate these rows. The original driver's `storage-orig` run disables failures on perturbed columns so that the incomplete native error return cannot affect the check. Its output matched on all storage-first cases and all cases with a scheduled base failure. [Storage fixture](../reference/fixtures/fortran/sparse_discovery_storage.txt)
 
+### Failed DLSODIS initial derivative
+
+When the caller omits the initial derivative, DLSODIS starts by solving the mass system for it. If this fails after successful sparse matrix preprocessing, packed work-array calls now return `SolverError::SparseInitialDerivative`. It distinguishes a singular mass matrix, a residual stop and a rejected trial. The error includes the `SparseWorkspace` available at that point, including the real and integer lengths, history offset and packed matrix structure. Typed sparse sources retain their existing errors. Failures during the earlier discovery callbacks have a separate diagnostic.
+
+All 360 original-executable cases returned ISTATE = −8. They cover one, four and nine equations, all five MOSS settings, both correctors, Adams and BDF, and default or capped order. Rust matched all workspace lengths, all three offsets, every packed column pointer and row index, the number of residual evaluations, and the number of mass-matrix columns requested. The failed initial mass callback saw the original state, zero derivative and full-residual purpose. At the pinned revision the native driver interchanges two error-message branches for singularity and callback rejection. Rust uses the actual mass-solver or callback result to identify the cause. [Native dispatch](https://github.com/jadexter/grtrans/blob/c76cb11/opkdmain.f#L16106) · [Native messages](https://github.com/jadexter/grtrans/blob/c76cb11/opkdmain.f#L16382)
+
+Link the native driver to the unmodified `odepack_aux.o` with OpenMP and run it once to regenerate the fixture. The Rust regression exercises every case both with packed arrays and through the typed source interface. [Native driver](../reference/upstream/dlsodis_initial_mass.f90) · [Fixture](../reference/fixtures/fortran/dlsodis_initial_mass.txt) · [Rust regression](../crates/grtrans-transfer/tests/sparse_initial_derivative.rs)
+
 ### Standalone 2D HARM coordinates
 
 `harm::grid_coordinates` converts Boyer–Lindquist radius and polar angle to the radial and polar simulation coordinates. Supply a positive radius, a physical polar angle in [0, π], and the slope `h` from the dump. `harm::polar_residual` exposes the original inverse-map equation. `harm::grid_vector_to_ks` converts the radial and polar components of a contravariant four-vector, preserving its time component, azimuthal component and assigned metric. Pass `None` for the original default slope of 0.3. The camera and standalone reader use the same transforms.

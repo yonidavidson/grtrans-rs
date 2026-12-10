@@ -40,6 +40,9 @@
     "dlsodis.txt": {
       "sha256": "c8e66fae871eef96c9cdf1b7f045e945263501c3ccc2f58347434da256c8c96c"
     },
+    "dlsodis_initial_mass.txt": {
+      "sha256": "f0d9c6880a22a32fc6391a176b45b6ba29839e1acb966c9f60d6dbf18d63639b"
+    },
     "dlsodkr.txt": {
       "sha256": "d8faeb1991f239a58fbfab941da6953ad806af17d79a30baf53da1b8af56a123"
     },
