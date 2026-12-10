@@ -1,3 +1,5 @@
+#[path = "../support/sparse_workspace.rs"]
+mod sparse_workspace;
 use grtrans_transfer::odepack::{
     dlsodis, ImplicitMatrix, ImplicitSparseSource, ImplicitSystem, Lsodi, Method, Options,
     ResidualError, ResidualJacobian, ResidualPurpose, StepLimits, Task,
@@ -10,6 +12,7 @@ struct Problem {
     capture: Cell<bool>,
     checked: Cell<usize>,
     seeds: Vec<Vec<f64>>,
+    workspace: Vec<Vec<f64>>,
 }
 
 impl Problem {
@@ -132,6 +135,9 @@ impl Problem {
                     assert!(error < 3e-8, "phase {} call {}: {v} vs {r}", row[1], row[2]);
                     worst = worst.max(error);
                 }
+                let expected = &self.workspace[(row[1] as usize - 1) * 3 + row[2] as usize - 1];
+                assert_eq!(expected[..4], [row[0], row[1], row[2], N as f64]);
+                sparse_workspace::compare(session.dlsodis_workspace().unwrap(), expected);
                 let (nres, njac) = s.evaluations();
                 let z = s.sparse_stats().unwrap();
                 assert_eq!(
@@ -232,11 +238,12 @@ impl<const N: usize> ImplicitSystem<N> for Problem {
 
 #[test]
 fn sparse_implicit_structure_and_equation_changes() {
-    for (reduce, fixture, seeds) in [
+    for (reduce, fixture, seeds, workspace) in [
         (
             false,
             include_str!("../../../../reference/fixtures/fortran/implicit_sparse_changes.txt"),
             include_str!("../../../../reference/fixtures/fortran/implicit_sparse_seeds.txt"),
+            include_str!("../../../../reference/fixtures/fortran/implicit_sparse_work.txt"),
         ),
         (
             true,
@@ -244,6 +251,7 @@ fn sparse_implicit_structure_and_equation_changes() {
             include_str!(
                 "../../../../reference/fixtures/fortran/implicit_sparse_reduced_seeds.txt"
             ),
+            include_str!("../../../../reference/fixtures/fortran/implicit_sparse_reduced_work.txt"),
         ),
     ] {
         let parse = |fixture: &str| -> Vec<Vec<f64>> {
@@ -258,6 +266,8 @@ fn sparse_implicit_structure_and_equation_changes() {
         };
         let rows = parse(fixture);
         let seeds = parse(seeds);
+        let workspace = parse(workspace);
+        assert_eq!(workspace.len(), 42);
         assert_eq!(seeds.len(), 10);
         assert_eq!(rows.len(), 42);
         let mut worst = 0_f64;
@@ -267,6 +277,11 @@ fn sparse_implicit_structure_and_equation_changes() {
                 phase: Cell::new(1),
                 capture: Cell::new(false),
                 checked: Cell::new(0),
+                workspace: workspace
+                    .iter()
+                    .filter(|r| r[0] == case[0][0])
+                    .cloned()
+                    .collect(),
                 seeds: seeds
                     .iter()
                     .filter(|r| r[0] == case[0][0])
@@ -316,6 +331,7 @@ fn invalid_structure_preserves_the_accepted_sparse_session() {
         capture: Cell::new(false),
         checked: Cell::new(0),
         seeds: Vec::new(),
+        workspace: Vec::new(),
     };
     let (method, options, limits) = p.controls(1, 21);
     let jac = p.jac::<3>();

@@ -116,6 +116,7 @@ impl Layout {
 }
 
 struct SparseLayout {
+    integer_words: usize,
     pattern: SparsePattern,
     analysis: SparseAnalysis,
     positions: Vec<BTreeMap<usize, usize>>,

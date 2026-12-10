@@ -1,3 +1,5 @@
+#[path = "../support/sparse_workspace.rs"]
+mod sparse_workspace;
 use super::{
     coupling, dlsodes, Method, Options, Problem, SparseCorrector, SparsePattern, SparseSource, Task,
 };
@@ -84,7 +86,12 @@ impl Phase {
         )
         .unwrap()
     }
-    fn compare<const N: usize>(&self, s: &mut OdeSession<N>, rows: &[Vec<f64>]) -> f64 {
+    fn compare<const N: usize>(
+        &self,
+        s: &mut OdeSession<N>,
+        rows: &[Vec<f64>],
+        workspace: &[Vec<f64>],
+    ) -> f64 {
         let mut max = 0_f64;
         for row in rows {
             let target = row[7];
@@ -105,6 +112,11 @@ impl Phase {
                 assert!(error < 3e-8, "{row:?}: {value} vs {reference}");
                 max = max.max(error);
             }
+            let index =
+                21 * usize::from(row[0] > 0.) + (row[1] as usize - 1) * 3 + row[2] as usize - 1;
+            let expected = &workspace[index];
+            assert_eq!(expected[..4], [row[0], row[1], row[2], N as f64]);
+            sparse_workspace::compare(s.dlsodes_workspace().unwrap(), expected);
             let (rhs, jac) = s.evaluations();
             let z = s.sparse_stats().unwrap();
             assert_eq!(
@@ -138,6 +150,20 @@ fn compare(fixture: &str, reduce: bool) {
         })
         .collect();
     assert_eq!(rows.len(), 42);
+    let work_fixture = if reduce {
+        include_str!("../../../../reference/fixtures/fortran/sparse_reduced_work.txt")
+    } else {
+        include_str!("../../../../reference/fixtures/fortran/sparse_work.txt")
+    };
+    let workspace: Vec<Vec<f64>> = work_fixture
+        .lines()
+        .map(|line| {
+            line.split_whitespace()
+                .map(|s| s.parse().unwrap())
+                .collect()
+        })
+        .collect();
+    assert_eq!(workspace.len(), 42);
     // Only NFE, NJE and NLU use the fresh-matrix build. Every state, step,
     // order and structural statistic remains the original executable's output.
     let corrections =
@@ -174,7 +200,7 @@ fn compare(fixture: &str, reduce: bool) {
         )
         .unwrap();
         eight.set_step_limits(p.limits).unwrap();
-        max = max.max(p.compare(&mut eight, &case[..3]));
+        max = max.max(p.compare(&mut eight, &case[..3], &workspace));
         let mut five = None;
         let mut three = None;
         for part in case[3..].as_chunks::<3>().0 {
@@ -182,21 +208,21 @@ fn compare(fixture: &str, reduce: bool) {
             let n = part[0][4] as usize;
             if !reduce {
                 p.configure(&mut eight);
-                max = max.max(p.compare(&mut eight, part));
+                max = max.max(p.compare(&mut eight, part, &workspace));
             } else if n == 5 {
                 if let Some(s) = &mut five {
                     p.configure(s)
                 } else {
                     five = Some(p.reduce::<8, 5>(&eight));
                 }
-                max = max.max(p.compare(five.as_mut().unwrap(), part));
+                max = max.max(p.compare(five.as_mut().unwrap(), part, &workspace));
             } else {
                 if let Some(s) = &mut three {
                     p.configure(s)
                 } else {
                     three = Some(p.reduce::<5, 3>(five.as_ref().unwrap()));
                 }
-                max = max.max(p.compare(three.as_mut().unwrap(), part));
+                max = max.max(p.compare(three.as_mut().unwrap(), part, &workspace));
             }
         }
     }

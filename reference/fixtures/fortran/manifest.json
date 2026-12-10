@@ -199,11 +199,17 @@
     "implicit_sparse_reduced_seeds.txt": {
       "sha256": "dd4cf271daac4a791ea3061f0764db970b6b9d9b89e3251f0f66839574f82944"
     },
+    "implicit_sparse_reduced_work.txt": {
+      "sha256": "b68d9b9ea4cdc897883342bb302f204338d1ea87b428993d2f24f288a7d181b3"
+    },
     "implicit_sparse_reductions.txt": {
       "sha256": "6b33167277aed77307c213a939d2639dfc3af043041822dedc8db9ecf128f90b"
     },
     "implicit_sparse_seeds.txt": {
       "sha256": "3d105f25483ba6ffcb7831af456a1027efadb0e644d962c62f9f87734401a730"
+    },
+    "implicit_sparse_work.txt": {
+      "sha256": "de11d1fa77b1234071633a4cb05376e33e7425f10868028b6435df742eaad95d"
     },
     "implicit_workspace.txt": {
       "sha256": "3fa6b60870cea62ce318fee117850845b8a763655f951849a90fa68433979f5e"
@@ -364,6 +370,9 @@
     "sparse_changes.txt": {
       "sha256": "9fe86f49d3578bcce53d83ecf7199ab04b679d0f0f867c5489fb010688665db2"
     },
+    "sparse_diagonal_work.txt": {
+      "sha256": "eb589fccf12ca078beaeef7ab336add86cc27eb921e35b2d83cd103a99789a41"
+    },
     "sparse_matrix.txt": {
       "sha256": "23b518893dc9e06f41ea1ff4805bdc6b8e4075319ebede7a1206c467e9ac5c4a"
     },
@@ -373,6 +382,9 @@
     "sparse_permutations.txt": {
       "sha256": "c71b92714c3044cfb984f504923da8bef95c584ff460ccdd7b1a7669f1520e0b"
     },
+    "sparse_reduced_work.txt": {
+      "sha256": "98b068e779bb2eb587aa90fa2c1029888b1b413e00c6b8317684f5d9e2429aa9"
+    },
     "sparse_reductions.txt": {
       "sha256": "16492dd78263ba7373575c9bb20d8e1788206000ca1d073aaadec7c38c16e066"
     },
@@ -381,6 +393,9 @@
     },
     "sparse_symbolic.txt": {
       "sha256": "3563e2ef5de0e649f2a4956bfec4c5fba5a2dd149d6ef49d7b1e9dabb9c90ff8"
+    },
+    "sparse_work.txt": {
+      "sha256": "1bc46f5c65aa9f8193030a5916bf365ed78df936fc1e3bb8017228cb6dd5af81"
     },
     "test_angular_integrals.txt": {
       "sha256": "4837955ff618055c1e3e99cadeb985c7448c58c0feb64dd7373de01c55edb367"

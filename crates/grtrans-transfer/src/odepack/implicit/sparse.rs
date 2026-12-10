@@ -72,6 +72,16 @@ fn union<const N: usize>(
 }
 
 impl<const N: usize> ImplicitSparseSource<'_, N> {
+    fn integer_words(&self) -> usize {
+        let columns = |c: &[Vec<usize>]| N + 1 + c.iter().map(Vec::len).sum::<usize>();
+        30 + match self {
+            Self::Supplied { mass, jacobian } => columns(mass) + columns(jacobian),
+            Self::Driver { mass } | Self::Jacobian { mass, .. } | Self::Differences { mass } => {
+                mass.as_deref().map_or(0, columns)
+            }
+        }
+    }
+
     fn pattern(
         self,
         system: &dyn ImplicitSystem<N>,
@@ -147,8 +157,9 @@ pub fn dlsodis<'a, const N: usize>(
         return Err(SolverError::InvalidInput);
     }
     let w = crate::odepack::session::weights(&y, &rtol, &atol)?;
+    let integer_words = source.integer_words();
     let pattern = source.pattern(system, start, y, w, jacobian, None)?;
-    let (layout, stats) = sparse_layout(pattern, jacobian.is_some(), 0);
+    let (layout, stats) = sparse_layout(pattern, jacobian.is_some(), 0, integer_words);
     let mut session = Lsodi::initialize(
         layout, system, jacobian, start, y, derivative, target, rtol, atol, options, method,
     )?;
@@ -160,6 +171,7 @@ fn sparse_layout(
     pattern: SparsePattern,
     analytic: bool,
     factorizations: usize,
+    integer_words: usize,
 ) -> (Layout, SparseStats) {
     let analysis = pattern.analyze();
     let (lower_nonzeros, upper_nonzeros) = analysis.factor_nonzeros();
@@ -185,6 +197,7 @@ fn sparse_layout(
         })
         .collect();
     let layout = Layout::Sparse(Arc::new(SparseLayout {
+        integer_words,
         pattern,
         analysis,
         positions,
@@ -205,6 +218,7 @@ impl<const N: usize> ImplicitSparseSource<'_, N> {
             Self::Driver { .. } if jacobian.is_none() => solver.mesh_weights()?,
             _ => [1.; N],
         };
+        let integer_words = self.integer_words();
         let pattern = self.pattern(
             system,
             solver.time(),
@@ -213,11 +227,30 @@ impl<const N: usize> ImplicitSparseSource<'_, N> {
             jacobian,
             Some(solver.state.history[1]),
         )?;
-        Ok(sparse_layout(pattern, jacobian.is_some(), factorizations))
+        Ok(sparse_layout(
+            pattern,
+            jacobian.is_some(),
+            factorizations,
+            integer_words,
+        ))
     }
 }
 
 impl<'a, const N: usize> Lsodi<'a, N> {
+    /// Native DLSODIS work lengths, offsets and the two structure arrays for
+    /// the current or pending layout following successful preprocessing.
+    pub fn dlsodis_workspace(&self) -> Result<crate::odepack::SparseWorkspace, SolverError> {
+        let Layout::Sparse(layout) = &self.equations.layout else {
+            return Err(SolverError::InvalidInput);
+        };
+        layout.pattern.workspace(
+            &layout.analysis,
+            self.equations.jacobian.is_some(),
+            layout.integer_words,
+            self.solver.fixed_history_words(),
+        )
+    }
+
     /// DLSODIS ISTATE=3. Rebuild the union of the mass and residual Jacobian
     /// patterns using the accepted mesh state and its scaled first derivative.
     pub fn reconfigure_dlsodis(
