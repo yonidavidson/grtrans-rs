@@ -214,6 +214,12 @@
     "lsoda_workspace.txt": {
       "sha256": "641fe949cc9aecea60454b35034603bcec507a37cb3f725aec849696c33b1eb4"
     },
+    "lsodar_event_changes.txt": {
+      "sha256": "c98b1cb8c6be4135cadabc55ccb1201fd676e4a17fb94f27d06c732284266c9c"
+    },
+    "lsodkr_event_changes.txt": {
+      "sha256": "6b81ce38c21847f99119fb27eb39edb185d8aa4d9d6fe4c07b52e635e486979d"
+    },
     "math_operations.txt": {
       "sha256": "b60d8c64d542a7cf468a42518417da8323d76147d4b8e098abc53d545802b409"
     },
