@@ -1,11 +1,13 @@
 //! Sparse column grouping, minimum-degree ordering and Yale LDU solves.
 mod driver;
 mod order;
+mod symbolic;
 pub(super) use driver::SparseState;
 pub use driver::{dlsodes, SparseCorrector, SparseSource, SparseStats};
 pub use order::{nroc, odrv, OrderingError};
 use std::collections::BTreeSet;
 use std::sync::Arc;
+pub use symbolic::{nsfc, YaleIndices};
 
 /// Zero-based rows per Jacobian column. The constructor inserts any missing
 /// diagonal, as required by ODEPACK, and preserves supplied entry order.

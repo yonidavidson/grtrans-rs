@@ -20,8 +20,8 @@ pub use krylov::{
 };
 mod sparse;
 pub use sparse::{
-    dlsodes, nroc, odrv, OrderingError, SparseAnalysis, SparseCorrector, SparseLu, SparsePattern,
-    SparseSource, SparseStats,
+    dlsodes, nroc, nsfc, odrv, OrderingError, SparseAnalysis, SparseCorrector, SparseLu,
+    SparsePattern, SparseSource, SparseStats, YaleIndices,
 };
 mod session;
 pub use session::{
