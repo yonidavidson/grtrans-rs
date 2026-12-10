@@ -44,7 +44,17 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     if inp.nt < 1 {
         return Err("nt must be positive".into());
     }
-    if matches!(inp.fname.as_str(), "HARM" | "HARM3D")
+    if matches!(inp.ename.as_str(), "BINS" | "HYBRIDTHBINS")
+        && (inp.fname != "KORALNTH" || inp.nvals != 1)
+    {
+        return Err("binned emissivity requires fname=KORALNTH and nvals=1".into());
+    }
+    if matches!(inp.fname.as_str(), "KORAL" | "KORALNTH")
+        && (!(inp.gmin < 0.0) || !inp.ftscl.is_finite() || inp.ftscl < 0.0)
+    {
+        return Err("2D KORAL requires gmin < 0 for its stored electron temperature and finite, nonnegative ftscl".into());
+    }
+    if matches!(inp.fname.as_str(), "HARM" | "HARM3D" | "KORAL" | "KORALNTH")
         && (i32::try_from(inp.findf).is_err() || i32::try_from(inp.fnt).is_err())
     {
         return Err(format!(
@@ -276,6 +286,9 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                 // Both Fortran hotspot routines take dt in single precision.
                 let dt = inp.dt as f32;
                 match &mut loaded.state {
+                    ModelState::Koral(window) => {
+                        std::sync::Arc::make_mut(window).advance(inp.dt)?
+                    }
                     ModelState::HarmSeries(window) => {
                         std::sync::Arc::make_mut(window).advance(inp.dt)?
                     }

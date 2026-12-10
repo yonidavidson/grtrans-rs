@@ -1,0 +1,32 @@
+--- a/fluid_model_koral.f90
++++ b/fluid_model_koral.f90
+@@ -345,3 +345,3 @@
+           if(nrelbin>0) then
+-             dlen=41+nrelbin;
++             dlen=42+nrelbin;
+           else
+@@ -571,13 +571,14 @@
+            nshift=n*nupdate+1
+-           rho_arr(nshift:n*nt)=rho_arr(1:n*nt-nshift)
+-           p_arr(nshift:n*nt)=p_arr(1:n*nt-nshift)
+-           br_arr(nshift:n*nt)=br_arr(1:n*nt-nshift)
+-           bth_arr(nshift:n*nt)=bth_arr(1:n*nt-nshift)
+-           bph_arr(nshift:n*nt)=bph_arr(1:n*nt-nshift)
+-           b0_arr(nshift:n*nt)=b0_arr(1:n*nt-nshift)
+-           vrl_arr(nshift:n*nt)=vrl_arr(1:n*nt-nshift)
+-           vtl_arr(nshift:n*nt)=vtl_arr(1:n*nt-nshift)
+-           vpl_arr(nshift:n*nt)=vpl_arr(1:n*nt-nshift)
++           rho_arr(nshift:n*nt)=rho_arr(1:n*nt-nshift+1)
++           p_arr(nshift:n*nt)=p_arr(1:n*nt-nshift+1)
++           br_arr(nshift:n*nt)=br_arr(1:n*nt-nshift+1)
++           bth_arr(nshift:n*nt)=bth_arr(1:n*nt-nshift+1)
++           bph_arr(nshift:n*nt)=bph_arr(1:n*nt-nshift+1)
++           b0_arr(nshift:n*nt)=b0_arr(1:n*nt-nshift+1)
++           u0_arr(nshift:n*nt)=u0_arr(1:n*nt-nshift+1)
++           vrl_arr(nshift:n*nt)=vrl_arr(1:n*nt-nshift+1)
++           vtl_arr(nshift:n*nt)=vtl_arr(1:n*nt-nshift+1)
++           vpl_arr(nshift:n*nt)=vpl_arr(1:n*nt-nshift+1)
+            if(doingkoralnth) then
+-              nth_arr(nshift:n*nt,:)=nth_arr(1:n*nt-nshift,:)
++              nth_arr(nshift:n*nt,:)=nth_arr(1:n*nt-nshift+1,:)
+            endif

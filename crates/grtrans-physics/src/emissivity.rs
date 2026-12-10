@@ -31,6 +31,8 @@ pub mod etype {
     pub const ESYNCHTHAVNOABS: i32 = 18;
     pub const EMAXJUTT: i32 = 19;
     pub const EMAXCOMP: i32 = 20;
+    pub const EBINS: i32 = 25;
+    pub const EHYBRIDTHBINS: i32 = 26;
     pub const EPOLSYNCHSYMTH: i32 = 21;
 }
 
@@ -71,6 +73,8 @@ pub struct Emis {
     pub fnu: Vec<f64>,
     /// frequency grid for INTERP
     pub freqarr: Vec<f64>,
+    pub electron_bins: Option<crate::binned::GammaBins>,
+    pub bin_density: Vec<f64>,
 }
 
 impl Emis {
@@ -97,6 +101,8 @@ impl Emis {
             otherargs: Vec::new(),
             fnu: Vec::new(),
             freqarr: Vec::new(),
+            electron_bins: None,
+            bin_density: Vec::new(),
         };
         e.type_ = match ename {
             "POLSYNCHSYMTH" => etype::EPOLSYNCHSYMTH,
@@ -107,6 +113,8 @@ impl Emis {
             "HYBRIDTH" => etype::EHYBRIDTH,
             "HYBRIDPL" => etype::EHYBRIDPL,
             "HYBRIDTHPL" => etype::EHYBRIDTHPL,
+            "BINS" => etype::EBINS,
+            "HYBRIDTHBINS" => etype::EHYBRIDTHBINS,
             "BREMS" => etype::EBREMS,
             "SYNCHTHBREMS" => etype::ESYNCHTHBREMS,
             "SYNCHTHAVNOABS" => etype::ESYNCHTHAVNOABS,
@@ -159,7 +167,11 @@ impl Emis {
                 self.bcgs = vec![0.0; npts];
                 self.p = vec![0.0; npts];
             }
-            etype::EPOLSYNCHTH | etype::EPOLSYNCHSYMTH | etype::ESYNCHTHAV => {
+            etype::EBINS
+            | etype::EHYBRIDTHBINS
+            | etype::EPOLSYNCHTH
+            | etype::EPOLSYNCHSYMTH
+            | etype::ESYNCHTHAV => {
                 self.ncgs = vec![0.0; npts];
                 self.tcgs = vec![0.0; npts];
                 self.bcgs = vec![0.0; npts];
@@ -204,7 +216,11 @@ impl Emis {
                 self.bcgs = bcgs.to_vec();
                 self.tcgs = tcgs.to_vec();
             }
-            etype::EPOLSYNCHTH | etype::EPOLSYNCHSYMTH | etype::ESYNCHTHAV => {
+            etype::EBINS
+            | etype::EHYBRIDTHBINS
+            | etype::EPOLSYNCHTH
+            | etype::EPOLSYNCHSYMTH
+            | etype::ESYNCHTHAV => {
                 self.ncgs = ncgs.to_vec();
                 self.bcgs = bcgs.to_vec();
                 self.tcgs = tcgs.to_vec();
@@ -341,6 +357,20 @@ impl Emis {
                 );
                 for (i, row) in out.iter().enumerate() {
                     kb[i * 11..i * 11 + 11].copy_from_slice(row);
+                }
+            }
+            etype::EBINS | etype::EHYBRIDTHBINS => {
+                let grid = self
+                    .electron_bins
+                    .as_ref()
+                    .expect("binned emissivity requires an electron spectrum");
+                let thermal = (self.type_ == etype::EHYBRIDTHBINS)
+                    .then(|| synchemis(nu, &self.ncgs, &self.bcgs, &self.tcgs));
+                for (i, spectrum) in self.bin_density.chunks_exact(grid.len()).enumerate() {
+                    let (j, alpha) =
+                        grid.coefficients(nu[i], self.bcgs[i], self.incang[i], spectrum);
+                    kb[i * 11] = j + thermal.as_ref().map_or(0.0, |t| t[i][0]);
+                    kb[i * 11 + 4] = alpha + thermal.as_ref().map_or(0.0, |t| t[i][4]);
                 }
             }
             etype::ESYNCHTHAVNOABS => {
