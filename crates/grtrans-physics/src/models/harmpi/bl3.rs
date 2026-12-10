@@ -10,7 +10,9 @@ struct Region {
     outer_power: f64,
 }
 #[derive(Clone, Debug)]
-pub(super) struct Bl3 {
+/// Disk and jet coordinate map from an extended HARMPI BL3 simulation header.
+#[doc(alias = "transformbl2mksbl3")]
+pub struct Bl3Coordinates {
     offset: f64,
     xbreak: f64,
     power: f64,
@@ -65,7 +67,7 @@ impl Region {
         }
     }
 }
-impl Bl3 {
+impl Bl3Coordinates {
     pub(super) fn from_header(h: &[f64]) -> Result<Self, String> {
         // The 46-word header omits the disk/jet geometry. The active Fortran
         // reader leaves those variables unset, so it cannot identify this map.
@@ -111,10 +113,23 @@ impl Bl3 {
     fn log_radius(&self, x: f64) -> f64 {
         x + self.stretch * (x - self.xbreak).max(0.).powf(self.power)
     }
-    pub(super) fn radius(&self, x: f64) -> f64 {
+    /// Physical radius at computational x1, including stretching above the breakpoint.
+    pub fn radius(&self, x: f64) -> f64 {
         self.offset + self.log_radius(x).exp()
     }
+    /// Target radius minus the mapped radius (findx1mks).
+    pub fn radial_residual(&self, x: f64, target: f64) -> f64 {
+        target - self.radius(x)
+    }
+    fn native_radial_coordinate(&self, r: f64) -> Option<f64> {
+        (r.is_finite() && r >= self.radius(0.) && r <= self.radius(10.))
+            .then(|| zbrent(|x| self.radial_residual(x, r), 0., 10., 1e-6))
+    }
     pub(super) fn radial_coordinate(&self, r: f64) -> f64 {
+        if let Some(x) = self.native_radial_coordinate(r) {
+            return x;
+        }
+        // The camera can encounter rays outside the standalone Fortran bracket.
         let target = (r - self.offset).ln();
         if target <= self.xbreak {
             target
@@ -122,9 +137,36 @@ impl Bl3 {
             zbrent(|x| target - self.log_radius(x), self.xbreak, target, 1e-6)
         }
     }
-    pub(super) fn theta(&self, y: f64, r: f64) -> f64 {
+    /// Physical polar angle of the original disk/jet map before cylindrification.
+    pub fn theta(&self, y: f64, r: f64) -> f64 {
         let w = transition((y.abs() - self.frac_disk) / (1. - self.frac_jet - self.frac_disk));
         w * self.jet.theta(y, r, self.scale) + (1. - w) * self.disk.theta(y, r, self.scale)
+    }
+    /// Target polar angle minus the disk/jet map used by the BL3 camera inverse.
+    pub fn polar_residual(&self, y: f64, r: f64, target: f64) -> f64 {
+        target - self.theta(y, r)
+    }
+    pub(super) fn polar_coordinate(&self, target: f64, r: f64) -> f64 {
+        if target <= self.theta(-1., r) {
+            return -1.;
+        }
+        if target >= self.theta(1., r) {
+            return 1.;
+        }
+        zbrent(|y| self.polar_residual(y, r, target), -1., 1., 1e-6)
+    }
+    /// Invert physical coordinates on the upstream brackets, x1 in [0,10] and
+    /// x2 in [−1,1]. Azimuth stays in radians. Outside the domain, return None.
+    pub fn grid_coordinates(&self, r: f32, theta: f32, phi: f32) -> Option<[f32; 3]> {
+        if !(0. ..=std::f32::consts::PI).contains(&theta) || !phi.is_finite() {
+            return None;
+        }
+        let r = f64::from(r);
+        Some([
+            self.native_radial_coordinate(r)? as f32,
+            self.polar_coordinate(f64::from(theta), r) as f32,
+            phi,
+        ])
     }
     fn cylindrical_sine(&self, r: f64, y: f64, r0: f64) -> f64 {
         let theta_mid = self.theta(0., r);
@@ -146,7 +188,8 @@ impl Bl3 {
             smooth_min(s1, s2, width)
         }
     }
-    fn cylindrical_theta(&self, y: f64, r: f64) -> f64 {
+    /// Polar angle after the near-axis cylindrification used for vector derivatives.
+    pub fn cylindrical_theta(&self, y: f64, r: f64) -> f64 {
         let mut folded = y - 4. * ((y + 2.) / 4.).floor();
         let mut sign = 1.;
         if folded > 0. {
@@ -171,7 +214,7 @@ impl Bl3 {
         self.theta(y, r) + sign * (sine.clamp(-1., 1.).asin() - original)
     }
     /// Full dumps use the numerical derivatives of the cylindrified map.
-    pub(super) fn derivatives(&self, x: f64, y: f64) -> [f64; 3] {
+    pub fn derivatives(&self, x: f64, y: f64) -> [f64; 3] {
         let r = self.radius(x);
         let dx = if x == 0. { 1e-4 } else { 1e-4 * x };
         let dy = if y == 0. { 1e-6 } else { 1e-6 * y };
@@ -183,6 +226,39 @@ impl Bl3 {
             (self.cylindrical_theta(y + 0.5 * dy, r) - self.cylindrical_theta(y - 0.5 * dy, r))
                 / dy,
         ]
+    }
+}
+
+impl super::DumpHeader {
+    /// Construct the BL3 map for an extended BL3 header. Other coordinate
+    /// systems return None. A BL3 header missing the geometry returns an error.
+    pub fn bl3_coordinates(&self) -> Result<Option<Bl3Coordinates>, String> {
+        (self.coordinate_system == Some(3.))
+            .then(|| Bl3Coordinates::from_header(&self.fields))
+            .transpose()
+    }
+}
+
+pub(super) fn transform_vector(v: [f64; 4], derivatives: [f64; 3]) -> [f64; 4] {
+    let [dr, tx, ty] = derivatives;
+    [v[0], dr * v[1], tx * v[1] + ty * v[2], v[3]]
+}
+
+impl Bl3Coordinates {
+    /// Convert contravariant grid components to spherical Kerr–Schild components.
+    /// Compact dumps supply a geometry point. Full dumps differentiate the map.
+    pub fn grid_vector_to_ks(
+        &self,
+        v: [f64; 4],
+        x: f64,
+        y: f64,
+        grid: Option<&super::GridPoint>,
+    ) -> [f64; 4] {
+        let derivatives = grid.map_or_else(
+            || self.derivatives(x, y),
+            super::GridPoint::vector_derivatives,
+        );
+        transform_vector(v, derivatives)
     }
 }
 
@@ -212,7 +288,7 @@ mod tests {
             3.,
         ]);
         h[62..65].copy_from_slice(&[-1.4, -1.1, 0.6]);
-        let map = Bl3::from_header(&h).unwrap();
+        let map = Bl3Coordinates::from_header(&h).unwrap();
         for line in
             include_str!("../../../../../reference/fixtures/fortran/test_harmpi_bl3_grid.txt")
                 .lines()
