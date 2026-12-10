@@ -288,7 +288,8 @@ impl Snapshot {
             let v = |j: usize| f64::from(f32::from_le_bytes(row[j]));
             let (x, y, r, th, ph) = geo.point(i);
             let radius = geo.map.radius(x);
-            let [dr, tx, ty] = coordinates::jacobian(geo.map, x, y);
+            let [dr, tx, ty] =
+                super::mckinney_grid::coordinates::jacobian(x, y, geo.map.radial_break(), theta);
             let ks = ksmetric_cov(r, th, ph, spin);
             let transform =
                 |t, vr, vt, vp| FourVector::new([t, dr * vr, tx * vr + ty * vt, TAU * vp], ks);

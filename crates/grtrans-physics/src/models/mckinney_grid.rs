@@ -1,4 +1,5 @@
 //! Shared spatial grid and trilinear interpolation in MB09 and THICKDISK.
+pub(super) mod coordinates;
 use super::records::{invalid, Records};
 use crate::fluid::Fluid;
 use grtrans_core::four_vector::FourVector;
@@ -11,14 +12,14 @@ pub(super) enum Map {
     Thickdisk(f64),
 }
 impl Map {
-    fn radial_break(self) -> f64 {
+    pub(super) fn radial_break(self) -> f64 {
         match self {
             Self::Mb09 => 25.,
             Self::Thickdisk(x) => x,
         }
     }
     fn log_radius(self, x: f64) -> f64 {
-        x + (x - self.radial_break()).max(0.).powi(10)
+        coordinates::log_radius(x, self.radial_break())
     }
     pub fn radius(self, x: f64) -> f64 {
         self.log_radius(x).exp()
@@ -30,13 +31,16 @@ impl Map {
         }
     }
     fn grid_coordinates(self, r: f32, th: f32, ph: f32) -> [f32; 3] {
-        if let Self::Thickdisk(radial_break) = self {
-            if let Some(point) =
-                super::thickdisk::coordinates::grid_coordinates(r, th, ph, radial_break)
-            {
-                return point;
+        let original = match self {
+            Self::Thickdisk(xbr) => super::thickdisk::coordinates::grid_coordinates(r, th, ph, xbr),
+            Self::Mb09 => {
+                super::mb09::coordinates::grid_coordinates(r, th, ph, self.radial_break())
             }
+        };
+        if let Some(point) = original {
+            return point;
         }
+        // Keep supporting simulation grids extending beyond the native radial root bracket.
         let r = f64::from(r);
         let radial_break = self.radial_break();
         let log_r = r.ln();

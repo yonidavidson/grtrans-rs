@@ -1,6 +1,7 @@
 //! McKinney–Blandford 2009 sequential grid and snapshot exports.
 pub use super::mckinney_grid::CoordinateGrid;
 use super::mckinney_grid::{Grid, Map};
+pub mod coordinates;
 mod snapshot;
 use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
 use super::{harm::scale_sim_units, powerlaw::monika_e};
@@ -16,15 +17,7 @@ use std::{
     sync::Arc,
 };
 
-pub(super) fn theta(x: f64, r: f64) -> f64 {
-    let g = -f64::from(0.3_f32) * (0.5 + ((r - 80.) / 20.).atan() / PI);
-    let h = 2. - f64::from(1.3_f32) * (r / f64::from(2.8_f32)).powf(g);
-    if x < 0.5 {
-        PI * x + (1. - h) * 0.5 * (TAU * x).sin()
-    } else {
-        PI * x - (1. - h) * 0.5 * (TAU * (1. - x)).sin()
-    }
-}
+pub(super) use coordinates::theta;
 
 enum VelocityFrame {
     Local,
