@@ -916,7 +916,7 @@ Compared by [test_pgrtrans_api.py](../tests/python/test_pgrtrans_api.py)
 
 <details><summary>phys_constants.f90 (1 definitions)</summary>
 
-Individual evidence under review
+Compared by [constants.rs](../crates/grtrans-core/src/constants.rs)
 
 [`phys_constants_dummy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/phys_constants.f90#L10)
 
@@ -1010,5 +1010,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 563 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 564 of 727 definitions. The README lists scientific feature coverage.
 

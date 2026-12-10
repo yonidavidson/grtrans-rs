@@ -496,6 +496,9 @@
     "phatdisk_profiles.txt": {
       "sha256": "c32a2bd0dcd798d405c3085e672ff680d652f1e9921fc88b7a75e7a944391fdd"
     },
+    "physical_constants.txt": {
+      "sha256": "0912521690fc9606b2b22d9c0340da6e0639e8e26122173aa6d51dffbe416966"
+    },
     "powerlaw_heating_camera.txt": {
       "sha256": "a7c5888f8c7415be27f90d561b45d0c517afa27f21c438013e0a03058c11bc46"
     },

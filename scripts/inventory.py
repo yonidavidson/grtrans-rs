@@ -225,6 +225,7 @@ DIRECT_CHECKS = {
         ("besselk besselk0 besselk1 besseli0 besseli1", "crates/grtrans-core/src/bessel.rs"),
         ("poly poly_msk", "crates/grtrans-core/tests/bessel_limits.rs"),
     ],
+    "phys_constants.f90": [("phys_constants_dummy", "crates/grtrans-core/src/constants.rs")],
     "geokerr_wrapper.f": [
         ("geor", "crates/grtrans-geodesics/tests/inverse_radius.rs"),
         ("ellphitmu calcphitmusym calcphitmuasym", "crates/grtrans-geodesics/tests/angular_integrals.rs"),
@@ -424,6 +425,8 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
              "An entry under further review may already run through a camera or module regression. "
              "Individual tests cover the cases described in the linked test and porting matrix.", ""]
     reconciled = 0
+    categories = {file: label for label, files in CATEGORIES for file in files}
+    coverage = {label: [0, 0] for label, _ in CATEGORIES}
     for source, procedures in routines.items():
         index = dict(procedures)
         if len(index) != len(procedures):
@@ -443,6 +446,10 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
                           ", ".join(map(link, members)), ""])
             checked.update(members)
         reconciled += len(checked)
+        area = categories.get(source, "Other Fortran sources")
+        totals = coverage.setdefault(area, [0, 0])
+        totals[0] += len(procedures)
+        totals[1] += len(checked)
         remaining = [n for n in index if n not in checked]
         if remaining:
             lines.extend(["Individual evidence under review", "", ", ".join(map(link, remaining)), ""])
@@ -457,7 +464,12 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
     summary = (f"The source audit covers {count} definitions in {len(routines)} Fortran files. "
                f"{reconciled} have individual reference checks linked in the inventory. "
                f"{count-reconciled} still need individual checks.")
-    return lines, summary
+    table = ["| Source area | Definitions | Individually checked | Still to check |",
+             "| --- | ---: | ---: | ---: |"]
+    for area, (total, covered) in coverage.items():
+        if total:
+            table.append(f"| {area} | {total} | {covered} | {total-covered} |")
+    return lines, summary + "\n\n" + "\n".join(table)
 
 
 def readme_with_summary(content: str, summary: str) -> str:

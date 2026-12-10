@@ -17,6 +17,7 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 
 | Feature | Rust status | Evidence or remaining work |
 | --- | --- | --- |
+| Physical constants | All 12 values compared bit for bit | Rust preserves the original cgs values, including the rounded solar mass, as well as π and the squared speed of light. [Fortran reference](reference/upstream/physical_constants.f90) · [Binary64 values](reference/fixtures/fortran/physical_constants.txt) |
 | Integration and root finding | All five math routines compared with Fortran | Row dot products, cumulative sums, trapezoids, and scalar and batched Brent iteration histories matched on 754 values. [Reference cases](docs/PORTING_MATRIX.md#integration-and-root-finding) |
 | Interpolation and polynomial derivatives | Tested in both grid precisions and the native single-precision polynomial interface | Compares bracketing, 2D–4D interpolation, Newton coefficients and derivatives through order nine. All 1,289 numeric comparisons matched on Linux. [Cases and precision](docs/PORTING_MATRIX.md#interpolation-and-polynomial-evaluation) |
 | Four-vector algebra | All 72 original routines exercised | Scalar and array comparisons cover the two precisions, metric assignment, normalization cutoffs, component arithmetic and equality. [Precision and metric conventions](docs/PORTING_MATRIX.md#four-vector-overloads) |
@@ -165,7 +166,17 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 563 have individual reference checks linked in the inventory. 164 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 564 have individual reference checks linked in the inventory. 163 still need individual checks.
+
+| Source area | Definitions | Individually checked | Still to check |
+| --- | ---: | ---: | ---: |
+| Core infrastructure | 142 | 142 | 0 |
+| Geodesics | 52 | 52 | 0 |
+| Emissivity | 83 | 60 | 23 |
+| Radiative transfer | 133 | 77 | 56 |
+| Fluid models | 266 | 186 | 80 |
+| Driver, IO, program | 47 | 43 | 4 |
+| Fortran tests | 4 | 4 | 0 |
 <!-- fortran-inventory:end -->
 
 A camera test exercises several routines together. The count above tracks individual comparisons. Use the feature tables for the models, file formats and observables tested on each workflow. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)
