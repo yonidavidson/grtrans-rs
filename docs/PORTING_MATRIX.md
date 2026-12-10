@@ -193,6 +193,14 @@ The [native continuation driver](../reference/upstream/dlsode_changes.f90) exerc
 
 The [native driver](../reference/upstream/dlsode.f90) exercises all 12 flags forward and backward. It uses automatically selected initial steps and vector tolerances for a three-equation system with different decay rates. Build it with c76cb11's `odepack_aux.o` and `-fopenmp`. Its 96 states matched the recorded Fortran outputs on x86-64 Linux, including accepted steps, evaluations, Jacobian builds and integration orders. The portable state tolerance is 5×10⁻⁹ times one plus the absolute reference value.
 
+### Changing event functions after a root
+
+`Lsodar::with_event_count::<H>()` and `Lsodkr::with_event_count::<H>()` return an independent continuation after a reported root. Supply the H new event functions on the next advance. The new functions are evaluated at the previous root, and the solver checks the remainder of the already accepted step. H = 0 disables detection. If a root interrupted a single-step return, the next single-step call first returns the pending mesh point. Changing the count after an ordinary return gives `InvalidInput`, as in Fortran.
+
+The reference driver grows one event to three, detects two simultaneous events, reduces three to one, and disables events before ordinary and critical-time single steps in both integration directions. The fixtures contain 36 DLSODAR and 28 DLSODKR returns. The successful continuation cases check state and time to 10⁻¹³ absolute, with exact event flags, evaluation counts and integration orders. [Native driver](../reference/upstream/lsodar_event_changes.f90) · [Rust regression](../crates/grtrans-transfer/tests/lsodar_event_changes.rs)
+
+With a 41-word real workspace, growing from one event to three interrupts DLSODAR with ISTATE = −7. In the native fixture this failed change has already relocated the work arrays. After enlarging them the forward run reports y = 1.24 at t ≈ 0.08 for y′ = 1, y(0) = 1. Rust preserves the original session when the resize fails. Retrying with sufficient space reproduces the uninterrupted run, including y = 1.08 at that root. Link the reference driver with the pinned `odepack_aux.o` and OpenMP to reproduce both files.
+
 ### Event detection with DLSODAR
 
 Use `grtrans_transfer::odepack::Lsodar<N, G>` with an RHS and a function returning an array of `G` event values. Each `advance` returns the time, state and flags for the events found there. After a root, call `advance` again to search the rest of the step. As in DROOTS, sign changes and exact zeros at sampled points are detectable. A tangency between samples can be missed.

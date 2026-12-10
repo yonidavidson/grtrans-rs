@@ -40,11 +40,15 @@ impl<const N: usize> OdeSession<N> {
         self.check_work_lengths((real, integer))?;
         self.workspace_limit = Some((real, integer));
         if self.steps() != 0 {
-            // ISTATE=3 forces a new Jacobian and postpones an imminent order increase.
-            self.state.refresh = true;
-            self.state.order_wait = self.state.order_wait.max(2);
+            self.restart_after_parameter_change();
         }
         Ok(())
+    }
+
+    pub(super) fn restart_after_parameter_change(&mut self) {
+        // ISTATE=3 forces a new Jacobian and postpones an imminent order increase.
+        self.state.refresh = true;
+        self.state.order_wait = self.state.order_wait.max(2);
     }
 
     pub(super) fn check_work_lengths(

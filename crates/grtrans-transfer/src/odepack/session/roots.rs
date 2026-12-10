@@ -123,6 +123,30 @@ impl<const N: usize, const G: usize> Lsodar<N, G> {
             .set_lsoda_work_lengths(real.saturating_sub(3 * G), integer)
     }
 
+    /// Continue from the most recent root with H event functions. The next
+    /// advance samples the new functions at that root and searches the
+    /// remainder of the accepted step. Zero disables event detection.
+    pub fn with_event_count<const H: usize>(&self) -> Result<Lsodar<N, H>, SolverError> {
+        if !self.found {
+            return Err(SolverError::InvalidInput);
+        }
+        let mut solver = self.solver.clone();
+        if let Some((real, integer)) = solver.workspace_limit {
+            let capacity = ((real + 3 * G).saturating_sub(3 * H), integer);
+            solver.check_work_lengths(capacity)?;
+            solver.workspace_limit = Some(capacity);
+        }
+        solver.restart_after_parameter_change();
+        Ok(Lsodar {
+            solver,
+            left: self.left,
+            values: [0.; H],
+            found: true,
+            last_return: self.last_return,
+            evaluations: self.evaluations,
+        })
+    }
+
     pub fn solver(&self) -> &OdeSession<N> {
         &self.solver
     }
@@ -246,10 +270,6 @@ impl<const N: usize, const G: usize> Lsodar<N, G> {
             state,
             roots: [false; G],
         };
-        if G == 0 {
-            let (t, y) = self.solver.advance_problem(problem, target, task)?;
-            return Ok(plain(t, y));
-        }
         let h = self.solver.state.h;
         let sign = h.signum();
         let prior = self.solver.steps();
@@ -270,6 +290,18 @@ impl<const N: usize, const G: usize> Lsodar<N, G> {
             return Err(SolverError::InvalidInput);
         }
         let pending_step = self.found && self.left != self.solver.time();
+        if G == 0 {
+            self.found = false;
+            if pending_step && one {
+                let mesh = self.solver.time();
+                let time = barrier
+                    .filter(|&t| (t - mesh).abs() <= self.hmin())
+                    .unwrap_or(mesh);
+                return Ok(plain(time, self.solver.state.history[0]));
+            }
+            let (t, y) = self.solver.advance_problem(problem, target, task)?;
+            return Ok(plain(t, y));
+        }
         if self.found {
             let y = self.state_at(self.left)?;
             self.values = event_values(events, self.left, &y, &mut self.evaluations)?;

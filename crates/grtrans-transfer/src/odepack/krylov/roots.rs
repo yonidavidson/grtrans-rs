@@ -128,6 +128,14 @@ impl<'a, const N: usize, const G: usize> Lsodkr<'a, N, G> {
     pub fn set_tolerances(&mut self, rtol: [f64; N], atol: [f64; N]) -> Result<(), SolverError> {
         self.roots.set_tolerances(rtol, atol)
     }
+    /// Continue with a new number of event functions after a reported root.
+    pub fn with_event_count<const H: usize>(&self) -> Result<Lsodkr<'a, N, H>, SolverError> {
+        Ok(Lsodkr {
+            roots: self.roots.with_event_count()?,
+            eq: self.eq,
+        })
+    }
+
     pub fn solver(&self) -> &OdeSession<N> {
         self.roots.solver()
     }
