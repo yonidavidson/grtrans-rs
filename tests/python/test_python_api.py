@@ -24,6 +24,7 @@ from test_harmpi import check_harmpi
 from test_mb09 import check_mb09
 from test_koral import check_koral
 from test_pgrtrans_api import check_pgrtrans
+from test_harm_moving import check_moving_harm
 from test_harm_series import check_harm_time_window
 
 
@@ -112,6 +113,7 @@ def main() -> int:
     check_numdisk(camera)
     check_geodebug(camera)
     check_harm_time_window(root)
+    check_moving_harm(root)
     check_harm3d(root)
     check_koral(root)
     check_iharm(root)

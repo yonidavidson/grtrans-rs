@@ -83,6 +83,12 @@ Documented upstream quirks reproduced or resolved:
 | `HARMPI` | `physics::models::harmpi` | tested on generated snapshots | [Full and compact dumps, MKS/BL3, electron heating and time series](#harmpi-full-and-small-dumps) |
 | `THICKDISK` | `physics::models::thickdisk` | tested on generated snapshots | [Field-line dumps, snapshot timing and shell diagnostics](#thickdisk-field-line-dumps) |
 
+### HARM moving-velocity reference
+
+The three-frame 230 GHz comparison uses a 32×32 subsample of the public HARM dump. A boost along the magnetic field in each fluid cell changes the velocity and field together while preserving four-velocity normalization, fluid–field orthogonality and magnetic field strength. Two stored snapshots supply each frame, with light-travel-time look-back enabled. On the 4×4 DELO camera, the largest normalized pixel errors across frames were 3.4×10⁻⁷ (I), 4.7×10⁻⁵ (Q), 2.0×10⁻⁶ (U) and 1.1×10⁻⁵ (V). Each denominator is the sum of absolute reference pixels for that frame and Stokes component.
+
+The original update copies one fewer cell than its destination and leaves its older time component of velocity in place. The initial frame agrees between the original and corrected builds. For the next two frames the original differs from the corrected reference by up to 1.28 times a component's absolute pixel sum. Rust retains the complete state of each dump. To regenerate the fixture, apply [the HARM series patch](../reference/upstream/harm-series.patch) to c76cb11, rebuild, and run `python reference/upstream/regenerate_harm_moving.py PATH_TO_GRTRANS` with NumPy and Astropy.
+
 ## Transfer
 
 | Upstream | Rust item | Status | Notes |
