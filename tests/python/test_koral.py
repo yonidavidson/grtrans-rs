@@ -2,7 +2,7 @@
 import numpy as np
 
 
-def write_snapshot(directory, index, binned, volume=False):
+def write_snapshot(directory, index, binned, volume=False, *, long_format=False):
     nx, ny = 12, 20
     spin, offset, h, a, b, p = .9375, .2, .35, .04, .12, 1.25
     x1, x2 = np.meshgrid(np.linspace(np.log(2.5), np.log(200), nx),
@@ -47,6 +47,14 @@ def write_snapshot(directory, index, binned, volume=False):
             plane[...,15:19] = data[...,24:28]*(1+.15*np.cos(phi))
             plane[...,20] = data[...,32]*(1+.1*np.cos(phi))
             plane[...,21] = .06+.035*np.sin(phi)+.02*np.cos(th)
+        if long_format:
+            extended = np.zeros((*cube.shape[:-1], 38))
+            extended[..., :15] = cube[..., :15]
+            extended[..., 15] = sigma * np.sin(th)
+            extended[..., 24:28] = cube[..., 15:19] * 1.1
+            extended[..., 31] = cube[..., 21] * .9
+            extended[..., 32] = cube[..., 20] * 1.05
+            cube = extended
         data = cube
         header = f"{index*20} {nx} {ny} {nphi} {spin} 0 {offset} {h} {a} {b} {p}\n"
     (directory / "header").write_text(header)
@@ -106,6 +114,27 @@ def check_koral(root):
             assert np.all(scale > 0)
             error = np.abs(image.transpose(2,0,1)-ref).sum(axis=1)/scale
             assert np.all(error < 1e-5), (model,mode,gmin,error)
+        for index in range(39, 43):
+            write_snapshot(directory, index, False, volume=True, long_format=True)
+        reference = np.loadtxt(root / "reference/fixtures/fortran/koral3d_long.txt").reshape(3, 16, 9)
+        for mode, gmin, ref in [("RHO", -1, reference[:, :, :1]),
+                                ("POLSYNCHTH", -1, reference[:, :, 1:5]),
+                                ("POLSYNCHTH", 4, reference[:, :, 5:])]:
+            options = dict(params, fname="KORAL3D", ename=mode, gmin=gmin, nvals=ref.shape[-1],
+                           nt=3, fnt=2, dt=20.)
+            _, image, _ = gt.run_image(**options)
+            error = np.abs(image.transpose(2, 0, 1) - ref).sum(axis=1) / np.abs(ref).sum(axis=1)
+            assert np.all(error < 1e-5), (mode, gmin, error)
+        dump = directory / "dump0040"
+        rows = dump.read_text().splitlines()
+        rows[2] = " ".join(rows[2].split()[:23])
+        dump.write_text("\n".join(rows) + "\n")
+        try:
+            gt.run_image(**options)
+        except ValueError as error:
+            assert "expected 38 columns, got 23" in str(error)
+        else:
+            raise AssertionError("accepted a changed cell width halfway through a KORAL3D dump")
         write_snapshot(directory, 40, True)
 
         opts = {**params, "fname":"KORALNTH", "ename":"BINS", "nvals":1, "fnt":1, "nt":1}

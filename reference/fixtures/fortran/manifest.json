@@ -178,6 +178,9 @@
     "koral3d_disk_rho_-1_1.txt": {
       "sha256": "62445db6b1b307a845515dad8f9ec8106a15d935f87c880ce016cac60baa9e84"
     },
+    "koral3d_long.txt": {
+      "sha256": "b182cfd38a05cdb7bee4b625bfcc6d151188719f46123c65a3078315449a77f1"
+    },
     "koral3d_polsynchth_-1_3.txt": {
       "sha256": "9fb54e02d071f59c9bff3b826d035e3a34d1200570e45f33e94b5c5795305ccc"
     },

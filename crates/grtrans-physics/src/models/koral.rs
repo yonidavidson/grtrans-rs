@@ -137,19 +137,34 @@ impl Snapshot {
             electrons: vec![],
         };
         let scale_b = args.scalefac.sqrt();
-        let mag_col = if volume { 15 } else { 24 };
-        let temp_col = if volume { 20 } else { 32 };
+        let first = numbers(&next_line(&mut lines)?)?;
+        // The two volume layouts share a header. Use the first cell to
+        // choose the layout, then enforce that width throughout the dump.
+        let columns = if volume {
+            match first.len() {
+                n @ (23 | 38) => n,
+                n => {
+                    return Err(format!(
+                        "{path}: expected 23 or 38 columns in a KORAL3D cell, got {n}"
+                    ))
+                }
+            }
+        } else if grid.bins > 0 {
+            42 + grid.bins
+        } else {
+            38
+        };
+        let (mag_col, temp_col, be_col) = if columns == 23 {
+            (15, 20, 21)
+        } else {
+            (24, 32, 31)
+        };
+        let mut rows = std::iter::once(Ok(first))
+            .chain(lines.map(|line| numbers(&line.map_err(|e| e.to_string())?)));
         for plane in 0..grid.nphi {
             for i in 0..grid.nr {
                 for j in 0..grid.nth {
-                    let v = numbers(&next_line(&mut lines)?)?;
-                    let columns = if volume {
-                        23
-                    } else if grid.bins > 0 {
-                        42 + grid.bins
-                    } else {
-                        38
-                    };
+                    let v = rows.next().ok_or("unexpected end of KORAL file")??;
                     if v.len() != columns {
                         return Err(format!(
                             "{path} cell ({i},{j}): expected {columns} columns, got {}",
@@ -173,7 +188,7 @@ impl Snapshot {
                         if s.x3[plane] != v[5] as f32 {
                             return Err(format!("non-rectangular KORAL azimuths in {path}"));
                         }
-                        s.be.push(v[21] as f32);
+                        s.be.push(v[be_col] as f32);
                     }
                     let (vr, vt, vp) = lnrf_frame_f32(
                         (v[12] / v[11]) as f32,
