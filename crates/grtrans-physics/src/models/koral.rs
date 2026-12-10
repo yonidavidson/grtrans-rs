@@ -1,6 +1,8 @@
 //! KORAL formatted axisymmetric and three-dimensional simulation snapshots.
+mod dump;
 use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
 use crate::fluid::{model, Fluid, FluidArgs, SourceParams};
+pub use dump::{DumpCell, DumpLayout, RawDump};
 use grtrans_core::constants::{K, MP, PI};
 use grtrans_core::formatted::read_real_record;
 use grtrans_core::four_vector::FourVector;
@@ -176,25 +178,20 @@ impl Snapshot {
         let first = numbers(&next_line(&mut lines)?)?;
         // The two volume layouts share a header. Use the first cell to
         // choose the layout, then enforce that width throughout the dump.
-        let columns = if volume {
+        let layout = if volume {
             match first.len() {
-                n @ (23 | 38) => n,
+                23 => DumpLayout::VolumeShort,
+                38 => DumpLayout::VolumeLong,
                 n => {
                     return Err(format!(
                         "{path}: expected 23 or 38 columns in a KORAL3D cell, got {n}"
                     ))
                 }
             }
-        } else if grid.bins > 0 {
-            42 + grid.bins
         } else {
-            38
+            DumpLayout::Axisymmetric
         };
-        let (mag_col, temp_col, be_col) = if columns == 23 {
-            (15, 20, 21)
-        } else {
-            (24, 32, 31)
-        };
+        let columns = layout.width(grid.bins)?;
         let mut rows = std::iter::once(Ok(first))
             .chain(lines.map(|line| numbers(&line.map_err(|e| e.to_string())?)));
         for plane in 0..grid.nphi {
@@ -207,7 +204,8 @@ impl Snapshot {
                             v.len()
                         ));
                     }
-                    let (x1, x2) = (v[3] as f32, v[4] as f32);
+                    let cell = layout.cell(&v);
+                    let (x1, x2) = (cell.x1, cell.x2);
                     if j == 0 && plane == 0 {
                         s.x1.push(x1);
                     }
@@ -217,34 +215,35 @@ impl Snapshot {
                     if x1 != s.x1[i] || x2 != s.x2[j] {
                         return Err(format!("non-rectangular KORAL grid in {path}"));
                     }
-                    if volume {
+                    if let Some([x3, _]) = cell.azimuth {
                         if i == 0 && j == 0 {
-                            s.x3.push(v[5] as f32);
+                            s.x3.push(x3);
                         }
-                        if s.x3[plane] != v[5] as f32 {
+                        if s.x3[plane] != x3 {
                             return Err(format!("non-rectangular KORAL azimuths in {path}"));
                         }
-                        s.be.push(v[be_col] as f32);
+                        s.be.push(cell.be.unwrap() as f32);
                     }
+                    let [ut, ur, uth, uphi] = cell.velocity;
                     let (vr, vt, vp) = lnrf_frame_f32(
-                        (v[12] / v[11]) as f32,
-                        (v[13] / v[11]) as f32,
-                        (v[14] / v[11]) as f32,
-                        v[5 + usize::from(volume)] as f32,
+                        (ur / ut) as f32,
+                        (uth / ut) as f32,
+                        (uphi / ut) as f32,
+                        cell.radius,
                         grid.spin,
-                        v[6 + usize::from(volume)] as f32,
+                        cell.theta,
                     );
                     s.cells.push([
-                        (v[9] * args.scalefac) as f32,
-                        v[temp_col] as f32,
-                        v[11] as f32,
+                        (cell.density * args.scalefac) as f32,
+                        cell.electron_temperature as f32,
+                        ut as f32,
                         vr,
                         vt,
                         vp,
-                        (v[mag_col] * scale_b) as f32,
-                        (v[mag_col + 1] * scale_b) as f32,
-                        (v[mag_col + 2] * scale_b) as f32,
-                        (v[mag_col + 3] * scale_b) as f32,
+                        (cell.magnetic_field[0] * scale_b) as f32,
+                        (cell.magnetic_field[1] * scale_b) as f32,
+                        (cell.magnetic_field[2] * scale_b) as f32,
+                        (cell.magnetic_field[3] * scale_b) as f32,
                     ]);
                     if grid.bins > 0 {
                         s.electrons
