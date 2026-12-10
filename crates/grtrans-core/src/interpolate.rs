@@ -6,9 +6,21 @@
 //! `jlo` is a **1-based** index into the array, exactly as in Fortran, so
 //! comparisons with upstream debug output line up.
 
+mod polynomial;
+pub use polynomial::{polint, polyvl, PolynomialError};
+
 /// `locate(xx, x)`: find `j` such that `xx[j] <= x < xx[j+1]` for ascending
 /// arrays (1-based `j`). Uses pure bisection (no initial guess).
 pub fn locate(xx: &[f64], x: f64) -> isize {
+    locate_in(xx, x)
+}
+
+/// Single-precision binary search with the same one-based brackets as LOCATE.
+pub fn locate_f32(xx: &[f32], x: f32) -> isize {
+    locate_in(xx, x)
+}
+
+fn locate_in<T: PartialOrd + Copy>(xx: &[T], x: T) -> isize {
     let n = xx.len() as isize;
     let ascnd = xx[xx.len() - 1] >= xx[0];
     let mut jl: isize = 0;
@@ -134,6 +146,25 @@ pub fn get_weight_arr(xx: &[f64], x: &[f64]) -> (Vec<isize>, Vec<f64>) {
     (indx, weight)
 }
 
+/// Single-precision fractional one-based grid index (upstream get_weight_indx).
+/// For queries outside the grid, extend the nearest interval linearly.
+pub fn get_weight_index_f32(xx: &[f32], x: f32) -> f32 {
+    let (weight, bracket) = get_weight_f32(xx, x, locate_f32(xx, x));
+    bracket as f32 + weight
+}
+
+/// Single-precision batched brackets and weights in query order.
+pub fn get_weight_arr_f32(xx: &[f32], x: &[f32]) -> (Vec<isize>, Vec<f32>) {
+    let mut bracket = 0;
+    x.iter()
+        .map(|&v| {
+            let (weight, index) = get_weight_f32(xx, v, bracket);
+            bracket = index;
+            (index, weight)
+        })
+        .unzip()
+}
+
 /// Bilinear interpolation of a value at `(xd, yd)` in `[0,1]^2` given the
 /// four corner values in upstream order `v00, v01, v10, v11`
 /// (`vv(:,1..4)` in Fortran).
@@ -191,6 +222,19 @@ pub fn quadlin(v: &[f64; 16], td: f64, xd: f64, yd: f64, zd: f64) -> f64 {
     let w1 = m1 * (1.0 - xd) + m2 * xd;
     let w2 = n1 * (1.0 - xd) + n2 * xd;
     w1 * (1.0 - td) + w2 * td
+}
+
+/// Single-precision three-dimensional interpolation with z varying fastest.
+pub fn trilin_f32(v: &[f32; 8], xd: f32, yd: f32, zd: f32) -> f32 {
+    let [a, b, c, d, e, f, g, h] = *v;
+    bilin_f32(a, b, c, d, yd, zd) * (1. - xd) + bilin_f32(e, f, g, h, yd, zd) * xd
+}
+
+/// Single-precision four-dimensional interpolation with t varying slowest.
+pub fn quadlin_f32(v: &[f32; 16], td: f32, xd: f32, yd: f32, zd: f32) -> f32 {
+    let (lower, upper) = v.split_at(8);
+    trilin_f32(lower.try_into().unwrap(), xd, yd, zd) * (1. - td)
+        + trilin_f32(upper.try_into().unwrap(), xd, yd, zd) * td
 }
 
 /// Single-precision `hunt` (upstream `hunt` with default `real` arrays).

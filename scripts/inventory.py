@@ -33,8 +33,8 @@ META = {
     "geokerr_wrapper.f": ("geokerr Kerr geodesic solver (Dexter & Agol 2009)", "Semi-analytic geodesics via elliptic integrals and Jacobi elliptic functions; camera initialization; turning-point bookkeeping", "grtrans-geodesics::geokerr", "SNCNDN, ZROOTS, LAGUER (self-contained)"),
     "hunt.f": ("Monotonic-array bracketing (NR-style)", "Bisection from an initial guess", "grtrans-core::interpolate", "-"),
     "locate.f": ("Monotonic-array bracketing (NR-style)", "Bisection", "grtrans-core::interpolate", "-"),
-    "polint.f": ("Polynomial interpolation", "Neville's algorithm", "grtrans-core::bessel", "-"),
-    "polyvl.f": ("Polynomial value/derivative evaluation", "Horner scheme", "grtrans-core::bessel", "-"),
+    "polint.f": ("Polynomial interpolation", "Newton divided differences", "grtrans-core::interpolate::polint", "-"),
+    "polyvl.f": ("Polynomial value/derivative evaluation", "Newton products and derivatives", "grtrans-core::interpolate::polyvl", "-"),
     # ---- radiative transfer --------------------------------------------------
     "rad_trans.f90": ("Radiation-transfer object and integrator dispatch", "iname -> iflag mapping", "grtrans-transfer::rad_trans", "grtrans_inputs"),
     "radtrans_integrate.f90": ("Polarized transfer equation integration", "Del Zanna & Bucciantini (2002) scheme; formal solution; RHS/Jacobian for LSODA; optical-depth quadrature; 4x4 matrix inversion", "grtrans-transfer and Python radtrans_integrate.radtrans_integrate", "odepack, interpolate, math"),
@@ -136,6 +136,14 @@ def read_sources(up: Path, commit: str) -> dict[str, str]:
 # These names have individual comparisons against the original procedures.
 # Add entries with their evidence when an individual check is reconciled.
 DIRECT_CHECKS = {
+    "polint.f": [("polint", "crates/grtrans-core/tests/interpolation_kernels.rs")],
+    "polyvl.f": [("polyvl", "crates/grtrans-core/tests/interpolation_kernels.rs")],
+    "locate.f": [("locate dlocate", "crates/grtrans-core/tests/interpolation_kernels.rs")],
+    "hunt.f": [("hunt dhunt", "crates/grtrans-core/tests/interpolation_kernels.rs")],
+    "interpolate.f90": [
+        ("get_weight dget_weight get_weight_indx get_weight_arr bilininterp dbilininterp "
+         "trilininterp dtrilininterp quadlininterp dquadlininterp", "crates/grtrans-core/tests/interpolation_kernels.rs"),
+    ],
     "fluid_model_harm3d.f90": [
         ("read_harm3d_data_header read_harm3d_grid_file findx2harm transformbl2mksh umksh2uks",
          "crates/grtrans-physics/tests/harm3d_grid.rs"),

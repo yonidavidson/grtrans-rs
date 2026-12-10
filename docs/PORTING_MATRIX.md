@@ -16,8 +16,15 @@ The [source inventory](SOURCE_INVENTORY.md#fortran-procedure-inventory) lists de
 | `interpolate.f90`, `hunt.f`, `locate.f` | `core::interpolate` | done | f64 + f32 variants (overload semantics) |
 | `class_four_vector.f90` | `core::four_vector` | done | metric-carrying four-vector |
 | `kerr.f90` | `core::kerr` | done | metric (f64/f32), frames, `calc_nullp`, comoving orthonormal frame, Walker–Penrose transport, polarization vectors, plunging/rms velocities, surface integrals |
-| `bessel.f90`, `polint.f`, `polyvl.f` | `core::bessel` | done | bit-level fixture agreement (1e-14) |
+| `bessel.f90` | `core::bessel` | tested | Bessel-function reference checks |
+| `polint.f`, `polyvl.f` | `core::interpolate::{polint, polyvl}` | tested | Newton coefficients, polynomial values and derivatives through order nine |
 | `chandra_tab24.f90` | `core::chandra` | done | f64 and f32 variants; table embedded |
+
+### Interpolation and polynomial evaluation
+
+`polint` constructs single-precision Newton divided differences in the supplied node order. `polyvl` evaluates the interpolant and its derivatives at a point, returning zero for derivatives above the polynomial degree. A repeated node gives a Rust error with both indices and preserves the coefficient buffer at the point where Fortran returns. The standalone routines compiled from `polint.f` and `polyvl.f` use default REAL. The unused declarations in `interpolate.f90` specify incompatible double-precision arguments, so the reference calls the compiled single-precision routines directly.
+
+The regression covers one through seven unsorted nodes, interpolation and extrapolation, zero through nine requested derivatives, ascending and descending bracketing, fractional indices, batch weights, and the 2D, 3D and 4D corner order in both precisions. All 1,289 numeric comparisons matched on x86-64 Linux, alongside exact bracket checks. The Fortran weight routines require an in-bounds bracket. Rust's single-precision helpers extend the nearest interval outside the grid. To regenerate, link the reference with `interpolate.o` and `interpolate_aux.o` at c76cb11 and run it in a writable directory. [Fortran program](../reference/upstream/interpolation_kernels.f90) · [Rust comparison](../crates/grtrans-core/tests/interpolation_kernels.rs)
 
 ### Four-vector overloads
 
