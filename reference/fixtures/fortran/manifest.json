@@ -544,6 +544,9 @@
     "thickdisk_grid_powerlaw.txt": {
       "sha256": "ff06be32e57d158681619552b9c113d5afa814841e92dc4e1cd56d037f8bfd15"
     },
+    "thickdisk_grid_readback.txt": {
+      "sha256": "f9e8e8548ca344421502b17d1877b28615adf360305f6dd90699cbd729d2d26e"
+    },
     "thickdisk_grid_thermal.txt": {
       "sha256": "08d75107e27381204e1f2fe81e713ef12bf300b09c40cd3926fc5884e849bcc1"
     },
