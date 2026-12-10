@@ -109,6 +109,15 @@ pub enum SolverError {
         required_integer: usize,
         preprocess_flag: i32,
     },
+    /// DLSODIS rejected a residual during structure discovery with packed work
+    /// arrays (ISTATE=-3). The base call has no column. Perturbed columns are
+    /// zero-based. The lengths correspond to native IWORK(17:18).
+    SparseDiscoveryResidual {
+        reason: super::ResidualError,
+        column: Option<usize>,
+        required_real: usize,
+        required_integer: usize,
+    },
     StepFailed,
     HistoryRange,
     InitialRoot,
@@ -142,6 +151,14 @@ impl fmt::Display for SolverError {
                 f,
                 "sparse preprocessing flag {preprocess_flag}, reported real workspace {required}"
             )
+            }
+            Self::SparseDiscoveryResidual { reason, column, required_real, required_integer } => {
+                write!(f, "sparse discovery residual {reason:?} on ")?;
+                match column {
+                    Some(j) => write!(f, "column {j}")?,
+                    None => f.write_str("the base call")?,
+                }
+                return write!(f, " (LRW {required_real}, LIW {required_integer})");
             }
             Self::SparseWorkArrays {short,required_real,required_integer,preprocess_flag} => return write!(f,"short {short:?} sparse work array (LRW {required_real}, LIW {required_integer}, preprocessing flag {preprocess_flag})"),
             Self::InsufficientWorkspace => "ODEPACK workspace is too short for the current method",

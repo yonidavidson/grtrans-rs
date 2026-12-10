@@ -250,6 +250,12 @@ pub(in crate::odepack) struct MatrixCapacity {
 }
 
 impl MatrixCapacity {
+    // DPREPI's residual-failure exit uses less than LWMIN.
+    pub(in crate::odepack) fn discovery_work_lengths(&self) -> Option<(usize, usize)> {
+        self.integer_words
+            .map(|words| (self.base + self.minimum, words))
+    }
+
     pub(in crate::odepack) fn check_pattern(
         &self,
         pattern: &SparsePattern,
