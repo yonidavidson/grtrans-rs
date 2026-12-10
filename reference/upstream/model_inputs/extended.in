@@ -1,2 +1,2 @@
 &hotspot rspot=1.2, r0spot=7.5, n0spot=4080., bl06=1 /
-&harm dfile='series', hfile='mesh.hdr', nt=4, indf=6, gfile='mesh.bin' /
+&harm dfile='series', hfile='mesh.hdr', nt=4, indf=6, gfile='mesh.raw' gfile(6:)='bin' /

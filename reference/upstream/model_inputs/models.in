@@ -1,10 +1,10 @@
 &thindisk mbh=12.5d0, mdot=.072 /
 &phatdisk nw=23, wmin=0.002, wmax=500, nfreq_tab=4, fmin=2.4d16, fmax=8.8d17,
  rmax=170., nr=18, sigt=.32, fcol=1.8 /
-&ffjet dfile='jet field.bin' /
+&ffjet dfile='jet??ield.bin' dfile(4:5)=' f' /
 &numdisk dfile='disk''s table.bin', tscl=1.27, rscl=4.7 /
 &hotspot rspot=.82, n0spot=3.5701d4, r0spot=9.1 /
 &harm dfile='dumps/run', hfile='header.dat', nt=3, indf=27 /
 &mb09 dfile='dump', gfile='cells.bin', nt=2, nfiles=7, indf=4, jonfix=0, offset=12, sim='tilted' /
 &thickdisk dfile='snap', gfile='grid.dat', nt=3, nfiles=8, indf=7, jonfix=1, offset=6,
- sim='run A', dindf=2, magcrit=1 /
+ sim='runXA' sim(4:4)='', dindf=2, magcrit=1 /

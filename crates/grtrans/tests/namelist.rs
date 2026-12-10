@@ -1,9 +1,13 @@
-use grtrans::inputs::{parse_namelists, read_inputs, Nml};
+use grtrans::inputs::{parse_namelists, read_files_in, read_inputs, Nml};
 use std::path::Path;
 
 #[test]
 fn reads_the_same_fields_as_the_original_grtrans_module() {
     let reference = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../reference");
+    assert_eq!(
+        read_files_in(&reference.join("upstream/namelist_files.in")),
+        ("inputs.in".into(), "native.fits".into())
+    );
     let deck = read_inputs(&reference.join("upstream/namelist_inputs.in"));
     let original = read_inputs(&reference.join("fixtures/fortran/namelist_canonical.txt"));
     assert_eq!(deck, original);
@@ -43,4 +47,17 @@ fn null_values_retain_defaults_and_previous_assignments() {
     let n = Nml::new(&groups["geodata"]);
     assert_eq!(n.i64_array("nn", [5, 6, 7]), [5, 4, 2]);
     assert_eq!(n.f64_array("gridvals", [1.; 4]), [1., 3., 1., 3.]);
+}
+
+#[test]
+fn substring_preserves_initial_text_and_truncates_to_declared_width() {
+    let groups = parse_namelists("&fluiddata fname(5:7)='X' / &files ifile(200:)='End' /");
+    assert_eq!(
+        Nml::new(&groups["fluiddata"]).string("fname", ""),
+        "THINX  K"
+    );
+    let path = Nml::new(&groups["files"]).string("ifile", "");
+    assert_eq!(path.len(), 200);
+    assert!(path.starts_with("inputs.in"));
+    assert!(path.ends_with('E'));
 }
