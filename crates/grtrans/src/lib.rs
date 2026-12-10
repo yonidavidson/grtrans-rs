@@ -25,6 +25,7 @@
 #![allow(clippy::assign_op_pattern)]
 #![allow(unused_assignments)] // Fortran re-assignment patterns are preserved
 
+mod diagnostics;
 pub mod driver;
 pub mod fits;
 pub mod inputs;

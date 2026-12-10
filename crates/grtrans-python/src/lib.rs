@@ -154,7 +154,8 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
 ///
 /// Returns `(ab, ivals, nu)`:
 /// * `ab`: float64 array (npix, 2) pixel locations
-/// * `ivals`: float64 array (npix, nvals, nimages)
+/// * `ivals`: float64 array (npix, channels, nimages). With extra=1, channels
+///   contains nvals Stokes values followed by 7 single-point or 19 integrated diagnostics.
 /// * `nu`: float64 array (nimages,) observed frequencies
 #[pyfunction]
 #[pyo3(signature = (**kwargs))]

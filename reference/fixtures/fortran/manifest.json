@@ -1,6 +1,12 @@
 {
   "name": "fortran",
   "files": {
+    "diagnostics_sariaf.txt": {
+      "sha256": "932edaacc9e41f8c58cb171ada7fc40fd1401330c292623e8bbc1f89bebdec4d"
+    },
+    "diagnostics_thindisk.txt": {
+      "sha256": "68b9dc85ab977809c274b4e317f3987fa40be349ecfb82eace12853a78f0df97"
+    },
     "ffjet_pixel6035_geodebug.txt": {
       "sha256": "c6aad7c99ced4f2ced54d89a16d9d10ed758bf95640be306ce1789cbc9bb0c81"
     },

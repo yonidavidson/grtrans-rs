@@ -2,7 +2,7 @@
 //!
 //! Mirrors the inclination, time, accretion-rate and frequency loops in upstream GRTRANS.
 
-use crate::driver::{trace_ray, TraceOptions};
+use crate::driver::{trace_ray_with_diagnostics, TraceOptions};
 use crate::inputs::{freqs, mdots, mus, Inputs};
 use grtrans_geodesics::rays::{initialize_geodesic, initialize_pixels, GeokerrArgs};
 use grtrans_physics::fluid::{
@@ -17,11 +17,12 @@ use std::path::Path;
 pub struct Image {
     pub nx: usize,
     pub ny: usize,
+    /// Output channels per pixel, including requested diagnostics.
     pub nvals: usize,
     pub nu: f64,
     /// pixel locations (alpha, beta), one per pixel
     pub ab: Vec<[f32; 2]>,
-    /// intensities, row-major [pixel][stokes]
+    /// Row-major [pixel][channel], with diagnostics following the Stokes values.
     pub ivals: Vec<f32>,
 }
 
@@ -63,6 +64,8 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     let pixel_count = nx.checked_mul(ny).ok_or("camera pixel count overflows")?;
     let npix = usize::try_from(pixel_count).map_err(|_| "camera pixel count overflows")?;
     let nvals = inp.nvals as usize;
+    let nextra = crate::diagnostics::count(inp.extra == 1, nup);
+    let channels = nvals + nextra;
 
     // Decks use inclusive, one-based bounds; negative values select the default endpoint.
     let first = if inp.i1 < 0 { 1 } else { inp.i1 };
@@ -231,7 +234,14 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                     .map(|i| {
                         let (ray, status) = initialize_geodesic(&args, i);
                         let mut loaded_local = loaded.clone();
-                        let vals = trace_ray(&mut loaded_local, &ray, status, &sp, &opts, false);
+                        let vals = trace_ray_with_diagnostics(
+                            &mut loaded_local,
+                            &ray,
+                            status,
+                            &sp,
+                            &opts,
+                            nextra,
+                        );
                         (i, vals)
                     })
                     .collect();
@@ -240,17 +250,17 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                     let mut img = Image {
                         nx: nro,
                         ny: nphi,
-                        nvals,
+                        nvals: channels,
                         nu: freq_grid[k],
                         ab: vec![[0.0; 2]; npix],
-                        ivals: vec![0.0f32; npix * nvals],
+                        ivals: vec![0.0f32; npix * channels],
                     };
                     for (i, p) in args.pixels.iter().enumerate() {
                         img.ab[i] = [p.alpha as f32, p.beta as f32];
                     }
                     for (i, vals) in &results {
-                        for q in 0..nvals {
-                            img.ivals[i * nvals + q] = vals[k * nvals + q] as f32;
+                        for q in 0..channels {
+                            img.ivals[i * channels + q] = vals[k * channels + q] as f32;
                         }
                     }
                     images.push(img);
