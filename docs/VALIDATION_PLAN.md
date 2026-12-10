@@ -58,7 +58,7 @@ defect.
 | FFJET (`POLSYNCHPL`, 100×100, 4 Stokes) | Σ|ΔI|/Σ|I| | 1e-2 | **3.91e-5** |
 | SPHACC (`SYNCHTHAV`, 10000 rays, 25 ν) | Σ|ΔI|/Σ|I| | 1e-1 | **1.49e-4** image, **5.12e-4** spectrum |
 | POWERLAW (`POLSYNCHTH`, 200×200, 4 Stokes) | Σ|ΔI|/Σ|I| | 2e-2 | **2.06e-7** |
-| HARM (150×150, Stokes I) | Σ|ΔI|/Σ|I| | 1e-2 | **5.99e-4** (see §3.1) |
+| HARM (150×150, Stokes I) | Σ|ΔI|/Σ|I| | 1e-2 | **5.51e-4** (see §3.1) |
 | SARIAF (`POLSYNCHTH`, 100×100, Stokes I) | Σ|ΔI|/Σ|I| | 1e-2 | **2.36e-6** (see §3.2) |
 
 ## 3. Transfer integration: the `radtrans_aux` interpolation quirk
@@ -113,7 +113,7 @@ For the 3×3 SARIAF deck specified in §3.2, set `nvals=4` and run the two LSODA
 
 The shipped HARM deck selects polarized thermal synchrotron coefficients and requests `nvals=1`. In `grtrans_driver.f90` the camera's `nvals` sets the transfer equation count. This run integrates `dI/ds = jI − αI I`. With `nvals=4` the same emission model supplies the polarized system.
 
-Earlier Rust versions integrated the four-equation system for both settings. This caused a 4.8% normalized error in the 150×150 intensity image. With native LSODA and corrected dispatch the error is **5.99e-4** against the original 1% criterion. On one-based pixel 5775 of the shipped deck, the scalar DELO and formal measurements agreed with Fortran to 9.1e-7 relative and native scalar LSODA to 2.1e-5. The reference image regression enforces the upstream threshold.
+Earlier Rust versions integrated the four-equation system for both settings. This caused a 4.8% normalized error in the 150×150 intensity image. With native LSODA, corrected dispatch and double-precision snapshot vectors through the coordinate transform, the error is **5.51e-4** against the original 1% criterion. On one-based pixel 5775 of the shipped deck, the scalar DELO and formal measurements agreed with Fortran to 9.1e-7 relative and native scalar LSODA to 2.1e-5. The reference image regression enforces the upstream threshold.
 
 ## 4. Upstream nondeterminism resolved deterministically
 

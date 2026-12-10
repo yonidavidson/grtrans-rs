@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from camera_fixture import ROOT, write_camera
 
 sys.path.insert(0, str(ROOT / "tests/python"))
-from test_harm_moving import options, write_sequence
+from test_harm_moving import options, pack_sequence, write_sequence
 
 
 def main():
@@ -16,11 +16,16 @@ def main():
     parser.add_argument(
         "--out", type=Path, default=ROOT / "reference/fixtures/fortran/harm_moving.txt"
     )
+    parser.add_argument("--packed", action="store_true", help="use a separate grid header and wrapped polar columns")
     args = parser.parse_args()
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
         write_sequence(ROOT, work)
-        write_camera(args.grtrans, work, options(), args.out)
+        opts = options()
+        if args.packed:
+            pack_sequence(work)
+            opts["fhfile"] = "grid.head"
+        write_camera(args.grtrans, work, opts, args.out)
 
 
 if __name__ == "__main__":
