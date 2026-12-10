@@ -157,6 +157,7 @@ DIRECT_CHECKS = {
          "trilininterp dtrilininterp quadlininterp dquadlininterp", "crates/grtrans-core/tests/interpolation_kernels.rs"),
     ],
     "fluid_model_harmpi.f90": [
+        ("findx2harmpi findx2harmpi_array transformbl2mksh umksh2uks", "crates/grtrans-physics/tests/harmpi_coordinates.rs"),
         ("read_harmpi_data_header", "crates/grtrans-physics/tests/harmpi_header.rs"),
         ("read_harmpi_grid_file", "crates/grtrans-physics/tests/harmpi_grid.rs"),
     ],
