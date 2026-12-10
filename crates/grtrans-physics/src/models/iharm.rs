@@ -38,6 +38,13 @@ pub struct GridPoint {
     pub phi: f32,
 }
 
+/// One element of the legacy array overload of findx2iharm. The array
+/// uses a single slope (the first row's) and the shifted [-1, 1] convention.
+pub fn shifted_polar_residual(x2: f64, theta: f64, slope: f64) -> f64 {
+    let angle = PI * (1.0 + x2);
+    theta - (PI / 2.0 * (1.0 + x2) + (1.0 - slope) / 2.0 * angle.sin())
+}
+
 impl Header {
     pub fn read(reader: &mut impl BufRead) -> Result<Self, String> {
         let mut h = [f64::NAN; 200];
@@ -127,10 +134,15 @@ impl Header {
         Ok(cells)
     }
 
-    fn theta(&self, x1: f64, x2: f64) -> f64 {
+    /// Polar angle at grid coordinates, using the metric selected by the header.
+    pub fn theta(&self, x1: f64, x2: f64) -> f64 {
         if !self.mmks {
             return PI * x2 + (1.0 - self.slope) / 2.0 * (2.0 * PI * x2).sin();
         }
+        self.mmks_theta(x1, x2)
+    }
+
+    fn mmks_theta(&self, x1: f64, x2: f64) -> f64 {
         // calcthmmks uses default REAL for theta_g, theta_j, D, and its inputs.
         let x = x2 as f32;
         let (xt, power) = (self.xt as f32, self.power as f32);
@@ -146,36 +158,62 @@ impl Header {
                     * f64::from(jet - geo)) as f32,
         )
     }
-    fn bl_vector(&self, vals: &[f32], x1: f32, x2: f32, r: f32) -> FourVector {
-        let (x, y) = (f64::from(x1), f64::from(x2));
-        let (dr, dth1, dth2) = if self.mmks {
-            // The upstream finite-difference increments vanish at zero. Use
-            // a finite centered increment on that coordinate.
-            let dx = if x == 0.0 { 1e-4 } else { 1e-4 * x };
-            let dy = if y == 0.0 { 1e-6 } else { 1e-6 * y };
-            (
-                x.exp(),
-                f64::from(
-                    (self.theta(x + dx / 2.0, y) as f32) - (self.theta(x - dx / 2.0, y) as f32),
-                ) / dx,
-                f64::from(
-                    (self.theta(x, y + dy / 2.0) as f32) - (self.theta(x, y - dy / 2.0) as f32),
-                ) / dy,
-            )
+    /// Residual used by findx2mksh or findx2mmks for the active metric.
+    pub fn polar_residual(&self, x1: f64, x2: f64, theta: f64) -> f64 {
+        theta - self.theta(x1, x2)
+    }
+
+    /// Map radius, polar angle and azimuth into the header's grid coordinates.
+    /// Angles beyond the representable bracket use the nearest boundary.
+    pub fn grid_coordinates(&self, r: f32, theta: f32, phi: f32) -> [f32; 3] {
+        let x1 = r.ln();
+        let left = if self.mmks { -1.0 } else { 0.0 };
+        let residual = |y| self.polar_residual(f64::from(x1), y, f64::from(theta));
+        let x2 = if residual(left) <= 0.0 {
+            left
+        } else if residual(1.0) >= 0.0 {
+            1.0
         } else {
-            (
-                f64::from(r),
-                0.0,
-                f64::from((PI * (1.0 + (1.0 - self.slope) * (2.0 * PI * y).cos())) as f32),
-            )
+            zbrent(residual, left, 1.0, 1e-6)
         };
-        let vector = FourVector::flat([
-            f64::from(vals[0]),
-            dr * f64::from(vals[1]),
-            dth1 * f64::from(vals[1]) + dth2 * f64::from(vals[2]),
-            f64::from(vals[3]),
-        ]);
-        uks2ubl(&vector, f64::from(r), f64::from(self.spin))
+        [x1, x2 as f32, phi]
+    }
+
+    /// Transform MKS four-vector components into Kerr–Schild components.
+    pub fn mks_vector_to_ks(&self, v: [f64; 4], r: f32, x2: f32) -> [f64; 4] {
+        let derivative =
+            (PI * (1.0 + (1.0 - self.slope) * (2.0 * PI * f64::from(x2)).cos())) as f32;
+        [
+            v[0],
+            f64::from(r) * v[1],
+            f64::from(derivative) * v[2],
+            v[3],
+        ]
+    }
+
+    /// Transform MMKS four-vector components into Kerr–Schild components.
+    /// The original centered differences become 0/0 on a zero grid coordinate.
+    /// At zero, use the nominal increment for that axis.
+    pub fn mmks_vector_to_ks(&self, v: [f64; 4], x1: f64, x2: f64) -> [f64; 4] {
+        let dx = if x1 == 0.0 { 1e-4 } else { 1e-4 * x1 };
+        let dy = if x2 == 0.0 { 1e-6 } else { 1e-6 * x2 };
+        let dth1 = f64::from(
+            self.mmks_theta(x1 + dx / 2.0, x2) as f32 - self.mmks_theta(x1 - dx / 2.0, x2) as f32,
+        ) / dx;
+        let dth2 = f64::from(
+            self.mmks_theta(x1, x2 + dy / 2.0) as f32 - self.mmks_theta(x1, x2 - dy / 2.0) as f32,
+        ) / dy;
+        [v[0], x1.exp() * v[1], dth1 * v[1] + dth2 * v[2], v[3]]
+    }
+
+    fn bl_vector(&self, vals: &[f32], x1: f32, x2: f32, r: f32) -> FourVector {
+        let v = std::array::from_fn(|i| f64::from(vals[i]));
+        let ks = if self.mmks {
+            self.mmks_vector_to_ks(v, f64::from(x1), f64::from(x2))
+        } else {
+            self.mks_vector_to_ks(v, r, x2)
+        };
+        uks2ubl(&FourVector::flat(ks), f64::from(r), f64::from(self.spin))
     }
 }
 
@@ -314,22 +352,10 @@ impl Series {
                 self.window.for_point(p, a, t, 0.0)
             });
             let (r, theta) = (p.data[1] as f32, p.data[2] as f32);
-            let x1 = r.ln();
-            let map = |y| h.theta(f64::from(x1), y);
-            let left = if h.mmks { -1.0 } else { 0.0 };
-            // The cast of a near-pole angle to f32 can put the target just
-            // outside the bracket. Use the corresponding boundary cell.
-            let target = f64::from(theta);
-            let x2 = if target <= map(left) {
-                left
-            } else if target >= map(1.0) {
-                1.0
-            } else {
-                zbrent(|y| target - map(y), left, 1.0, 1e-6)
-            } as f32;
             let phi = (bl2ks_phi(f64::from(r), f64::from(p.data[3] as f32), f64::from(a)) as f32)
                 .rem_euclid(std::f32::consts::TAU);
-            let corner = super::harm_grid::upper_corner(&s.axes, [x1, x2, phi], a);
+            let grid = h.grid_coordinates(r, theta, phi);
+            let corner = super::harm_grid::upper_corner(&s.axes, grid, a);
             let cell = &s.cells[corner.index];
             super::harm_grid::assign(f, i, cell, &corner, r, theta, a);
             if h.electrons {
