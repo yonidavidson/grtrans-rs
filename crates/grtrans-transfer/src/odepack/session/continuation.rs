@@ -96,6 +96,7 @@ impl<const N: usize> OdeSession<N> {
             atol: std::array::from_fn(|i| self.atol[i]),
             method_change: None,
             history_rows: self.history_rows,
+            workspace_limit: self.workspace_limit,
             max_steps: self.max_steps,
             tolerance_scale: self.tolerance_scale,
             time_resolution_warnings: self.time_resolution_warnings,
