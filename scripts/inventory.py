@@ -70,7 +70,7 @@ META = {
     # ---- driver / IO / camera ------------------------------------------------
     "geodesics.f90": ("Geodesic sampling and geokerr orchestration", "per-pixel geokerr call, BL coordinates, wave vectors, formatted ray input and interpolation", "grtrans-geodesics::rays and tabulated", "class_four_vector, interpolate, kerr, geokerr_wrapper.f"),
     "class_geokerr.f90": ("geokerr f2py wrapper object", "state for f2py driver", "grtrans-python wheel: geokerr.class_geokerr", "geokerr_wrapper.f"),
-    "camera.f90": ("Camera/pixel geometry", "polar (nrotype=1) and Cartesian (nrotype=2) pixel grids", "grtrans-geodesics::camera", "fits.f90"),
+    "camera.f90": ("Camera storage and output", "allocation, pixel writes, release, binary and FITS frame writers", "grtrans::camera", "fits.f90"),
     "read_inputs.f90": ("Input namelist parsing", "84 fields across six namelists, numeric sections and fixed-width character substrings", "grtrans::inputs", "-"),
     "grtrans_driver.f90": ("Per-ray driver: fluid, emissivity, transfer, output", "invariant scaling j*g^2, K/g; optical depth; LSODA/delo/formal dispatch; debug quantities", "grtrans-driver (crate `grtrans`)", "all of the above"),
     "pgrtrans.f90": ("f2py entry point / run orchestration", "loops over mu, calls grtrans_driver with OpenMP", "grtrans-python", "grtrans_driver"),
@@ -136,6 +136,7 @@ def read_sources(up: Path, commit: str) -> dict[str, str]:
 # These names have individual comparisons against the original procedures.
 # Add entries with their evidence when an individual check is reconciled.
 DIRECT_CHECKS = {
+    "camera.f90": [("initialize_raytrace_camera save_raytrace_camera_pixel del_raytrace_camera write_raytrace_camera kwrite_raytrace_camera", "crates/grtrans/tests/camera_storage.rs")],
     "fluid_model_powerlaw.f90": [("init_powerlaw powerlaw_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid_model_sphacc.f90": [("init_sphacc sphacc_vals sphacc_vals%temper sphacc_vals%vel", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid_model_toy.f90": [("init_toy toy_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],

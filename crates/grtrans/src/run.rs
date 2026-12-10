@@ -157,7 +157,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     };
     let (nro, nphi, nup) = (dimension(nx)?, dimension(ny)?, dimension(steps)?);
     let pixel_count = nx.checked_mul(ny).ok_or("camera pixel count overflows")?;
-    let npix = usize::try_from(pixel_count).map_err(|_| "camera pixel count overflows")?;
+    usize::try_from(pixel_count).map_err(|_| "camera pixel count overflows")?;
     let nvals = inp.nvals as usize;
     let nextra = crate::diagnostics::count(inp.extra == 1, nup);
     let channels = nvals + nextra;
@@ -339,14 +339,8 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                 }
 
                 for k in 0..freq_grid.len() {
-                    let mut img = Image {
-                        nx: nro,
-                        ny: nphi,
-                        nvals: channels,
-                        nu: freq_grid[k],
-                        ab: vec![[0.0; 2]; npix],
-                        ivals: vec![0.0f32; npix * channels],
-                    };
+                    let mut img = Image::camera(nro, nphi, nvals, nextra, freq_grid[k])
+                        .map_err(|e| e.to_string())?;
                     for (i, p) in args.pixels.iter().enumerate() {
                         img.ab[i] = [p.alpha as f32, p.beta as f32];
                     }
@@ -395,35 +389,15 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
 /// (`kwrite_raytrace_camera`, cflag=0): Fortran unformatted records
 /// `nx,ny,nvals`; `nkey`; one record per key; `ab`; `ivals`.
 pub fn write_binary(images: &[Image], path: &Path) -> std::io::Result<()> {
-    let mut f = std::fs::File::create(path)?;
-    for img in images {
-        let mut w = |bytes: &[u8]| -> std::io::Result<()> {
-            f.write_all(&(bytes.len() as i32).to_le_bytes())?;
-            f.write_all(bytes)?;
-            f.write_all(&(bytes.len() as i32).to_le_bytes())?;
-            Ok(())
-        };
-        let mut rec = Vec::new();
-        for v in [img.nx as i32, img.ny as i32, img.nvals as i32] {
-            rec.extend_from_slice(&v.to_le_bytes());
-        }
-        w(&rec)?;
-        // pgrtrans passes NX, NY and the per-camera frequency as default REAL.
-        w(&3i32.to_le_bytes())?;
-        for value in [img.nx as f32, img.ny as f32, img.nu as f32] {
-            w(&value.to_le_bytes())?;
-        }
-        let mut ab = Vec::with_capacity(img.ab.len() * 8);
-        for p in &img.ab {
-            ab.extend_from_slice(&p[0].to_le_bytes());
-            ab.extend_from_slice(&p[1].to_le_bytes());
-        }
-        w(&ab)?;
-        let mut iv = Vec::with_capacity(img.ivals.len() * 4);
-        for v in &img.ivals {
-            iv.extend_from_slice(&v.to_le_bytes());
-        }
-        w(&iv)?;
+    let mut f = std::io::BufWriter::new(std::fs::File::create(path)?);
+    for image in images {
+        crate::camera::write_raytrace_camera(
+            &mut f,
+            image,
+            crate::camera::CameraFormat::Binary,
+            false,
+            &crate::camera::standard_keywords(image),
+        )?;
     }
-    Ok(())
+    f.flush()
 }
