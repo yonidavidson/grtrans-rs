@@ -1,4 +1,5 @@
 //! DLSODI for linearly implicit systems A(t,y) y' = g(t,y).
+use super::block::Blocks;
 use super::{
     BandMatrix, Chord, Factorization, Method, OdeSession, Options, SolverError, StepProblem,
     Stepper, Strategy, Task,
@@ -31,15 +32,46 @@ impl From<ResidualError> for SolverError {
 /// Matrix passed to the ADDA and JAC callbacks. Coordinates use zero-based
 /// mathematical row and column indices in both dense and compact band storage.
 pub struct ImplicitMatrix<const N: usize>(Storage<N>);
+#[derive(Clone, Copy)]
+enum Layout {
+    Dense,
+    Band(usize, usize),
+    Block(usize),
+}
+impl Layout {
+    fn group_width(self, n: usize) -> usize {
+        match self {
+            Self::Dense => n,
+            Self::Band(l, u) => (l + u + 1).min(n),
+            Self::Block(m) => 3 * m,
+        }
+    }
+    fn rows(self, col: usize, n: usize) -> std::ops::Range<usize> {
+        match self {
+            Self::Dense => 0..n,
+            Self::Band(l, u) => col.saturating_sub(u)..(col + l + 1).min(n),
+            Self::Block(m) => {
+                let k = col / m;
+                let nb = n / m;
+                let lo = if k == 2 { 0 } else { k.saturating_sub(1) };
+                let hi = if k == nb - 3 { nb } else { (k + 2).min(nb) };
+                lo * m..hi * m
+            }
+        }
+    }
+}
+
 enum Storage<const N: usize> {
     Dense(Box<[[f64; N]; N]>),
     Band(BandMatrix),
+    Block(Blocks),
 }
 impl<const N: usize> ImplicitMatrix<N> {
-    fn zero(widths: Option<(usize, usize)>) -> Self {
-        Self(match widths {
-            Some((lower, upper)) => Storage::Band(BandMatrix::new(N, lower, upper)),
-            None => Storage::Dense(Box::new([[0.; N]; N])),
+    fn zero(layout: Layout) -> Self {
+        Self(match layout {
+            Layout::Band(lower, upper) => Storage::Band(BandMatrix::new(N, lower, upper)),
+            Layout::Block(m) => Storage::Block(Blocks::new(N, m)),
+            Layout::Dense => Storage::Dense(Box::new([[0.; N]; N])),
         })
     }
 
@@ -47,6 +79,7 @@ impl<const N: usize> ImplicitMatrix<N> {
         match &mut self.0 {
             Storage::Dense(a) => a[row][col] += value,
             Storage::Band(a) => a.add(row, col, value),
+            Storage::Block(a) => a.add(row, col, value),
         }
     }
 
@@ -57,6 +90,7 @@ impl<const N: usize> ImplicitMatrix<N> {
                     *v *= factor;
                 }
             }
+            Storage::Block(a) => a.scale(factor),
             Storage::Band(a) => {
                 for v in &mut a.data {
                     *v *= factor;
@@ -67,8 +101,9 @@ impl<const N: usize> ImplicitMatrix<N> {
 
     fn factor(self) -> Option<Factorization<N>> {
         match self.0 {
-            Storage::Dense(a) => Chord::factor(*a).map(|lu| Factorization::Dense(Box::new(lu))),
+            Storage::Dense(a) => Chord::factor(*a).map(Factorization::Dense),
             Storage::Band(a) => a.factor().map(Factorization::Band),
+            Storage::Block(a) => a.factor().map(Factorization::Block),
         }
     }
 }
@@ -91,6 +126,7 @@ pub type ResidualJacobian<'a, const N: usize> =
 
 #[derive(Clone, Copy)]
 struct Equations<'a, const N: usize> {
+    layout: Layout,
     system: &'a dyn ImplicitSystem<N>,
     jacobian: Option<&'a ResidualJacobian<'a, N>>,
 }
@@ -108,16 +144,11 @@ impl<const N: usize> Equations<'_, N> {
         self.system.residual(t, y, s, purpose).map_err(Into::into)
     }
 
-    fn initial(
-        &self,
-        t: f64,
-        y: &[f64; N],
-        widths: Option<(usize, usize)>,
-    ) -> Result<[f64; N], SolverError> {
+    fn initial(&self, t: f64, y: &[f64; N]) -> Result<[f64; N], SolverError> {
         let mut rhs = self
             .system
             .residual(t, y, &[0.; N], ResidualPurpose::Full)?;
-        let mut matrix = ImplicitMatrix::zero(widths);
+        let mut matrix = ImplicitMatrix::zero(self.layout);
         self.system.add_mass(t, y, &mut matrix);
         matrix
             .factor()
@@ -137,7 +168,7 @@ impl<const N: usize> Equations<'_, N> {
         let y = state.history[0];
         let t = state.time;
         state.jac_calls += 1;
-        let mut p = ImplicitMatrix::zero(state.bandwidth);
+        let mut p = ImplicitMatrix::zero(self.layout);
         let rhs = if let Some(jac) = self.jacobian {
             let rhs = self.residual(
                 t,
@@ -160,8 +191,7 @@ impl<const N: usize> Equations<'_, N> {
             let delta = std::array::from_fn::<_, N, _>(|j| {
                 (f64::EPSILON.sqrt() * y[j].abs()).max(0.01 / weights[j])
             });
-            let (lower, upper) = state.bandwidth.unwrap_or((N - 1, N - 1));
-            let width = state.bandwidth.map_or(N, |(l, u)| (l + u + 1).min(N));
+            let width = self.layout.group_width(N);
             for first in 0..width {
                 let mut next = y;
                 for j in (first..N).step_by(width) {
@@ -175,7 +205,7 @@ impl<const N: usize> Equations<'_, N> {
                     &mut state.rhs_calls,
                 )?;
                 for j in (first..N).step_by(width) {
-                    for i in j.saturating_sub(upper)..=(j + lower).min(N - 1) {
+                    for i in self.layout.rows(j, N) {
                         p.add(i, j, (shifted[i] - base[i]) * (-hl / delta[j]));
                     }
                 }
@@ -299,12 +329,46 @@ impl<'a, const N: usize> Lsodi<'a, N> {
         options: Options,
         method: Method,
     ) -> Result<Self, SolverError> {
-        let equations = Equations { system, jacobian };
+        let layout = options
+            .bandwidth
+            .map_or(Layout::Dense, |(l, u)| Layout::Band(l, u));
+        Self::initialize(
+            layout,
+            system,
+            jacobian,
+            start,
+            y,
+            derivative,
+            first_target,
+            rtol,
+            atol,
+            options,
+            method,
+        )
+    }
+    fn initialize(
+        layout: Layout,
+        system: &'a dyn ImplicitSystem<N>,
+        jacobian: Option<&'a ResidualJacobian<'a, N>>,
+        start: f64,
+        y: [f64; N],
+        derivative: Option<[f64; N]>,
+        first_target: f64,
+        rtol: [f64; N],
+        atol: [f64; N],
+        options: Options,
+        method: Method,
+    ) -> Result<Self, SolverError> {
+        let equations = Equations {
+            system,
+            jacobian,
+            layout,
+        };
         let mut solver = OdeSession::initialize(
             || match derivative {
                 Some(d) if d.iter().all(|v| v.is_finite()) => Ok(d),
                 Some(_) => Err(SolverError::InvalidInput),
-                None => equations.initial(start, &y, options.bandwidth),
+                None => equations.initial(start, &y),
             },
             start,
             y,
@@ -323,4 +387,43 @@ impl<'a, const N: usize> Lsodi<'a, N> {
     pub fn advance(&mut self, target: f64, task: Task) -> Result<(f64, [f64; N]), SolverError> {
         self.solver.advance_problem(&self.equations, target, task)
     }
+}
+
+/// DLSOIBT for a block-tridiagonal mass matrix and residual Jacobian. At
+/// least four equal-size blocks are required. The first and last block rows
+/// can couple to the next two blocks as in the original PA/PB/PC arrays.
+pub fn dlsoibt<'a, const N: usize>(
+    block_size: usize,
+    system: &'a dyn ImplicitSystem<N>,
+    jacobian: Option<&'a ResidualJacobian<'a, N>>,
+    start: f64,
+    y: [f64; N],
+    derivative: Option<[f64; N]>,
+    first_target: f64,
+    rtol: [f64; N],
+    atol: [f64; N],
+    options: Options,
+    method: Method,
+) -> Result<Lsodi<'a, N>, SolverError> {
+    if block_size == 0
+        || !N.is_multiple_of(block_size)
+        || N / block_size < 4
+        || block_size.checked_mul(N).is_none()
+        || options.bandwidth.is_some()
+    {
+        return Err(SolverError::InvalidInput);
+    }
+    Lsodi::initialize(
+        Layout::Block(block_size),
+        system,
+        jacobian,
+        start,
+        y,
+        derivative,
+        first_target,
+        rtol,
+        atol,
+        options,
+        method,
+    )
 }

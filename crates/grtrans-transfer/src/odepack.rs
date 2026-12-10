@@ -6,10 +6,12 @@
 use std::sync::OnceLock;
 
 mod band;
+mod block;
 mod implicit;
 pub use band::BandMatrix;
 pub use implicit::{
-    ImplicitMatrix, ImplicitSystem, Lsodi, ResidualError, ResidualJacobian, ResidualPurpose,
+    dlsoibt, ImplicitMatrix, ImplicitSystem, Lsodi, ResidualError, ResidualJacobian,
+    ResidualPurpose,
 };
 mod session;
 pub use session::{dlsode, Lsoda, Lsodar, OdeSession, Options, RootOutput, SolverError, Task};
@@ -158,55 +160,56 @@ fn norm<const N: usize>(vector: &[f64; N], weights: &[f64; N]) -> f64 {
 
 // DGEFA and DGESL, dense LINPACK pivoting and forward/back substitution.
 #[derive(Clone)]
-struct Chord<const N: usize> {
-    lu: [[f64; N]; N],
-    pivot: [usize; N],
+struct Chord {
+    lu: Vec<f64>,
+    pivot: Vec<usize>,
 }
 
-impl<const N: usize> Chord<N> {
-    fn factor(mut lu: [[f64; N]; N]) -> Option<Self> {
-        let mut pivot = [0; N];
-        for k in 0..N {
+impl Chord {
+    fn factor<const N: usize>(matrix: [[f64; N]; N]) -> Option<Self> {
+        Self::factor_rows(N, matrix.into_iter().flatten().collect())
+    }
+    fn factor_rows(n: usize, mut lu: Vec<f64>) -> Option<Self> {
+        let mut pivot = vec![0; n];
+        for k in 0..n {
             let mut p = k;
-            for i in k + 1..N {
-                if lu[i][k].abs() > lu[p][k].abs() {
+            for i in k + 1..n {
+                if lu[i * n + k].abs() > lu[p * n + k].abs() {
                     p = i;
                 }
             }
             pivot[k] = p;
-            if lu[p][k] == 0.0 {
+            let diagonal = lu[p * n + k];
+            if diagonal == 0. {
                 return None;
             }
-            let v = lu[p][k];
-            lu[p][k] = lu[k][k];
-            lu[k][k] = v;
-            let scale = -1.0 / v;
-            for row in &mut lu[k + 1..] {
-                row[k] *= scale;
+            lu.swap(p * n + k, k * n + k);
+            let scale = -1. / diagonal;
+            for i in k + 1..n {
+                lu[i * n + k] *= scale;
             }
-            for j in k + 1..N {
-                let v = lu[p][j];
-                lu[p][j] = lu[k][j];
-                lu[k][j] = v;
-                for row in &mut lu[k + 1..] {
-                    row[j] += v * row[k];
+            for j in k + 1..n {
+                lu.swap(p * n + j, k * n + j);
+                let value = lu[k * n + j];
+                for i in k + 1..n {
+                    lu[i * n + j] += value * lu[i * n + k];
                 }
             }
         }
         Some(Self { lu, pivot })
     }
-
-    fn solve(&self, b: &mut [f64; N]) {
-        for k in 0..N - 1 {
+    fn solve(&self, b: &mut [f64]) {
+        let n = self.pivot.len();
+        for k in 0..n - 1 {
             b.swap(k, self.pivot[k]);
-            for i in k + 1..N {
-                b[i] += b[k] * self.lu[i][k];
+            for i in k + 1..n {
+                b[i] += b[k] * self.lu[i * n + k];
             }
         }
-        for k in (0..N).rev() {
-            b[k] /= self.lu[k][k];
+        for k in (0..n).rev() {
+            b[k] /= self.lu[k * n + k];
             for i in 0..k {
-                b[i] -= b[k] * self.lu[i][k];
+                b[i] -= b[k] * self.lu[i * n + k];
             }
         }
     }
@@ -214,7 +217,8 @@ impl<const N: usize> Chord<N> {
 
 #[derive(Clone)]
 enum Factorization<const N: usize> {
-    Dense(Box<Chord<N>>),
+    Dense(Chord),
+    Block(block::BlockLu),
     Band(band::BandLu),
     Diagonal { inverse: [f64; N], previous_hl: f64 },
 }
@@ -223,6 +227,7 @@ impl<const N: usize> Factorization<N> {
         match self {
             Self::Dense(lu) => lu.solve(b),
             Self::Band(lu) => lu.solve(b),
+            Self::Block(lu) => lu.solve(b),
             Self::Diagonal {
                 inverse,
                 previous_hl,
@@ -502,7 +507,7 @@ impl<const N: usize> Stepper<N> {
             row[r] += 1.0;
         }
         self.pdnorm = max / hl.abs();
-        self.chord = Chord::factor(jac).map(|lu| Factorization::Dense(Box::new(lu)));
+        self.chord = Chord::factor(jac).map(Factorization::Dense);
     }
 
     fn correct(
