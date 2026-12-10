@@ -69,7 +69,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
     if (volume
         || matches!(
             inp.fname.as_str(),
-            "HARM" | "HARM3D" | "IHARM" | "MB09" | "HARMPI" | "KORAL" | "KORALNTH"
+            "HARM" | "HARM3D" | "IHARM" | "MB09" | "THICKDISK" | "HARMPI" | "KORAL" | "KORALNTH"
         ))
         && (i32::try_from(inp.findf).is_err() || i32::try_from(inp.fnt).is_err())
     {
@@ -334,6 +334,9 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                 let dt = inp.dt as f32;
                 match &mut loaded.state {
                     ModelState::Harmpi(window) => {
+                        std::sync::Arc::make_mut(window).advance(inp.dt)?
+                    }
+                    ModelState::Thickdisk(window) => {
                         std::sync::Arc::make_mut(window).advance(inp.dt)?
                     }
                     ModelState::Mb09(window) => std::sync::Arc::make_mut(window).advance(inp.dt)?,

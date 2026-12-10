@@ -1,0 +1,43 @@
+--- a/fluid_model_thickdisk.f90
++++ b/fluid_model_thickdisk.f90
+@@ -402,0 +403 @@
++        lx1=max(1,min(nx1-1,lx1))
+@@ -586 +587 @@
+-   real(kind=8)      :: tcur,mbh,qbh
++   real(kind=8)      :: mbh,qbh
+@@ -904 +904,0 @@
+-            write(6,*) 'data: ',data(vpos,2223), u(2223)%data(1)
+@@ -931 +930,0 @@
+-            write(6,*) 'bks orig: ',bks(449827)%data
+@@ -935,3 +933,0 @@
+-            write(6,*) 'b0: ',b0(449827)
+-            write(6,*) 'b0 uks: ',uks(449827)%data
+-            write(6,*) 'bks: ',bks(449827)%data
+@@ -1286 +1282 @@
+-        real(kind=8) :: tcur, tstep_test
++        real(kind=8) :: tstep_test, dump_time
+@@ -1294,0 +1291 @@
++           dump_time=tcur
+@@ -1296 +1293 @@
+-           if(k.eq.1) t(k)=tcur
++           t(k)=dump_time
+@@ -1371,9 +1368,10 @@
+-           rho_arr(nshift:n*nt)=rho_arr(1:n*nt-nshift)
+-           p_arr(nshift:n*nt)=p_arr(1:n*nt-nshift)
+-           br_arr(nshift:n*nt)=br_arr(1:n*nt-nshift)
+-           bth_arr(nshift:n*nt)=bth_arr(1:n*nt-nshift)
+-           bph_arr(nshift:n*nt)=bph_arr(1:n*nt-nshift)
+-           b0_arr(nshift:n*nt)=b0_arr(1:n*nt-nshift)
+-           vrl_arr(nshift:n*nt)=vrl_arr(1:n*nt-nshift)
+-           vtl_arr(nshift:n*nt)=vtl_arr(1:n*nt-nshift)
+-           vpl_arr(nshift:n*nt)=vpl_arr(1:n*nt-nshift)
++           rho_arr(nshift:n*nt)=rho_arr(1:n*nt-nshift+1)
++           p_arr(nshift:n*nt)=p_arr(1:n*nt-nshift+1)
++           br_arr(nshift:n*nt)=br_arr(1:n*nt-nshift+1)
++           bth_arr(nshift:n*nt)=bth_arr(1:n*nt-nshift+1)
++           bph_arr(nshift:n*nt)=bph_arr(1:n*nt-nshift+1)
++           b0_arr(nshift:n*nt)=b0_arr(1:n*nt-nshift+1)
++           u0_arr(nshift:n*nt)=u0_arr(1:n*nt-nshift+1)
++           vrl_arr(nshift:n*nt)=vrl_arr(1:n*nt-nshift+1)
++           vtl_arr(nshift:n*nt)=vtl_arr(1:n*nt-nshift+1)
++           vpl_arr(nshift:n*nt)=vpl_arr(1:n*nt-nshift+1)

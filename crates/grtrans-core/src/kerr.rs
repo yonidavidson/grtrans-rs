@@ -759,9 +759,16 @@ pub fn rms_vel(a: f64, th: f64, r: f64) -> FourVector {
     fu
 }
 
-// Upstream uses the previous polar cell width at each point and copies the
-// final width to the first point, independently for each azimuth.
-fn angular_weight(r: f64, th: &[f64], a: f64, dph: f64, pos: usize, shape: (usize, usize)) -> f64 {
+/// Kerr area element at a row-major grid position, with uniform azimuth spacing.
+/// The first polar cell uses the last polar width, independently at each azimuth.
+pub fn angular_cell_weight(
+    r: f64,
+    th: &[f64],
+    a: f64,
+    dph: f64,
+    pos: usize,
+    shape: (usize, usize),
+) -> f64 {
     let (ny, nz) = shape;
     let j = pos / nz % ny;
     let last = if j == 0 { pos + (ny - 1) * nz } else { pos };
@@ -793,7 +800,7 @@ pub fn surf_integral(
         for j in 0..nx2 {
             for k in 0..nx3 {
                 let pos = idx(i, j, k);
-                acc += x[pos] * angular_weight(r[pos], th, a, dph, pos, (nx2, nx3));
+                acc += x[pos] * angular_cell_weight(r[pos], th, a, dph, pos, (nx2, nx3));
             }
         }
         s[i] = acc;
@@ -820,7 +827,7 @@ pub fn th_integral(
             let mut acc = 0.0f64;
             for j in 0..nx2 {
                 let pos = idx(i, j, k);
-                acc += x[pos] * angular_weight(r[pos], th, a, dph, pos, (nx2, nx3));
+                acc += x[pos] * angular_cell_weight(r[pos], th, a, dph, pos, (nx2, nx3));
             }
             s[i * nx3 + k] = acc * nx3 as f64;
         }
@@ -843,7 +850,7 @@ pub fn ph_integral(
     for (ij, sum) in sums.iter_mut().enumerate() {
         for k in 0..nz {
             let pos = ij * nz + k;
-            *sum += x[pos] * angular_weight(r[pos], th, a, dph, pos, (ny, nz));
+            *sum += x[pos] * angular_cell_weight(r[pos], th, a, dph, pos, (ny, nz));
         }
         *sum *= ny as f64;
     }

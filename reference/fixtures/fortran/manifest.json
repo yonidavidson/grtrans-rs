@@ -207,6 +207,27 @@
     },
     "test_zroots.txt": {
       "sha256": "2d3ef00ea01ba7a9fa7ead8bad4096409af9278384e27135c65cc6a61329af4e"
+    },
+    "thickdisk_grid_density.txt": {
+      "sha256": "3b87eee39ecf99eb5e35021605845e22c49eaea4aa9ad3e87237f2d9eefe905a"
+    },
+    "thickdisk_grid_powerlaw.txt": {
+      "sha256": "ff06be32e57d158681619552b9c113d5afa814841e92dc4e1cd56d037f8bfd15"
+    },
+    "thickdisk_grid_thermal.txt": {
+      "sha256": "08d75107e27381204e1f2fe81e713ef12bf300b09c40cd3926fc5884e849bcc1"
+    },
+    "thickdisk_mb09_series.txt": {
+      "sha256": "29fcd163994a7d1faf35284b7b320c9a51d3b6ed19be0c3eeed235fefc4a7c63"
+    },
+    "thickdisk_mb09_thermal.txt": {
+      "sha256": "bb22ecc63d42a90a403d70e297630cdb038c166b7bf92be219ae6588d1717d6d"
+    },
+    "thickdisk_profiles_0.txt": {
+      "sha256": "442e0bb48135aef485ce1bad1814a44ec8f5aaaea341b1104bf14917737c5d40"
+    },
+    "thickdisk_profiles_1.txt": {
+      "sha256": "5839cb8ab1c3bf5f07a53e913155fb98fd758e2c9e882989a73cfc42d11ca855"
     }
   }
 }

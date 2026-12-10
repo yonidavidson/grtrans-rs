@@ -81,7 +81,7 @@ Documented upstream quirks reproduced or resolved:
 | `IHARM` | `physics::models::iharm` | tested on generated flat exports | MKS/MMKS, electron entropy and a moving snapshot window. [Reference conventions](#iharm-flat-exports) |
 | `MB09` | `physics::models::mb09` | tested on generated snapshots | [Camera, moving snapshots, jet and wind power](#mb09-snapshots-and-power-profiles) |
 | `HARMPI` | `physics::models::harmpi` | tested on generated snapshots | [Full and compact dumps, MKS/BL3, electron heating and time series](#harmpi-full-and-small-dumps) |
-| `THICKDISK` | — | outstanding | Reader, diagnostics and reference cases are needed. |
+| `THICKDISK` | `physics::models::thickdisk` | tested on generated snapshots | [Field-line dumps, snapshot timing and shell diagnostics](#thickdisk-field-line-dumps) |
 
 ## Transfer
 
@@ -98,7 +98,7 @@ Documented upstream quirks reproduced or resolved:
 | Upstream | Rust item | Status | Notes |
 | --- | --- | --- | --- |
 | `grtrans_driver.f90` | `grtrans::driver` | partial | Single-point and integrated paths include the seven and nineteen optional camera channels, respectively. The formatted [geodesic debug dump](#geodesic-debug-dump) includes 64 records for a valid ray. |
-| `pgrtrans.f90` time loop and `initialize_geo_tabs` | `grtrans::run` | partial | `nt`, `dt` and `nload` tested on both analytic hotspots. HARM, HARM3D, 2D KORAL and KORAL3D roll a window of snapshots and select a past dump for each ray sample. Other file-backed time evolutions remain outstanding. |
+| `pgrtrans.f90` time loop and `initialize_geo_tabs` | `grtrans::run` | partial | `nt`, `dt` and `nload` tested on both analytic hotspots. HARM, HARM3D, 2D KORAL, KORAL3D, IHARM, MB09, HARMPI and THICKDISK roll a snapshot window and select a past dump for each ray sample. |
 | `read_inputs.f90` | `grtrans::cli` (in progress) | partial | namelist parsing |
 | FITS output (`camera.f90` `kwrite_raytrace_camera`, cflag=1) | `grtrans::fits::write_fits` | done | dependency-free writer (2880-byte blocks, big-endian f32); primary + one IMAGE extension per frequency, NX/NY/NU at positional cards 6/7/8 as the upstream Python reader assumes. Validated with astropy + the upstream reader logic on THINDISK (1.14e-7, ab exact) and a structural round-trip test |
 | plain binary output | `grtrans::run::write_binary` | tested | Four-byte little-endian record markers. The CLI writes NX, NY and observing frequency as three single-precision key records per camera. The THINDISK regression reads all 25 frequencies. |
@@ -228,3 +228,15 @@ For thermal emission, `gmin >= 1` selects the gas and magnetic pressure temperat
 Twelve 4×4 camera cases exercise both layouts, both coordinate maps, all four entropy fields and two three-frame sequences. The largest normalized error in a Stokes component was 2.07×10⁻⁶. The largest three-frame error was 1.52×10⁻⁶. Single-frame density and entropy cases with defined vector transforms use the original executable. The remaining cases use a [reference patch](../reference/upstream/harmpi-series.patch) that initializes the pressure floor and BL3 differentiation radius, bounds the radial lookup and corrects the rolling velocity, entropy and field copies. Without the pressure fix the original full-dump thermal image depends on uninitialized memory. Published HARMPI dumps remain unverified.
 
 The [camera generator](../reference/upstream/regenerate_harmpi.py) selects the appropriate executable per case. Build c76cb11 both with and without the reference patch, then run `python reference/upstream/regenerate_harmpi.py ORIGINAL_GRTRANS PATCHED_GRTRANS --out /tmp/harmpi-reference` with NumPy and Astropy. The [original grid driver](../reference/fortran/test_harmpi_bl3_grid.f90) regenerates the BL3 coordinate and Jacobian table used to construct the synthetic data.
+
+### THICKDISK field-line dumps
+
+Set `fname="THICKDISK"`, `fgfile` to the grid and `fdfile` to the dump prefix. Snapshot 40 is `<fdfile>0040.bin`. The field-line file has a 30-number ASCII header followed by little-endian float32 cells. The regular grid has a similar header followed by float64 cells. The original also accepts a sequential-record grid named `thickdisk7grid.bin`. Rust detects that layout by its first record and accepts either byte order for the grid. Radius varies fastest in both layouts. The calculation uses the modified polar map, the radius break selected by the outer radius and the original azimuth edge treatment. `fjonfix=1` applies the original magnetization-dependent density and pressure floor.
+
+On a generated 14×16×8 grid, normalized per-Stokes errors in the single-frame thermal images were below 8.3×10⁻⁷, with and without the density-floor switch. A three-frame sequence with changing velocities and fractional observer steps agreed within 3.3×10⁻⁶. The polarized power-law test uses the formal integrator and agreed within 6.3×10⁻⁵. Its weakest agreement was in Stokes U. The same case with unpatched Fortran DELO produced non-finite values. Each error sums absolute pixel differences and divides by the reference component's absolute pixel sum.
+
+The wheel function `grtrans_python.thickdisk_diagnostics(grid, dump_prefix, index, spin, jonfix=True, magnetic=False)` returns a dictionary of 28 radial profiles and 13 arrays indexed by radius and polar angle. Names follow the Fortran routines. Examples include `mdot` (accretion rate), `thetad` (disk thickness), `jet_power` and `wind_power`. Set `magnetic=True` for the magnetization selection or use the default enthalpy and outflow selection. All 41 quantities are tested using both selections. The maximum summed absolute difference normalized by the reference quantity was 3.2×10⁻⁹. A shell with no selected outflow has undefined mean outflow velocity and returns NaN.
+
+The [reference patch](../reference/upstream/thickdisk-series.patch) removes unconditional debug reads at cells 2,223 and 449,827, bounds the radial index, takes the time from each dump header, and corrects rolling array lengths and velocity history. It makes the small-grid and time-series comparisons reproducible. The earlier HARM family of readers uses its own time conventions.
+
+Build c76cb11 with the patch and link the [profile driver](../reference/upstream/thickdisk_profiles.f90) to that build. With NumPy and Astropy installed, `python reference/upstream/regenerate_thickdisk.py PATCHED_GRTRANS PROFILE_DRIVER --out /tmp/thickdisk-reference` writes the reference images and profiles. These comparisons cover the binary formats used by the active camera entry point. The alternate formatted source branches and original research dumps remain unverified.
