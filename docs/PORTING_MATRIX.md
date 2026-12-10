@@ -898,6 +898,14 @@ The unmodified native drivers supplied 2,464 reference returns on 8 and 12 equat
 
 Link the driver below with unmodified `odepack_aux.o` and OpenMP, then run it in the fixture directory to regenerate both fixtures. [Fortran driver](../reference/upstream/implicit_initial_mass.f90) · [Failure outputs](../reference/fixtures/fortran/implicit_initial_mass.txt) · [Successful solves](../reference/fixtures/fortran/implicit_initial_solutions.txt) · [Rust regression](../crates/grtrans-transfer/tests/fixed_initial_derivative.rs)
 
+### Standalone blackbody and density coefficients
+
+`grtrans_physics::emissivity` exposes `rhoemis`, `bbemis`, `fbbemis` and `fbbpolemis`. Each accepts a batch of samples and writes all eleven transport coefficients per sample. For density emission the intensity coefficient equals density times redshift. For an unpolarized blackbody it equals the Planck intensity. The color-corrected variant evaluates the Planck intensity at the scaled temperature and applies the inverse fourth power of the color factor. The polarized variant also interpolates the angular intensity and fractional linear polarization from the supplied Chandrasekhar table or the bundled table. Both the standalone and camera paths expose the upstream assignment of 1.8 to the caller’s polarized color factor.
+
+The same driver compiled against `emis.f90` and `emis_old.f90` produced identical files. The 180 samples cover three input color factors, signed density and redshift, zero temperature, the Rayleigh–Jeans switch and the high-frequency tail. Starting the output buffer with a nonzero sentinel tests all eleven assignments. Rust matched all 1,980 coefficients on x86-64 Linux, including the classification of undefined inputs. The fixture tests the standalone color-corrected blackbody function in both Fortran modules. The native camera dispatch at c76cb11 contains no EFBB branch. Rust continues to provide its FBB camera mode.
+
+To regenerate, compile and link the driver against the active GRTRANS library and run beside its `ch24_vals.txt`. For the historical comparison, compile `emis_old.f90` in a separate module directory and link its object in place of `emis.o`. Both runs write `blackbody_coefficients.txt`. [Native driver](../reference/upstream/blackbody_coefficients.f90) · [Reference values](../reference/fixtures/fortran/blackbody_coefficients.txt) · [Rust regression](../crates/grtrans-physics/tests/blackbody_coefficients.rs)
+
 ### Standalone analytic plasma profiles
 
 The two native drivers sample local quantities before ray tracing or radiative transfer. Rust matched every finite value from the bounds-checked x86-64 GNU Fortran build and reproduced every native NaN. The maximum scaled difference from a second build using the existing camera-library objects was 1.39×10⁻⁷. The Rust tests allow 4×10⁻⁷ for POWERLAW and SARIAF, 3×10⁻⁷ for SPHACC, and 3×10⁻¹⁴ for TOY, using |Rust − Fortran| / max(1, |Fortran|).
