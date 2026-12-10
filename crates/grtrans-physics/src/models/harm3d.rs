@@ -1,4 +1,5 @@
-//! HARM3D snapshot reader for the Chris White binary layout in c76cb11.
+//! HARM3D snapshot reader for the Chris White binary and formatted layouts in c76cb11.
+mod input;
 use super::records::{invalid, Records};
 use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
 use crate::fluid::{Fluid, FluidArgs, SourceParams};
@@ -9,7 +10,7 @@ use grtrans_core::kerr::{
     bl2ks_phi, blmetric_cov_f32, lnrf_frame_f32, lnrf_frame_inv_f32, uks2ubl,
 };
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, Read, Seek};
+use std::io::{self, BufRead, BufReader};
 
 /// Values assigned by the original `read_harm3d_data_header(nhead)`.
 #[derive(Debug, PartialEq)]
@@ -143,38 +144,9 @@ impl Snapshot {
         }
         let a = header.spin;
         let gamma = header.gamma;
-        let path = format!("{}{index:03}.bin", args.dfile);
-        let mut file =
-            BufReader::new(File::open(&path).map_err(|e| format!("HARM3D {path}: {e}"))?);
-        // Each stream begins with its own newline-terminated header.
-        let mut line = Vec::new();
-        file.by_ref()
-            .take(65536)
-            .read_until(b'\n', &mut line)
-            .map_err(|e| format!("HARM3D {path}: {e}"))?;
-        if line.last() != Some(&b'\n') {
-            return Err(format!("HARM3D {path}: missing snapshot header"));
-        }
-        let size = file.get_ref().metadata().map_err(|e| e.to_string())?.len();
-        let offset = file.stream_position().map_err(|e| e.to_string())?;
-        let expected = n
-            .checked_mul(35 * 4)
-            .ok_or("HARM3D snapshot size overflow")? as u64;
-        if size.checked_sub(offset) != Some(expected) {
-            return Err(format!(
-                "HARM3D {path}: expected {n} cells of 35 float32 values"
-            ));
-        }
-        // c76cb11 skips the metadata line on binary reads, leaving tcur
-        // unassigned. The first field is simulation time on the ASCII path.
-        let time = std::str::from_utf8(&line)
-            .ok()
-            .and_then(|s| {
-                s.split(|c: char| c.is_whitespace() || c == ',')
-                    .find(|v| !v.is_empty())
-            })
-            .and_then(|v| v.replace(['D', 'd'], "e").parse::<f64>().ok())
-            .filter(|t| t.is_finite());
+        let path = format!("{}{index:03}", args.dfile);
+        let context = |e: io::Error| format!("HARM3D {path}: {e}");
+        let (mut input, time) = input::Input::open(&path, n, nz).map_err(context)?;
         let mut snapshot = Self {
             time,
             log_r: vec![0.; nx],
@@ -184,13 +156,10 @@ impl Snapshot {
         };
         for i in 0..nx {
             for j in 0..ny {
+                input.begin_slab().map_err(context)?;
                 for k in 0..nz {
-                    let mut bytes = [0u8; 140];
-                    file.read_exact(&mut bytes)
-                        .map_err(|e| format!("HARM3D {path}: {e}"))?;
-                    let col =
-                        |c: usize| f32::from_le_bytes(bytes[c * 4..c * 4 + 4].try_into().unwrap());
-                    let (log_r, x2, phi) = (col(3), col(4), col(5));
+                    let cell = input.cell(k).map_err(context)?;
+                    let [log_r, x2, phi] = cell.coordinates;
                     if j == 0 && k == 0 {
                         snapshot.log_r[i] = log_r;
                     }
@@ -206,19 +175,17 @@ impl Snapshot {
                             "HARM3D {path}: inconsistent coordinates at ({i},{j},{k})"
                         ));
                     }
-                    let r = log_r.exp();
-                    let theta = (f64::from(x2) * PI) as f32;
-                    let to_bl = |start| {
-                        let grid = FourVector::flat([
-                            f64::from(col(start)),
-                            f64::from(col(start + 1)),
-                            f64::from(col(start + 2)),
-                            f64::from(col(start + 3)),
-                        ]);
-                        uks2ubl(&grid_vector_to_ks(grid, r), f64::from(r), f64::from(a)).data
+                    let (r, theta) = (cell.radius, cell.theta);
+                    let to_bl = |data| {
+                        uks2ubl(
+                            &grid_vector_to_ks(FourVector::flat(data), r),
+                            f64::from(r),
+                            f64::from(a),
+                        )
+                        .data
                     };
-                    let u = to_bl(18);
-                    let b = to_bl(26);
+                    let u = to_bl(cell.velocity);
+                    let b = to_bl(cell.field);
                     let (vr, vt, vp) = lnrf_frame_f32(
                         (u[1] / u[0]) as f32,
                         (u[2] / u[0]) as f32,
@@ -228,8 +195,8 @@ impl Snapshot {
                         theta,
                     );
                     snapshot.cells.push([
-                        col(9),
-                        (f64::from(col(10)).max(1e-18) * f64::from(gamma - 1.0)) as f32,
+                        cell.density as f32,
+                        (cell.energy.max(1e-18) * f64::from(gamma - 1.0)) as f32,
                         u[0] as f32,
                         vr,
                         vt,

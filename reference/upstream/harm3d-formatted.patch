@@ -1,0 +1,7 @@
+--- a/fluid_model_harm3d.f90
++++ b/fluid_model_harm3d.f90
+@@ -383 +383 @@
+-        integer :: BINARY=1
++        integer :: BINARY=0
+@@ -434 +433,0 @@
+-                gdet(1+i*nelem:(1+i)*nelem)=(data(gdetpos+1,:))
