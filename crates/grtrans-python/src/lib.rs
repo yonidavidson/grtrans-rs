@@ -357,9 +357,22 @@ fn geodesic_ray<'py>(
     Ok((x, k, lambda))
 }
 
+/// Return one jet and wind power per MB09 radial grid point.
+#[pyfunction]
+fn mb09_jet_wind_power(
+    grid: &str,
+    dump_prefix: &str,
+    index: i32,
+    spin: f64,
+) -> PyResult<(Vec<f64>, Vec<f64>)> {
+    grtrans_physics::models::mb09::jet_wind_power(grid, dump_prefix, index, spin)
+        .map_err(PyValueError::new_err)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(_pgrtrans_camera, m)?)?;
+    m.add_function(wrap_pyfunction!(mb09_jet_wind_power, m)?)?;
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(run_image, m)?)?;
     m.add_function(wrap_pyfunction!(geodesic_ray, m)?)?;
