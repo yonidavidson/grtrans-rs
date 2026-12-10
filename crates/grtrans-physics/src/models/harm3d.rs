@@ -1,0 +1,257 @@
+//! Single-snapshot HARM3D reader for the Chris White binary layout in c76cb11.
+use crate::fluid::{Fluid, FluidArgs, SourceParams};
+use crate::models::{harm::scale_sim_units, powerlaw::monika_e};
+use grtrans_core::constants::{C, G, MP, MSUN, PI};
+use grtrans_core::four_vector::FourVector;
+use grtrans_core::kerr::{
+    bl2ks_phi, blmetric_cov_f32, lnrf_frame_f32, lnrf_frame_inv_f32, uks2ubl,
+};
+use std::fs::File;
+use std::io::{BufRead, BufReader, Read, Seek};
+
+#[derive(Clone, Debug)]
+pub struct Snapshot {
+    log_r: Vec<f32>,
+    x2: Vec<f32>,
+    phi: Vec<f32>,
+    // Density, pressure, u^t, three LNRF velocities, four BL field components.
+    cells: Vec<[f32; 10]>,
+}
+
+impl Snapshot {
+    pub fn load(args: &FluidArgs, spin: f64) -> Result<Self, String> {
+        if args.nt != 1 {
+            return Err("HARM3D currently supports fnt=1".into());
+        }
+        let mut header = String::new();
+        BufReader::new(File::open(&args.hfile).map_err(|e| format!("HARM3D {}: {e}", args.hfile))?)
+            .read_line(&mut header)
+            .map_err(|e| format!("HARM3D header: {e}"))?;
+        let values: Vec<f64> = header
+            .split(|c: char| c.is_whitespace() || c == ',')
+            .filter(|s| !s.is_empty())
+            .take(15)
+            .map(|s| s.replace(['d', 'D'], "e").parse::<f64>())
+            .collect::<Result<_, _>>()
+            .map_err(|e| format!("HARM3D header: {e}"))?;
+        if values.len() != 15 || !values.iter().all(|v| v.is_finite()) {
+            return Err("HARM3D requires a 15-value header".into());
+        }
+        let dimension = |v: f64| {
+            if v >= 2.0 && v.fract() == 0.0 && v <= i32::MAX as f64 {
+                Ok(v as usize)
+            } else {
+                Err(format!("invalid HARM3D grid dimension {v}"))
+            }
+        };
+        let nx = dimension(values[1])?;
+        let ny = dimension(values[2])?;
+        let nz = dimension(values[3])?;
+        let n = nx
+            .checked_mul(ny)
+            .and_then(|v| v.checked_mul(nz))
+            .ok_or("HARM3D cell count overflow")?;
+        if (values[10] - spin).abs() > 1e-4 {
+            return Err("HARM3D snapshot spin differs from camera spin".into());
+        }
+        let a = values[10] as f32;
+        let gamma = values[11] as f32;
+        let path = format!("{}{:03}.bin", args.dfile, args.indf);
+        let mut file =
+            BufReader::new(File::open(&path).map_err(|e| format!("HARM3D {path}: {e}"))?);
+        // Each stream begins with its own newline-terminated header.
+        let mut line = Vec::new();
+        file.by_ref()
+            .take(65536)
+            .read_until(b'\n', &mut line)
+            .map_err(|e| format!("HARM3D {path}: {e}"))?;
+        if line.last() != Some(&b'\n') {
+            return Err(format!("HARM3D {path}: missing snapshot header"));
+        }
+        let size = file.get_ref().metadata().map_err(|e| e.to_string())?.len();
+        let offset = file.stream_position().map_err(|e| e.to_string())?;
+        let expected = n
+            .checked_mul(35 * 4)
+            .ok_or("HARM3D snapshot size overflow")? as u64;
+        if size.checked_sub(offset) != Some(expected) {
+            return Err(format!(
+                "HARM3D {path}: expected {n} cells of 35 float32 values"
+            ));
+        }
+        let mut snapshot = Self {
+            log_r: vec![0.; nx],
+            x2: vec![0.; ny],
+            phi: vec![0.; nz],
+            cells: Vec::with_capacity(n),
+        };
+        for i in 0..nx {
+            for j in 0..ny {
+                for k in 0..nz {
+                    let mut bytes = [0u8; 140];
+                    file.read_exact(&mut bytes)
+                        .map_err(|e| format!("HARM3D {path}: {e}"))?;
+                    let col =
+                        |c: usize| f32::from_le_bytes(bytes[c * 4..c * 4 + 4].try_into().unwrap());
+                    let (log_r, x2, phi) = (col(3), col(4), col(5));
+                    if j == 0 && k == 0 {
+                        snapshot.log_r[i] = log_r;
+                    }
+                    if i == 0 && k == 0 {
+                        snapshot.x2[j] = x2;
+                    }
+                    if i == 0 && j == 0 {
+                        snapshot.phi[k] = phi;
+                    }
+                    if log_r != snapshot.log_r[i] || x2 != snapshot.x2[j] || phi != snapshot.phi[k]
+                    {
+                        return Err(format!(
+                            "HARM3D {path}: inconsistent coordinates at ({i},{j},{k})"
+                        ));
+                    }
+                    let r = log_r.exp();
+                    let theta = (f64::from(x2) * PI) as f32;
+                    let to_bl = |start| {
+                        let ks = FourVector::flat([
+                            f64::from(col(start)),
+                            f64::from(r) * f64::from(col(start + 1)),
+                            f64::from(PI as f32) * f64::from(col(start + 2)),
+                            f64::from(col(start + 3)),
+                        ]);
+                        uks2ubl(&ks, f64::from(r), f64::from(a)).data
+                    };
+                    let u = to_bl(18);
+                    let b = to_bl(26);
+                    let (vr, vt, vp) = lnrf_frame_f32(
+                        (u[1] / u[0]) as f32,
+                        (u[2] / u[0]) as f32,
+                        (u[3] / u[0]) as f32,
+                        r,
+                        a,
+                        theta,
+                    );
+                    snapshot.cells.push([
+                        col(9),
+                        (f64::from(col(10)).max(1e-18) * f64::from(gamma - 1.0)) as f32,
+                        u[0] as f32,
+                        vr,
+                        vt,
+                        vp,
+                        b[0] as f32,
+                        b[1] as f32,
+                        b[2] as f32,
+                        b[3] as f32,
+                    ]);
+                }
+            }
+        }
+        for axis in [&snapshot.log_r, &snapshot.x2, &snapshot.phi] {
+            if !axis.iter().all(|x| x.is_finite()) || axis.windows(2).any(|w| w[1] <= w[0]) {
+                return Err(format!("HARM3D {path}: grid axes must increase"));
+            }
+        }
+        Ok(snapshot)
+    }
+
+    pub fn fluid_vars(&self, x: &[FourVector], a: f32, f: &mut Fluid) {
+        let ny = self.x2.len();
+        let nz = self.phi.len();
+        let lower = |val: f32, axis: &[f32]| {
+            ((val - axis[0]) / (axis[axis.len() - 1] - axis[0]) * (axis.len() - 1) as f32).floor()
+                as isize
+        };
+        for (i, point) in x.iter().enumerate() {
+            let r = point.data[1] as f32;
+            let th = point.data[2] as f32;
+            let phi = (bl2ks_phi(f64::from(r), f64::from(point.data[3] as f32), f64::from(a))
+                as f32)
+                .rem_euclid(std::f32::consts::TAU);
+            let lr = lower(r.ln(), &self.log_r).clamp(0, self.log_r.len() as isize - 2) as usize;
+            let raw_t = lower((f64::from(th) / PI) as f32, &self.x2);
+            let lt = raw_t.clamp(0, ny as isize - 2) as usize;
+            let ut = (raw_t + 1).clamp(0, ny as isize - 1) as usize;
+            let raw_p = lower(phi, &self.phi);
+            let lp = raw_p.rem_euclid(nz as isize) as usize;
+            let up = (lp + 1) % nz;
+            let p0 = if raw_p < 0 {
+                self.phi[lp] - std::f32::consts::TAU
+            } else {
+                self.phi[lp]
+            };
+            let pd = (phi - p0) / (self.phi[1] - self.phi[0]);
+            let theta_at = |j: usize| (f64::from(self.x2[j]) * PI) as f32;
+            let dth = if lt == ut {
+                2.0 * theta_at(0)
+            } else {
+                theta_at(ut) - theta_at(lt)
+            };
+            let td = (th - theta_at(lt)).abs() / dth;
+            let r0 = self.log_r[lr].exp();
+            let damp = r0 <= self.log_r[0].exp().max(1.0 + (1.0 - a * a).sqrt());
+            let rd = if damp || r >= self.log_r[self.log_r.len() - 1].exp() {
+                1.0
+            } else {
+                (r - r0) / (self.log_r[lr + 1].exp() - r0)
+            };
+            let scale = if damp { 1e-6 } else { 1.0 };
+            let at = |ir: usize, it: usize, ip: usize| &self.cells[(ir * ny + it) * nz + ip];
+            let mix = |x: f32, y: f32, d: f32| (1.0 - d) * x + d * y;
+            let value = |c: usize| {
+                let slice = |ip| {
+                    let lo = mix(at(lr, lt, ip)[c], at(lr, ut, ip)[c], td);
+                    let hi = mix(at(lr + 1, lt, ip)[c], at(lr + 1, ut, ip)[c], td);
+                    mix(lo, hi, rd)
+                };
+                mix(slice(lp), slice(up), pd)
+            };
+            f.rho[i] = value(0) * scale;
+            f.p[i] = value(1) * scale;
+            let inside = r.ln() > self.log_r[0];
+            let velocities = if inside {
+                [value(3), value(4), value(5)]
+            } else {
+                [0.0; 3]
+            };
+            let (vr, vt, vp) =
+                lnrf_frame_inv_f32(velocities[0], velocities[1], velocities[2], r, a, th);
+            let u0 = if inside { f64::from(value(2)) } else { 1.0 };
+            let metric = blmetric_cov_f32(r, th, a);
+            f.u[i].data = [
+                u0,
+                u0 * f64::from(vr),
+                u0 * f64::from(vt),
+                u0 * f64::from(vp),
+            ];
+            f.u[i].assign_metric(metric);
+            f.b[i].data =
+                std::array::from_fn(|c| if inside { f64::from(value(6 + c)) } else { 1.0 });
+            f.b[i].assign_metric(metric);
+            f.bmag[i] = (f.b[i].dot(&f.b[i]) as f32).max(0.0).sqrt() * scale;
+        }
+    }
+}
+
+pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
+    let mdot = G * sp.mbh * MSUN / C.powi(3);
+    let (mut n, b, mut t) = scale_sim_units(sp.mbh, sp.mdot, mdot, &f.rho, &f.p, &f.bmag);
+    let trat = monika_e(
+        &f.rho,
+        &f.p,
+        &f.bmag,
+        1.0 / sp.muval - 1.0,
+        sp.gminval * (1.0 / sp.muval - 1.0),
+    );
+    let mut nth = vec![0.0; n.len()];
+    for i in 0..n.len() {
+        t[i] /= 1.0 + trat[i];
+        if f64::from(f.bmag[i]).powi(2) / f64::from(f.rho[i]) > 1.0 {
+            nth[i] = sp.jetalphaval * b[i].powi(2) / (8.0 * PI * sp.gminval) * (sp.p1 - 2.0)
+                / (sp.p1 - 1.0)
+                / 8.2e-7;
+        }
+        if b[i].powi(2) / (n[i] * MP * 8.988e20 * 4.0 * PI) >= sp.sigcut {
+            n[i] = 0.0;
+            t[i] = 1e9;
+        }
+    }
+    (n, nth, b, t)
+}

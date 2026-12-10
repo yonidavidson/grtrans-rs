@@ -74,7 +74,8 @@ Documented upstream quirks reproduced or resolved:
 | `TOY` | `physics::models::toy` | done (documented aleph/bb choices) | toy_vals 1.6e-17, four-velocity 6.7e-17; upstream aleph/bb garbage (VALIDATION_PLAN §3.6), self-consistency end-to-end |
 | `NUMDISK` | `physics::models::numdisk` | tested with a generated table | Four-byte Fortran records, f32 scales, lower-cell temperature lookup and zero-angle polarization. The Rust reader extends the upstream inner temperature floor outside the radial grid where upstream subscripts are undefined. An 8×8 table produced an identical 4×4 FITS image on Linux. Real simulation table validation is outstanding. |
 | `HARM` | `physics::models::harm` | done | formatted dump reader, MKS→KS→BL transforms, LNRF velocities, 2D interpolation and rolling snapshot selection; fluid fixture 7.6e-6; end-to-end 4.8e-2 with the upstream integrator deviation documented in VALIDATION_PLAN §3.1 |
-| `HARM3D`, `HARMPI`, `IHARM`, `KORAL*`, `MB09`, `THICKDISK` | — | blocked | require simulation dumps not shipped with the upstream repository |
+| `HARM3D` | `physics::models::harm3d` | partial | Single Chris White snapshot with `nt=fnt=1`. Outer-grid samples use the last radius where upstream can index beyond the grid. [File format and test case](#harm3d-snapshot) |
+| `HARMPI`, `IHARM`, `KORAL*`, `MB09`, `THICKDISK` | — | blocked | require simulation dumps not shipped with the upstream repository |
 
 ## Transfer
 
@@ -120,3 +121,9 @@ With `extra=1`, each frequency and pixel contains the requested Stokes values fo
 A ray with no emission returns zeros. For an emitting ray, a zero weight denominator or a missing plasma quantity gives NaN. Scalar transfer has zero polarized depths where the Fortran diagnostic indexes outside the coefficient array.
 
 The reference CLI cases use the shipped THINDISK deck (2×2 single-point rays, two frequencies) and SARIAF deck (3×3 rays, 200 steps, four Stokes values and DELO). The largest normalized absolute error across the extra channels was 2.8e-8 and 4.2e-8 respectively. Each channel is compared across all pixels in [the regression test](../crates/grtrans/tests/ray_diagnostics.rs).
+
+### HARM3D snapshot
+
+Set `fname='HARM3D'`, `fhfile` to the 15-value formatted header, and `fdfile` to the snapshot prefix. For `findf=40` the reader opens `<prefix>040.bin`. A newline-terminated ASCII header precedes 35 little-endian float32 values per cell, ordered with azimuth varying fastest. The model interpolates density, pressure, LNRF velocities and Boyer–Lindquist field components on the three-dimensional grid and applies the upstream electron temperature and magnetization prescriptions.
+
+The [Python comparison](../tests/python/test_harm3d.py) generates a 12×8×6 grid with inflow, rotation and an azimuth-dependent magnetic field. To regenerate the reference arrays with the original executable, run its `write_snapshot` helper in the working directory and start from `reference/fixtures/harm/inputs.in`. Set `fname='HARM3D'`, `fhfile='header'`, `fdfile='dump'`, `findf=40`, `nt=fnt=nload=1`, `nn=4,4,90`, `i2=16`, `gridvals=4,14,4,14`, `cflag=1` and `iname='delo'`. Run one image with `ename='RHO', nvals=1` and another with `ename='POLSYNCHTH', nvals=4`. Generate the snapshot again with `field_scale=30` and use `ename='POLSYNCHPL', nvals=4` to exercise the magnetized nonthermal population. The comparison uses every pixel in the first FITS extension. Evolving HARM3D snapshots and production simulation data remain unverified.

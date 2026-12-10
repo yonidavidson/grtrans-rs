@@ -11,6 +11,7 @@
 
 use crate::models::ffjet::{self, FfjetData};
 use crate::models::harm::{self, HarmData};
+use crate::models::harm3d;
 use crate::models::hotspot::{self, HotspotState};
 use crate::models::numdisk::Numdisk;
 use crate::models::phatdisk::{self, PhatdiskState};
@@ -247,6 +248,7 @@ pub enum ModelState {
     Sphacc,
     Powerlaw(PowerlawState),
     Harm(Arc<HarmData>),
+    Harm3d(Arc<harm3d::Snapshot>),
     HarmSeries(Arc<harm::HarmSeries>),
     Sariaf(SariafState),
     Phatdisk(Arc<PhatdiskState>),
@@ -340,8 +342,12 @@ pub fn initialize_fluid_model(loaded: &LoadedFluid, nup: usize) -> Fluid {
             f.p = vec![0.0; nup];
             f.rho2 = vec![0.0; nup];
         }
-        "HARM" => {
-            f.model = model::HARM;
+        "HARM" | "HARM3D" => {
+            f.model = if loaded.name == "HARM" {
+                model::HARM
+            } else {
+                model::HARM3D
+            };
             f.bmag = vec![0.0; nup];
             f.p = vec![0.0; nup];
         }
@@ -409,6 +415,10 @@ pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<Loa
             state: ModelState::Sphacc,
         },
         "HARM" if args.nt != 1 => load_harm_series(args)?,
+        "HARM3D" => LoadedFluid {
+            name: fname.to_string(),
+            state: ModelState::Harm3d(Arc::new(harm3d::Snapshot::load(args, a)?)),
+        },
         "HARM" => {
             // upstream reads dfile + a 3-digit snapshot index (indf)
             let path = format!("{}{:03}", args.dfile, args.indf);
@@ -559,6 +569,7 @@ pub fn get_fluid_vars(
             powerlaw::get_powerlaw_fluidvars(state, x, a as f32, f);
         }
         (ModelState::HarmSeries(window), model::HARM) => window.fluid_vars(x, a as f32, f),
+        (ModelState::Harm3d(data), model::HARM3D) => data.fluid_vars(x, a as f32, f),
         (ModelState::Harm(data), model::HARM) => {
             harm::get_harm_fluidvars(data, x, a as f32, f);
         }
@@ -635,6 +646,7 @@ pub fn convert_fluid_vars(
             let (ncgs, ncgsnth, bcgs, tcgs) = toy::convert_toy(f);
             (ncgs, ncgsnth, bcgs, tcgs)
         }
+        model::HARM3D => harm3d::convert(f, sp),
         model::HARM => {
             // convert_fluidvars_harm: scale_sim_units + monika_e with
             // rlow=muval, rhigh=muval/gminval; T_e = T_p * trat

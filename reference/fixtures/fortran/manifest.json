@@ -10,6 +10,15 @@
     "ffjet_pixel6035_geodebug.txt": {
       "sha256": "c6aad7c99ced4f2ced54d89a16d9d10ed758bf95640be306ce1789cbc9bb0c81"
     },
+    "harm3d_polsynchpl.txt": {
+      "sha256": "188c5df8e29d567c16a3ee77ead6ef02a40d988dc4dc60c8ea7a2407be172bbd"
+    },
+    "harm3d_polsynchth.txt": {
+      "sha256": "1a887587b18ca255435dc27736b9178a8bb217769078a43ecd094371f6da0788"
+    },
+    "harm3d_rho.txt": {
+      "sha256": "223605eb60ef3d381eae0bced44083695d55f967d1665a266cf281e8578feaf6"
+    },
     "test_bessel.txt": {
       "sha256": "81740516c66e2664786bc9b525bf7ee00bf8b36a5721c20c3a48b77bf9f3ac66"
     },

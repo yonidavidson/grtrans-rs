@@ -134,6 +134,7 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
     inp.fdfile = str_kw(kw, "fdfile", &inp.fdfile)?;
     inp.fhfile = str_kw(kw, "hfile", &inp.fhfile)?;
     inp.fhfile = str_kw(kw, "hhfile", &inp.fhfile)?;
+    inp.fhfile = str_kw(kw, "fhfile", &inp.fhfile)?;
     inp.fsim = str_kw(kw, "fsim", &inp.fsim)?;
     inp.fmdot = f64_kw(kw, "tmdot", inp.fmdot)?;
     inp.ftscl = f64_kw(kw, "ntscl", inp.ftscl)?;
