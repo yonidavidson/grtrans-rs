@@ -12,7 +12,9 @@ fn koral_masks_and_bins_match_defined_native_outputs() {
         .collect();
     let mut count = 0;
     let mut worst = 0_f64;
-    for points in rows.chunks_exact(5) {
+    let (samples, remainder) = rows.as_chunks::<5>();
+    assert!(remainder.is_empty());
+    for points in samples {
         let row = &points[0];
         let source = SourceParams {
             nfac: row[1],
