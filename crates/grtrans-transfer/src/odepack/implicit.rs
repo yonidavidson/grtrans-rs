@@ -1,5 +1,6 @@
 //! DLSODI for linearly implicit systems A(t,y) y' = g(t,y).
 use super::block::Blocks;
+use super::{InitialDerivativeFailure, StepLimits, WorkArray};
 use super::{SparseAnalysis, SparsePattern, SparseStats};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -32,6 +33,14 @@ impl From<ResidualError> for SolverError {
             ResidualError::Retry => Self::ResidualRetry,
         }
     }
+}
+
+/// Fixed-storage linearly implicit solver. DLSODI uses the bandwidth in
+/// Options. DLSOIBT uses at least four equal-size blocks.
+#[derive(Clone, Copy, Debug)]
+pub enum FixedImplicitDriver {
+    Dlsodi,
+    Dlsoibt { block_size: usize },
 }
 
 /// Matrix passed to the ADDA and JAC callbacks. Coordinates use zero-based
@@ -174,12 +183,24 @@ impl<const N: usize> ImplicitMatrix<N> {
         }
     }
 
-    fn factor(self) -> Option<Factorization<N>> {
+    fn factor(self) -> Result<Factorization<N>, InitialDerivativeFailure> {
         match self.0 {
-            Storage::Dense(a) => Chord::factor(*a).map(Factorization::Dense),
-            Storage::Band(a) => a.factor().map(Factorization::Band),
-            Storage::Block(a) => a.factor().map(Factorization::Block),
-            Storage::Sparse(s, v) => s.analysis.factor(&v).ok().map(Factorization::Sparse),
+            Storage::Dense(a) => Chord::factor_rows(N, a.into_iter().flatten().collect())
+                .map(Factorization::Dense)
+                .map_err(InitialDerivativeFailure::SingularPivot),
+            Storage::Band(a) => a
+                .factor_with_info()
+                .map(Factorization::Band)
+                .map_err(InitialDerivativeFailure::SingularPivot),
+            Storage::Block(a) => a
+                .factor()
+                .map(Factorization::Block)
+                .map_err(InitialDerivativeFailure::SingularBlock),
+            Storage::Sparse(s, v) => s
+                .analysis
+                .factor(&v)
+                .map(Factorization::Sparse)
+                .map_err(|_| InitialDerivativeFailure::SingularMass),
             Storage::Discover(_) => unreachable!("discovery collects entries only"),
         }
     }
@@ -221,16 +242,14 @@ impl<const N: usize> Equations<'_, N> {
         self.system.residual(t, y, s, purpose).map_err(Into::into)
     }
 
-    fn initial(&self, t: f64, y: &[f64; N]) -> Result<[f64; N], SolverError> {
+    fn initial(&self, t: f64, y: &[f64; N]) -> Result<[f64; N], InitialDerivativeFailure> {
         let mut rhs = self
             .system
-            .residual(t, y, &[0.; N], ResidualPurpose::Full)?;
+            .residual(t, y, &[0.; N], ResidualPurpose::Full)
+            .map_err(InitialDerivativeFailure::Residual)?;
         let mut matrix = ImplicitMatrix::zero(&self.layout);
         self.system.add_mass(t, y, &mut matrix);
-        matrix
-            .factor()
-            .ok_or(SolverError::SingularMass)?
-            .solve(&mut rhs, 0.);
+        matrix.factor()?.solve(&mut rhs, 0.);
         Ok(rhs)
     }
 
@@ -299,7 +318,7 @@ impl<const N: usize> Equations<'_, N> {
         if let Some(s) = &mut state.implicit_stats {
             s.factorizations += 1;
         }
-        state.chord = p.factor();
+        state.chord = p.factor().ok();
         state.refresh = false;
         state.last_jac = state.steps;
         state.coefficient_ratio = 1.;
@@ -428,8 +447,58 @@ impl<'a, const N: usize> Lsodi<'a, N> {
             atol,
             options,
             method,
+            None,
         )
     }
+
+    /// Initialize DLSODI or DLSOIBT with native LRW, LIW and MAXORD before
+    /// calling the residual or mass callback. On failure, inspect IWORK(17:18)
+    /// and the pivot, block number or IRES reported by the original solver.
+    pub fn with_work_arrays(
+        driver: FixedImplicitDriver,
+        system: &'a dyn ImplicitSystem<N>,
+        jacobian: Option<&'a ResidualJacobian<'a, N>>,
+        start: f64,
+        y: [f64; N],
+        derivative: Option<[f64; N]>,
+        first_target: f64,
+        rtol: [f64; N],
+        atol: [f64; N],
+        options: Options,
+        method: Method,
+        limits: StepLimits,
+        real_words: usize,
+        integer_words: usize,
+    ) -> Result<Self, SolverError> {
+        if N == 0
+            || !options.valid_controls::<N>()
+            || !limits.min_step.is_finite()
+            || limits.min_step < 0.
+        {
+            return Err(SolverError::InvalidInput);
+        }
+        let layout = match driver {
+            FixedImplicitDriver::Dlsodi => options
+                .bandwidth
+                .map_or(Layout::Dense, |(l, u)| Layout::Band(l, u)),
+            FixedImplicitDriver::Dlsoibt { block_size } => block_layout::<N>(block_size, options)?,
+        };
+        Self::initialize(
+            layout,
+            system,
+            jacobian,
+            start,
+            y,
+            derivative,
+            first_target,
+            rtol,
+            atol,
+            options,
+            method,
+            Some((limits, real_words, integer_words)),
+        )
+    }
+
     fn initialize(
         layout: Layout,
         system: &'a dyn ImplicitSystem<N>,
@@ -442,7 +511,28 @@ impl<'a, const N: usize> Lsodi<'a, N> {
         atol: [f64; N],
         options: Options,
         method: Method,
+        bounds: Option<(StepLimits, usize, usize)>,
     ) -> Result<Self, SolverError> {
+        let required = if let Some((limits, real, integer)) = bounds {
+            let (required_real, required_integer) = layout
+                .work_lengths::<N>((limits.order(method) + 1) * N)
+                .ok_or(SolverError::InvalidInput)?;
+            if real < required_real || integer < required_integer {
+                let short = if real < required_real {
+                    WorkArray::Real
+                } else {
+                    WorkArray::Integer
+                };
+                return Err(SolverError::FixedWorkArrays {
+                    short,
+                    required_real,
+                    required_integer,
+                });
+            }
+            Some((required_real, required_integer))
+        } else {
+            None
+        };
         let equations = Equations {
             system,
             jacobian,
@@ -452,7 +542,19 @@ impl<'a, const N: usize> Lsodi<'a, N> {
             || match derivative {
                 Some(d) if d.iter().all(|v| v.is_finite()) => Ok(d),
                 Some(_) => Err(SolverError::InvalidInput),
-                None => equations.initial(start, &y),
+                None => equations
+                    .initial(start, &y)
+                    .map_err(|reason| match (required, reason) {
+                        (Some((required_real, required_integer)), _) => {
+                            SolverError::FixedInitialDerivative {
+                                reason,
+                                required_real,
+                                required_integer,
+                            }
+                        }
+                        (None, InitialDerivativeFailure::Residual(r)) => r.into(),
+                        (None, _) => SolverError::SingularMass,
+                    }),
             },
             start,
             y,
@@ -462,9 +564,12 @@ impl<'a, const N: usize> Lsodi<'a, N> {
             options,
             Strategy::Implicit(method),
         )?;
+        if let Some((limits, _, _)) = bounds {
+            solver.set_step_limits(limits)?;
+        }
         solver.state.rhs_calls = usize::from(derivative.is_none());
         Ok(Self {
-            capacity: None,
+            capacity: bounds.map(|(_, r, i)| (r, i)),
             equations,
             solver,
             final_residual: None,
@@ -688,6 +793,7 @@ pub fn dlsoibt<'a, const N: usize>(
         atol,
         options,
         method,
+        None,
     )
 }
 

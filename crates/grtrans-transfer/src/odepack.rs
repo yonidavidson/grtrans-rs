@@ -11,14 +11,15 @@ mod implicit;
 mod krylov;
 pub use band::BandMatrix;
 pub use implicit::{
-    dlsodis, dlsoibt, ImplicitMatrix, ImplicitSparseSource, ImplicitSystem, Lsodi, ResidualError,
-    ResidualJacobian, ResidualPurpose,
+    dlsodis, dlsoibt, FixedImplicitDriver, ImplicitMatrix, ImplicitSparseSource, ImplicitSystem,
+    Lsodi, ResidualError, ResidualJacobian, ResidualPurpose,
 };
 pub use krylov::{
     KrylovMethod, KrylovOptions, KrylovStats, KrylovSystem, Lsodkr, Lsodpk, PreconditionerError,
     Preconditioning, SolveSide,
 };
 mod sparse;
+pub use sparse::SparseWorkArray as WorkArray;
 pub use sparse::{
     dlsodes, nroc, nsfc, odrv, OrderingError, SparseAllocation, SparseAnalysis, SparseCorrector,
     SparseInputError, SparseLu, SparsePattern, SparsePreprocessStorage, SparseSource, SparseStats,
@@ -194,9 +195,10 @@ struct Chord {
 
 impl Chord {
     fn factor<const N: usize>(matrix: [[f64; N]; N]) -> Option<Self> {
-        Self::factor_rows(N, matrix.into_iter().flatten().collect())
+        Self::factor_rows(N, matrix.into_iter().flatten().collect()).ok()
     }
-    fn factor_rows(n: usize, mut lu: Vec<f64>) -> Option<Self> {
+    fn factor_rows(n: usize, mut lu: Vec<f64>) -> Result<Self, usize> {
+        let mut singular = None;
         let mut pivot = vec![0; n];
         for k in 0..n {
             let mut p = k;
@@ -208,7 +210,9 @@ impl Chord {
             pivot[k] = p;
             let diagonal = lu[p * n + k];
             if diagonal == 0. {
-                return None;
+                // LINPACK continues and reports the last zero pivot.
+                singular = Some(k + 1);
+                continue;
             }
             lu.swap(p * n + k, k * n + k);
             let scale = -1. / diagonal;
@@ -223,7 +227,10 @@ impl Chord {
                 }
             }
         }
-        Some(Self { lu, pivot })
+        match singular {
+            Some(column) => Err(column),
+            None => Ok(Self { lu, pivot }),
+        }
     }
     fn solve(&self, b: &mut [f64]) {
         let n = self.pivot.len();
