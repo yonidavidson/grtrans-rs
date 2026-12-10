@@ -60,7 +60,7 @@ pub fn dot_product_arr(a: &[f64], b: &[f64], nrows: usize, ncols: usize) -> Vec<
 /// (Numerical-Recipes-style algorithm).
 ///
 /// Panics if the root is not bracketed, mirroring upstream's `stop`.
-pub fn zbrent<F: Fn(f64) -> f64>(func: F, x1: f64, x2: f64, tol: f64) -> f64 {
+pub fn zbrent<F: FnMut(f64) -> f64>(mut func: F, x1: f64, x2: f64, tol: f64) -> f64 {
     const ITMAX: usize = 100;
     let eps = f64::EPSILON;
     let mut a = x1;
@@ -72,12 +72,11 @@ pub fn zbrent<F: Fn(f64) -> f64>(func: F, x1: f64, x2: f64, tol: f64) -> f64 {
     }
     let mut c = b;
     let mut fc = fb;
-    #[allow(unused_assignments)]
     // Fortran leaves d,e undefined on the first iteration, but the branch
     // that assigns them (fc=fb makes the sign test true) always executes
     // before any read, except in the fb==0 case where the function returns
     // first. Initializing to zero is therefore behaviour-preserving.
-    let mut d = 0.0f64; // assigned before any read; see comment
+    let mut d = 0.0f64;
     let mut e = 0.0f64;
     for _ in 0..ITMAX {
         if (fb > 0.0 && fc > 0.0) || (fb < 0.0 && fc < 0.0) {
@@ -85,8 +84,6 @@ pub fn zbrent<F: Fn(f64) -> f64>(func: F, x1: f64, x2: f64, tol: f64) -> f64 {
             fc = fa;
             d = b - a;
             e = d;
-        } else {
-            d = e;
         }
         if fc.abs() < fb.abs() {
             // Fortran: a=b; b=c; c=a; fa=fb; fb=fc; fc=fa (sequential)
@@ -147,8 +144,8 @@ pub fn zbrent<F: Fn(f64) -> f64>(func: F, x1: f64, x2: f64, tol: f64) -> f64 {
 /// Vectorized Brent root finder, direct translation of upstream
 /// `zbrent_array`. Each element is solved independently; the Fortran
 /// "converged elements freeze" semantics are reproduced exactly.
-pub fn zbrent_array<F: Fn(&[f64]) -> Vec<f64>>(
-    func: F,
+pub fn zbrent_array<F: FnMut(&[f64]) -> Vec<f64>>(
+    mut func: F,
     x1: &[f64],
     x2: &[f64],
     tol: f64,
@@ -165,7 +162,6 @@ pub fn zbrent_array<F: Fn(&[f64]) -> Vec<f64>>(
     let mut fc = fb.clone();
     let mut d = vec![0.0; n];
     let mut e = vec![0.0; n];
-    let mut zbrent = b.clone();
     let mut converge = vec![false; n];
     for _ in 0..ITMAX {
         for i in 0..n {
@@ -200,16 +196,11 @@ pub fn zbrent_array<F: Fn(&[f64]) -> Vec<f64>>(
             let xm = 0.5 * (c[i] - b[i]);
             converge[i] = xm.abs() <= tol1 || fb[i] == 0.0;
             if converge[i] {
-                zbrent[i] = b[i];
             } else {
                 all = false;
             }
         }
-        if all {
-            return zbrent;
-        }
         // update non-converged elements
-        let mut new_b_eval: Vec<usize> = Vec::new();
         for i in 0..n {
             if converge[i] {
                 continue;
@@ -250,15 +241,21 @@ pub fn zbrent_array<F: Fn(&[f64]) -> Vec<f64>>(
             } else {
                 tol1.copysign(xm)
             };
-            new_b_eval.push(i);
         }
-        let bvals: Vec<f64> = new_b_eval.iter().map(|&i| b[i]).collect();
-        let fvals = func(&bvals);
-        for (k, &i) in new_b_eval.iter().enumerate() {
-            fb[i] = fvals[k];
+        // The array callback receives the full vector, including frozen lanes.
+        // Position-dependent arguments must stay paired with their original lane.
+        let values = func(&b);
+        assert_eq!(values.len(), n);
+        if all {
+            return b;
+        }
+        for i in 0..n {
+            if !converge[i] {
+                fb[i] = values[i];
+            }
         }
     }
-    zbrent
+    b
 }
 
 #[cfg(test)]

@@ -20,6 +20,10 @@ The [source inventory](SOURCE_INVENTORY.md#fortran-procedure-inventory) lists de
 | `polint.f`, `polyvl.f` | `core::interpolate::{polint, polyvl}` | tested | Newton coefficients, polynomial values and derivatives through order nine |
 | `chandra_tab24.f90` | `core::chandra` | done | f64 and f32 variants; table embedded |
 
+### Integration and root finding
+
+A native driver records scalar and batched Brent callback arguments as well as the returned roots. Cases include a reversed bracket, an endpoint root, a flat root reaching the 100-iteration limit, and a batch whose components converge at different times. Each array callback receives the full vector so a component stays paired with its own parameters. At the iteration limit the original returns its most recent iterate. The same driver exercises row-wise dot products, cumulative sums and trapezoidal integration with a repeated abscissa. All 754 values matched GNU Fortran on x86-64 Linux. Link the reference program with `math.o` and run it to regenerate `math_operations.txt`. [Fortran driver](../reference/upstream/math_operations.f90) · [Rust regression](../crates/grtrans-core/tests/math_operations.rs)
+
 ### Interpolation and polynomial evaluation
 
 `polint` constructs single-precision Newton divided differences in the supplied node order. `polyvl` evaluates the interpolant and its derivatives at a point, returning zero for derivatives above the polynomial degree. A repeated node gives a Rust error with both indices and preserves the coefficient buffer at the point where Fortran returns. The standalone routines compiled from `polint.f` and `polyvl.f` use default REAL. The unused declarations in `interpolate.f90` specify incompatible double-precision arguments, so the reference calls the compiled single-precision routines directly.
