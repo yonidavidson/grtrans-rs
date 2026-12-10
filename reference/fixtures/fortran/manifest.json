@@ -19,6 +19,18 @@
     "brems_gray.txt": {
       "sha256": "fd988351e4f436f2461e3bdce4f58be35f13062e7c203a5eef95c05fd7ca3ddf"
     },
+    "cadence_harmpi.txt": {
+      "sha256": "c408ac5a32c3b39e61f5c96981673aceca68ae4f7dc76e1f9335f0daf45f935e"
+    },
+    "cadence_iharm.txt": {
+      "sha256": "b4986aac8d77adae11631e2679159651ef68cb4c52201eddecdeceda8caf8de8"
+    },
+    "cadence_mb09.txt": {
+      "sha256": "85d1c473b87f84628f6482a031b8d1a9faaae8bc80435f89b0e0008497c981d5"
+    },
+    "cadence_thickdisk.txt": {
+      "sha256": "1a275614630cf45f661ba54f8a535f8d3a712b02755aa2da4371a413f2468eb7"
+    },
     "chandra_camera.txt": {
       "sha256": "cc7034d73acffe18b1fa4aa8c7be14a55772fb55a7cbc9895c49a6870d9f612f"
     },
@@ -213,6 +225,9 @@
     },
     "harmpi_snapshot.txt": {
       "sha256": "f0f8eac74ee8c72fab4e786e13a4ca1035891c0642ccba3f6d1dae8fdcc0a947"
+    },
+    "harmpi_window.txt": {
+      "sha256": "d62ee0a156b8ba15d7ed47b760f0232343d89544acaa20ae1100cc7c13bd6149"
     },
     "hotspot_orbit.txt": {
       "sha256": "4b8e31c575a67879b7d966bbaf6cbb290b32bdab8c78a91c0463805f26585820"

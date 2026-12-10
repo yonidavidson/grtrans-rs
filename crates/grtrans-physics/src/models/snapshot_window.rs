@@ -5,6 +5,8 @@ use std::sync::Arc;
 pub(super) trait TimedSnapshot {
     const MODEL: &'static str;
     const DEFAULT_STEP: f32 = 20.0;
+    /// Precision of the Fortran model's fractional observer-time offset (toffset).
+    const DOUBLE_TIME_OFFSET: bool = false;
     fn time(&self) -> Option<f64>;
     fn same_grid(&self, other: &Self) -> bool;
 }
@@ -14,7 +16,7 @@ pub(super) struct SnapshotWindow<T> {
     frames: Vec<Arc<T>>,
     index: i32,
     step: f32,
-    offset: f32,
+    offset: f64,
 }
 
 impl<T: TimedSnapshot> SnapshotWindow<T> {
@@ -87,13 +89,20 @@ impl<T: TimedSnapshot> SnapshotWindow<T> {
             return Err(format!("{} dt must be finite and nonnegative", T::MODEL));
         }
         let whole = (dt / f64::from(self.step)).floor();
-        let offset = (f64::from(self.offset) + dt - whole * f64::from(self.step)) as f32;
-        let carry = (offset / self.step).floor();
-        let shift = whole + f64::from(carry);
+        let offset = self.offset + dt - whole * f64::from(self.step);
+        let (carry, remainder) = if T::DOUBLE_TIME_OFFSET {
+            let step = f64::from(self.step);
+            let carry = (offset / step).floor();
+            (carry, offset - carry * step)
+        } else {
+            let offset = offset as f32;
+            let carry = (offset / self.step).floor();
+            (f64::from(carry), f64::from(offset - carry * self.step))
+        };
+        let shift = whole + carry;
         if !shift.is_finite() || shift > f64::from(i32::MAX - self.index) {
             return Err(format!("{} snapshot index overflows", T::MODEL));
         }
-        let remainder = offset - carry * self.step;
         let shift = shift as i32;
         if shift > 0 {
             let index = self.index + shift;

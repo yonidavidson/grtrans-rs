@@ -259,6 +259,7 @@ impl Snapshot {
     }
 }
 impl TimedSnapshot for Snapshot {
+    const DOUBLE_TIME_OFFSET: bool = true;
     const MODEL: &'static str = "HARMPI";
     const DEFAULT_STEP: f32 = 1.;
     fn time(&self) -> Option<f64> {
