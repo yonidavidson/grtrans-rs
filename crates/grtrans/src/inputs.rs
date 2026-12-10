@@ -13,7 +13,9 @@ use std::path::Path;
 /// One parsed namelist block: key -> raw string values.
 pub type Block = HashMap<String, Vec<String>>;
 
+mod model;
 mod namelist;
+pub use model::{load_model_from_file, read_model_inputs};
 pub use namelist::parse_namelists;
 
 fn as_f64(s: &str) -> f64 {
