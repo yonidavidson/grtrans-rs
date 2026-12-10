@@ -16,3 +16,7 @@ rayon.workspace = true
 
 [dev-dependencies]
 rayon.workspace = true
+
+[[example]]
+name = "fluid_plane"
+test = true

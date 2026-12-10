@@ -260,6 +260,16 @@ A ray with no emission returns zeros. For an emitting ray, a zero weight denomin
 
 The reference CLI cases use the shipped THINDISK deck (2×2 single-point rays, two frequencies) and SARIAF deck (3×3 rays, 200 steps, four Stokes values and DELO). The largest normalized absolute error across the extra channels was 2.8e-8 and 4.2e-8 respectively. Each channel is compared across all pixels in [the regression test](../crates/grtrans/tests/ray_diagnostics.rs).
 
+### Public fluid plane diagnostics
+
+The `fluid_plane` example reproduces the HARM and FFJET programs called by the upstream `unit_tests_public.py`. Build with `cargo build --release -p grtrans --example fluid_plane`. In the directory containing the simulation dump and its model namelist, run the built `fluid_plane harm` or `fluid_plane ffjet`. Optional second and third arguments select the namelist and an existing output directory. A HARM namelist for the distributed dump is `&harm dfile='dump', hfile='dump040', indf=40, nt=1 /`. The FFJET namelist is `&ffjet dfile='m87bl09rfp10xi5a998fluidvars.bin' /`.
+
+Each `test_<model>.out` contains the point count and spin, two flattened coordinate arrays, density, pressure and magnetic four-vector norm squared. Radius varies fastest. Each `unit_test_<model>.out` contains minimum density, maximum four-velocity normalization error and maximum absolute magnetic-field/velocity inner product. HARM uses a linear radius-height grid and FFJET uses a logarithmic grid, as in the originals.
+
+On the distributed inputs, all five output fields at all 16,384 points per model were compared. The maximum absolute difference divided by the peak magnitude of the corresponding native field was 3.11×10⁻⁶ for HARM and 1.81×10⁻⁶ for FFJET. FFJET pressure was identically zero in both. Both models also pass the upstream summary limits. For FFJET the maximum normalization error is 0.08521 in Rust and 0.08507 in Fortran, against the upstream limit of 0.1.
+
+The comparison script links the unmodified public programs to compiled upstream objects and checks the complete files. Use `python3 reference/upstream/compare_fluid_planes.py --upstream /path/to/built/grtrans --rust /path/to/fluid_plane`. Add `--samples reference/fixtures/fortran/fluid_planes.txt` to regenerate the extrema, sampled points and summaries checked by the Rust tests. [Complete comparison](../reference/upstream/compare_fluid_planes.py) · [Example and regression](../crates/grtrans/examples/fluid_plane.rs)
+
 ### HARM3D snapshot
 
 Set `fname='HARM3D'`, `fhfile` to the 15-value formatted header, and `fdfile` to the snapshot prefix. For `findf=40` the reader opens `<prefix>040.bin`. A newline-terminated ASCII header precedes 35 little-endian float32 values per cell, ordered with azimuth varying fastest. The model interpolates density, pressure, LNRF velocities and Boyer–Lindquist field components on the three-dimensional grid and applies the upstream electron temperature and magnetization prescriptions.
