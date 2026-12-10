@@ -1,6 +1,9 @@
 {
   "name": "fortran",
   "files": {
+    "analytic_profiles.txt": {
+      "sha256": "adda7e2585f6e4a9b9862fc79ff5d446eb3b82e3d786e107cb30befbe1a84b22"
+    },
     "bessel_polynomials.txt": {
       "sha256": "9173b615ece4c56417e7ae1f3e6ce54fbe55f10202229bbcdc20731db59bed86"
     },
@@ -480,6 +483,9 @@
     },
     "sparse_work.txt": {
       "sha256": "1bc46f5c65aa9f8193030a5916bf365ed78df936fc1e3bb8017228cb6dd5af81"
+    },
+    "spherical_toy_profiles.txt": {
+      "sha256": "e52110accf888b2186374d03b82d867627a1d7ce02c40399d2add61fec6b0b2a"
     },
     "test_angular_integrals.txt": {
       "sha256": "4837955ff618055c1e3e99cadeb985c7448c58c0feb64dd7373de01c55edb367"

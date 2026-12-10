@@ -204,9 +204,13 @@ Compared by [emis_historical.rs](../crates/grtrans-physics/tests/emis_historical
 
 [`brememisgray`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L240), [`select_emissivity_values`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L294)
 
+Compared by [interp_fixture.rs](../crates/grtrans-physics/tests/interp_fixture.rs)
+
+[`interpemis_noabs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L114)
+
 Individual evidence under review
 
-[`interpemis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L80), [`interpemis_noabs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L114), [`rhoemis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L144), [`fbbemis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L153), [`bbemis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L162), [`fbbpolemis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L170), [`brememisheroic`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L188), [`initialize_emissivity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L369), [`calc_emissivity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L461), [`assign_emis_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L573), [`initialize_emis_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L625), [`del_emis_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L646), [`polsynchemis_wrapper`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L654), [`lambda`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L706), [`del_emissivity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L711), [`calc_opt_depth`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L786), [`rotate_emis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L797), [`invariant_emis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L831), [`invariant_intensity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L840), [`emis_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L849), [`emis_model_bins`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L885), [`emis_model_synchpl`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L910), [`emis_model_interp`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L919), [`emis_model_synchth`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L925), [`emis_model_lambda`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L932)
+[`interpemis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L80), [`rhoemis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L144), [`fbbemis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L153), [`bbemis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L162), [`fbbpolemis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L170), [`brememisheroic`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L188), [`initialize_emissivity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L369), [`calc_emissivity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L461), [`assign_emis_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L573), [`initialize_emis_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L625), [`del_emis_params`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L646), [`polsynchemis_wrapper`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L654), [`lambda`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L706), [`del_emissivity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L711), [`calc_opt_depth`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L786), [`rotate_emis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L797), [`invariant_emis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L831), [`invariant_intensity`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L840), [`emis_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L849), [`emis_model_bins`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L885), [`emis_model_synchpl`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L910), [`emis_model_interp`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L919), [`emis_model_synchth`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L925), [`emis_model_lambda`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/emis.f90#L932)
 
 </details>
 
@@ -492,9 +496,13 @@ Individual evidence under review
 
 <details><summary>fluid_model_powerlaw.f90 (3 definitions)</summary>
 
+Compared by [analytic_profiles.rs](../crates/grtrans-physics/tests/analytic_profiles.rs)
+
+[`init_powerlaw`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_powerlaw.f90#L26), [`powerlaw_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_powerlaw.f90#L102)
+
 Individual evidence under review
 
-[`init_powerlaw`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_powerlaw.f90#L26), [`powerlaw_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_powerlaw.f90#L102), [`del_powerlaw`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_powerlaw.f90#L132)
+[`del_powerlaw`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_powerlaw.f90#L132)
 
 </details>
 
@@ -508,9 +516,13 @@ Compared by [test_electron_modules.py](../tests/python/test_electron_modules.py)
 
 <details><summary>fluid_model_sphacc.f90 (5 definitions)</summary>
 
+Compared by [analytic_profiles.rs](../crates/grtrans-physics/tests/analytic_profiles.rs)
+
+[`init_sphacc`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L13), [`sphacc_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L450), [`sphacc_vals%temper`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L482), [`sphacc_vals%vel`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L470)
+
 Individual evidence under review
 
-[`init_sphacc`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L13), [`del_sphacc`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L445), [`sphacc_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L450), [`sphacc_vals%vel`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L470), [`sphacc_vals%temper`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L482)
+[`del_sphacc`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_sphacc.f90#L445)
 
 </details>
 
@@ -564,9 +576,13 @@ Individual evidence under review
 
 <details><summary>fluid_model_toy.f90 (3 definitions)</summary>
 
+Compared by [analytic_profiles.rs](../crates/grtrans-physics/tests/analytic_profiles.rs)
+
+[`init_toy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_toy.f90#L25), [`toy_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_toy.f90#L37)
+
 Individual evidence under review
 
-[`init_toy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_toy.f90#L25), [`toy_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_toy.f90#L37), [`del_toy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_toy.f90#L57)
+[`del_toy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_toy.f90#L57)
 
 </details>
 
@@ -902,5 +918,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 412 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 421 of 727 definitions. The README lists scientific feature coverage.
 

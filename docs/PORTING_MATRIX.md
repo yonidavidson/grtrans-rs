@@ -898,6 +898,32 @@ The unmodified native drivers supplied 2,464 reference returns on 8 and 12 equat
 
 Link the driver below with unmodified `odepack_aux.o` and OpenMP, then run it in the fixture directory to regenerate both fixtures. [Fortran driver](../reference/upstream/implicit_initial_mass.f90) · [Failure outputs](../reference/fixtures/fortran/implicit_initial_mass.txt) · [Successful solves](../reference/fixtures/fortran/implicit_initial_solutions.txt) · [Rust regression](../crates/grtrans-transfer/tests/fixed_initial_derivative.rs)
 
+### Standalone analytic plasma profiles
+
+The two native drivers sample local quantities before ray tracing or radiative transfer. Rust matched every finite value from the bounds-checked x86-64 GNU Fortran build and reproduced every native NaN. The maximum scaled difference from a second build using the existing camera-library objects was 1.39×10⁻⁷. The Rust tests allow 4×10⁻⁷ for POWERLAW and SARIAF, 3×10⁻⁷ for SPHACC, and 3×10⁻¹⁴ for TOY, using |Rust − Fortran| / max(1, |Fortran|).
+
+| Model | Native inputs and outputs |
+| --- | --- |
+| POWERLAW and SARIAF | Five parameter sets per model include default values, all arguments supplied, partial overrides and a reset. In Rust, struct update syntax with `..Default::default()` supplies omitted fields. The 3,360 sampled values cover the seven local plasma and velocity quantities at three spins, including points just inside and outside the POWERLAW angular cut and both SARIAF density prescriptions. The BL06 prescription can produce NaN on the exact pole. The Python f2py compatibility interface preserves its own default-argument convention. |
+| SPHACC | All 1,918 stored table entries match after conversion to native default REAL. The density, field, temperature and radial velocity match at 165 points in forward and reverse order, including both endpoints of the shared interval. Rust caches the two rounded coordinate grids and follows Fortran's mixed-precision interpolation. Beyond this interval the original can index outside a table. Rust extrapolates along its nearest edge interval. |
+| TOY | Three parameter sets cover 72 density and angular-momentum outputs, including the strict density cutoff, poles, signed rotation and invalid cylindrical radii. These local values precede the separate magnetic-vector conventions in the camera. |
+
+To regenerate the fixtures, set `upstream` to the c76cb11 source directory and `drivers` to this repository’s `reference/upstream` directory. Run these commands in an empty build directory. Initializing local integers sets the starting guess for the native temperature bracket search.
+
+```sh
+gfortran -O0 -fcheck=bounds -finit-integer=0 -I"$upstream" -c \
+  "$upstream/phys_constants.f90" "$upstream/interpolate_aux.f" "$upstream/interpolate.f90" \
+  "$upstream/fluid_model_powerlaw.f90" "$upstream/fluid_model_sariaf.f90" \
+  "$upstream/fluid_model_sphacc.f90" "$upstream/fluid_model_toy.f90"
+gfortran "$drivers/analytic_profiles.f90" fluid_model_powerlaw.o fluid_model_sariaf.o phys_constants.o -o analytic
+gfortran "$drivers/spherical_toy_profiles.f90" fluid_model_sphacc.o fluid_model_toy.o \
+  interpolate.o interpolate_aux.o phys_constants.o -o spherical
+./analytic
+./spherical
+```
+
+[POWERLAW and SARIAF driver](../reference/upstream/analytic_profiles.f90) · [SPHACC and TOY driver](../reference/upstream/spherical_toy_profiles.f90) · [Rust comparisons](../crates/grtrans-physics/tests/analytic_profiles.rs)
+
 ### Electron heating and snapshot unit conversion
 
 The Rust `electron_heating` module exposes six single-cell prescriptions from `fluid.f90`. The camera paths for HARM-family and KORAL-family snapshots use the same functions. The native driver evaluates arrays of cells.
