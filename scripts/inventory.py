@@ -69,7 +69,7 @@ META = {
     "geodesics.f90": ("Geodesic sampling and geokerr orchestration", "per-pixel geokerr call; BL coordinate assembly; wave-vector reconstruction", "grtrans-geodesics::rays", "class_four_vector, interpolate, kerr, geokerr_wrapper.f"),
     "class_geokerr.f90": ("geokerr f2py wrapper object", "state for f2py driver", "grtrans-python wheel: geokerr.class_geokerr", "geokerr_wrapper.f"),
     "camera.f90": ("Camera/pixel geometry", "polar (nrotype=1) and Cartesian (nrotype=2) pixel grids", "grtrans-geodesics::camera", "fits.f90"),
-    "read_inputs.f90": ("Input namelist parsing", "Fortran namelists geodata/fluiddata/emisdata/general/harm/analytic", "grtrans-io::inputs", "-"),
+    "read_inputs.f90": ("Input namelist parsing", "84 fields across six namelists, numeric sections and fixed-width character substrings", "grtrans::inputs", "-"),
     "grtrans_driver.f90": ("Per-ray driver: fluid, emissivity, transfer, output", "invariant scaling j*g^2, K/g; optical depth; LSODA/delo/formal dispatch; debug quantities", "grtrans-driver (crate `grtrans`)", "all of the above"),
     "pgrtrans.f90": ("f2py entry point / run orchestration", "loops over mu, calls grtrans_driver with OpenMP", "grtrans-python", "grtrans_driver"),
     "grtrans.f90": ("Input-file entry point", "read inputs, run, save", "grtrans CLI", "pgrtrans, read_inputs"),

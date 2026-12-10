@@ -111,8 +111,19 @@ impl Schema {
     }
     fn read(&self, path: &Path, args: &mut FluidArgs) -> Result<(), String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let blocks = try_parse_namelists(&text, Some(self.group))
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let blocks = try_parse_namelists(&text, Some(self.group), |_, key| {
+            Some(match key {
+                "dfile" => (self.path_width, args.dfile.as_str()),
+                "gfile" => (self.path_width, args.gfile.as_str()),
+                "hfile" => (self.path_width, args.hfile.as_str()),
+                "sim" => (
+                    if self.group == "thickdisk" { 40 } else { 100 },
+                    args.sim.as_str(),
+                ),
+                _ => return None,
+            })
+        })
+        .map_err(|e| format!("{}: {e}", path.display()))?;
         let block = blocks
             .get(self.group)
             .ok_or_else(|| format!("{}: missing &{}", path.display(), self.group))?;

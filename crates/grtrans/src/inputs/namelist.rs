@@ -1,5 +1,5 @@
 //! List-directed syntax for the rank-one arrays and scalar fields in GRTRANS.
-use super::Block;
+use super::{as_string, Block, Inputs};
 use std::collections::HashMap;
 
 #[derive(PartialEq, Debug)]
@@ -67,15 +67,70 @@ fn tokens(input: &str) -> Result<Vec<Token>, String> {
     Ok(out)
 }
 
-struct Target {
+/// Byte bounds in a default-kind Fortran CHARACTER variable.
+struct Character<'a> {
+    initial: &'a str,
+    width: usize,
+    start: usize,
+    end: usize,
+}
+
+impl<'a> Character<'a> {
+    fn new(width: usize, initial: &'a str, subscript: Option<&str>) -> Result<Self, String> {
+        let mut start = 1;
+        let mut end = width;
+        if let Some(subscript) = subscript {
+            let (lo, hi) = subscript
+                .split_once(':')
+                .ok_or("character substring requires lower:upper")?;
+            if !lo.is_empty() {
+                start = lo.parse().map_err(|_| "invalid substring start")?;
+            }
+            if !hi.is_empty() {
+                end = hi.parse().map_err(|_| "invalid substring end")?;
+            }
+            if start == 0 || end > width || start > end {
+                return Err(format!("character substring outside 1:{width}"));
+            }
+        }
+        Ok(Self {
+            initial,
+            width,
+            start: start - 1,
+            end,
+        })
+    }
+
+    fn assign(&self, old: Option<&String>, raw: &str) -> Result<String, String> {
+        let prior = old.map(|s| as_string(s));
+        let mut bytes = prior.as_deref().unwrap_or(self.initial).as_bytes().to_vec();
+        bytes.resize(self.width, b' ');
+        let value = as_string(raw);
+        let dest = &mut bytes[self.start..self.end];
+        dest.fill(b' ');
+        let n = dest.len().min(value.len());
+        dest[..n].copy_from_slice(&value.as_bytes()[..n]);
+        let string = String::from_utf8(bytes).map_err(|_| "substring splits a UTF-8 character")?;
+        Ok(format!(
+            "'{}'",
+            string.trim_end_matches(' ').replace('\'', "''")
+        ))
+    }
+}
+
+struct Target<'a> {
+    character: Option<Character<'a>>,
     name: String,
     slot: isize,
     end: isize,
     stride: isize,
 }
 
-impl Target {
-    fn new(key: &str) -> Result<Self, String> {
+impl<'a> Target<'a> {
+    fn new(
+        key: &str,
+        character_field: impl FnOnce(&str) -> Option<(usize, &'a str)>,
+    ) -> Result<Self, String> {
         let (name, subscript) = match key.split_once('(') {
             None => (key, None),
             Some((name, sub)) => (
@@ -90,13 +145,17 @@ impl Target {
             "coefindx" => 7,
             _ => 1,
         };
+        let character = character_field(&name)
+            .map(|(width, initial)| Character::new(width, initial, subscript))
+            .transpose()?;
         let mut target = Self {
+            character,
             name,
             slot: 1,
             end: len,
             stride: 1,
         };
-        if let Some(s) = subscript {
+        if let Some(s) = subscript.filter(|_| target.character.is_none()) {
             let parts: Vec<_> = s.split(':').collect();
             if parts.len() > 3 {
                 return Err("invalid namelist section".into());
@@ -144,11 +203,16 @@ impl Target {
             }
             if !value.is_empty() {
                 let v = block.entry(self.name.clone()).or_default();
+                let value = if let Some(character) = &self.character {
+                    character.assign(v.first(), value)?
+                } else {
+                    value.to_owned()
+                };
                 let i = (self.slot - 1) as usize;
                 if i >= v.len() {
                     v.resize(i + 1, String::new());
                 }
-                v[i] = value.to_string();
+                v[i] = value;
             }
             self.slot = self.slot.saturating_add(self.stride);
         }
@@ -157,12 +221,29 @@ impl Target {
 }
 
 pub fn parse_namelists(text: &str) -> HashMap<String, Block> {
-    try_parse_namelists(text, None).unwrap_or_else(|err| panic!("{err}"))
+    let initial = Inputs::default();
+    try_parse_namelists(text, None, |group, key| {
+        Some(match (group, key) {
+            ("files", "ifile") => (200, "inputs.in"),
+            ("files", "ofile") => (200, "grtrans.out"),
+            ("fluiddata", "fname") => (250, &initial.fname),
+            ("emisdata", "ename") => (250, &initial.ename),
+            ("emisdata", "stype") => (250, &initial.stype),
+            ("general", "iname") => (250, &initial.iname),
+            ("harm", "fdfile") => (250, &initial.fdfile),
+            ("harm", "fgfile") => (250, &initial.fgfile),
+            ("harm", "fhfile") => (250, &initial.fhfile),
+            ("harm", "fsim") => (250, &initial.fsim),
+            _ => return None,
+        })
+    })
+    .unwrap_or_else(|err| panic!("{err}"))
 }
 
-pub(super) fn try_parse_namelists(
+pub(super) fn try_parse_namelists<'a>(
     text: &str,
     selected: Option<&str>,
+    character_field: impl Fn(&str, &str) -> Option<(usize, &'a str)>,
 ) -> Result<HashMap<String, Block>, String> {
     let tokens = tokens(text)?;
     let mut blocks = HashMap::new();
@@ -182,6 +263,7 @@ pub(super) fn try_parse_namelists(
             }
             continue;
         }
+        let group = name.to_ascii_lowercase();
         let mut block = Block::new();
         let mut target = None;
         let mut need_value = true;
@@ -200,7 +282,7 @@ pub(super) fn try_parse_namelists(
                     break;
                 }
                 Token::Value(s) if tokens.get(i + 1) == Some(&Token::Equal) => {
-                    target = Some(Target::new(s)?);
+                    target = Some(Target::new(s, |key| character_field(&group, key))?);
                     need_value = true;
                     i += 2;
                     continue;
@@ -223,7 +305,7 @@ pub(super) fn try_parse_namelists(
             }
             i += 1;
         }
-        blocks.insert(name.to_ascii_lowercase(), block);
+        blocks.insert(group, block);
         if selected.is_some() {
             break;
         }

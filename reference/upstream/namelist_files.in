@@ -1,0 +1,1 @@
+&files ifile='in----.in' ifile(3:6)='puts', ofile='native.raw' ofile(8:)='fits' /

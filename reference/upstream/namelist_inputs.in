@@ -15,7 +15,7 @@
  debug=0,
 /
 &fluiddata
- fname='THINDISK',
+ fname='xxxxDISK' fname(:4)='THINignored',
  dt=5.0,
  nt=1,
  nload=1,
@@ -25,7 +25,7 @@
  sigcut=10000000000.0,
 /
 &emisdata
- ename='BBPOL',
+ ename='BB_old' ename(3:)='POL',
  mbh=10,
  nfreq=2,
  fmin=2.41e+16,
@@ -47,7 +47,7 @@ $general
  iname='lsoda' cflag=1
 $end
 &harm
- fdfile='path/one ''quoted'' file, a=b!',
+ fdfile='path/one ?quoted? file, a=b!' fdfile(10:10)='''' fdfile(17:17)='''',
  fgfile='dump0000rr2.bin',
  fhfile='dump040',
  fnt=1,
@@ -55,7 +55,7 @@ $end
  findf=5206,
  fjonfix=1,
  foffset=0,
- fsim='thickdiskrr2',
+ fsim='thickdiskrr2' fsim(248:250)='abc' fsim(248:)='',
  fdindf=1,
  fmagcrit=0,
  fscalefac=1.0,
