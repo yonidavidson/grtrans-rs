@@ -49,6 +49,7 @@ pub enum SolverError {
     EventFunction,
     SingularMass,
     SingularMatrix,
+    Preconditioner,
     ResidualStop,
     ResidualRetry,
 }
@@ -56,6 +57,7 @@ impl fmt::Display for SolverError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
             Self::InitialRoot => "DLSODAR event remains zero near the initial time",
+            Self::Preconditioner => "Krylov preconditioner reported a fatal error",
             Self::SingularMatrix => "zero pivot in the sparse matrix",
             Self::SingularMass => {
                 "singular initial mass matrix; supply a consistent initial derivative"
@@ -296,7 +298,10 @@ impl<const N: usize> OdeSession<N> {
         target: f64,
         task: Task,
     ) -> Result<(f64, [f64; N]), SolverError> {
-        if matches!(self.state.strategy, Strategy::Implicit(_)) {
+        if matches!(
+            self.state.strategy,
+            Strategy::Implicit(_) | Strategy::Krylov(_)
+        ) {
             return Err(SolverError::InvalidInput);
         }
         self.advance_problem(&Explicit(system), target, task)
