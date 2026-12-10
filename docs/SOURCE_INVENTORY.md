@@ -516,6 +516,10 @@ Compared by [thickdisk_coordinates.rs](../crates/grtrans-physics/tests/thickdisk
 
 [`calcrmks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L79), [`calcrmks_single`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L95), [`calcthmks6`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L143), [`calcthmks6_single`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L177), [`calcthmks6_8`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L212), [`calcthmks6_8single`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L247), [`findx1mks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L318), [`findx2mks6`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L283), [`findx2mks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L296), [`transformbl2mks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L329), [`umks2uks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L110)
 
+Compared by [thickdisk_fieldline.rs](../crates/grtrans-physics/tests/thickdisk_fieldline.rs)
+
+[`read_thickdisk_fieldline_file`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L815)
+
 Compared by [thickdisk_grid_readback.rs](../crates/grtrans-physics/tests/thickdisk_grid_readback.rs)
 
 [`read_thickdisk_grid_file`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L629)
@@ -530,7 +534,7 @@ Compared by [test_thickdisk.py](../tests/python/test_thickdisk.py)
 
 Individual evidence under review
 
-[`coord_def`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L75), [`thickdisk_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L344), [`read_thickdisk_fieldline_file`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L815), [`initialize_thickdisk_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1190), [`load_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1278), [`advance_thickdisk_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1347), [`update_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1360), [`init_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1384), [`del_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1394)
+[`coord_def`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L75), [`thickdisk_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L344), [`initialize_thickdisk_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1190), [`load_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1278), [`advance_thickdisk_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1347), [`update_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1360), [`init_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1384), [`del_thickdisk_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_thickdisk.f90#L1394)
 
 </details>
 
@@ -882,5 +886,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 360 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 361 of 727 definitions. The README lists scientific feature coverage.
 

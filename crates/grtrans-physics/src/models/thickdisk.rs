@@ -1,17 +1,16 @@
 //! McKinney THICKDISK field-line dumps and simulation grids.
 pub use super::mckinney_grid::CoordinateGrid;
 pub mod diagnostics;
+mod fieldline;
 mod grid;
 use super::{
     mckinney_grid::{CoordinateRecords, Grid, Map},
     snapshot_window::{SnapshotWindow, TimedSnapshot},
 };
 use crate::fluid::{Fluid, FluidArgs, SourceParams};
+pub use fieldline::{read_fieldline_dump, FieldlineCell, FieldlineDump};
 pub use grid::{read_grid_dump, DumpFormat, GridDump};
-use grtrans_core::{
-    four_vector::FourVector,
-    kerr::{blmetric_cov, ksmetric_cov, lnrf_frame_f32, uks2ubl},
-};
+use grtrans_core::{four_vector::FourVector, kerr::lnrf_frame_f32};
 use std::{
     borrow::Cow,
     f64::consts::{PI, TAU},
@@ -289,31 +288,20 @@ impl Snapshot {
         let body = h.body(body, |word| word.parse().map(f32::to_le_bytes))?;
         let mut cells = Vec::with_capacity(h.count()?);
         for (i, row) in body.as_chunks::<4>().0.chunks_exact(h.columns).enumerate() {
-            let v = |j: usize| f64::from(f32::from_le_bytes(row[j]));
-            let (x, y, r, th, ph) = geo.point(i);
-            let radius = geo.map.radius(x);
-            let [dr, tx, ty] =
-                super::mckinney_grid::coordinates::jacobian(x, y, geo.map.radial_break(), theta);
-            let ks = ksmetric_cov(r, th, ph, spin);
-            let transform =
-                |t, vr, vt, vp| FourVector::new([t, dr * vr, tx * vr + ty * vt, TAU * vp], ks);
-            let tu = v(4);
-            let uks = transform(tu, tu * v(5), tu * v(6), tu * v(7));
-            let mut bks = transform(0., v(8), v(9), v(10));
-            let b0 = bks.dot(&uks);
-            bks.data[0] = b0;
-            for q in 1..4 {
-                bks.data[q] = (bks.data[q] + b0 * uks.data[q]) / tu;
-            }
-            let u = uks2ubl(&uks, radius, spin);
-            let mut b = uks2ubl(&bks, radius, spin);
-            b.assign_metric(blmetric_cov(r, th, spin));
-            let mut rho = v(0);
-            let mut pressure = f64::from(h.gamma - 1.) * v(1);
-            if jonfix && b.norm_sq() / rho >= 10. + 20. * ((9. - radius) / 9.).clamp(0., 1.) {
-                rho = f64::from(1e-18_f32);
-                pressure = rho;
-            }
+            let point = geo.point(i);
+            let (_, _, r, th, _) = point;
+            let FieldlineCell {
+                density: rho,
+                pressure,
+                velocity: u,
+                magnetic: b,
+                ..
+            } = h.fieldline_cell(
+                std::array::from_fn(|j| f32::from_le_bytes(row[j])),
+                point,
+                spin,
+                jonfix,
+            );
             let (vr, vt, vp) = if local {
                 lnrf_frame_f32(
                     (u.data[1] / u.data[0]) as f32,
