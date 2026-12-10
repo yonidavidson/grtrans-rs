@@ -229,6 +229,9 @@
     "harmpi_window.txt": {
       "sha256": "d62ee0a156b8ba15d7ed47b760f0232343d89544acaa20ae1100cc7c13bd6149"
     },
+    "hotspot_fluid.txt": {
+      "sha256": "59285e835cdedb215186bceb293e5e0947fd50b5ff4ffef983d154a3658cd688"
+    },
     "hotspot_orbit.txt": {
       "sha256": "4b8e31c575a67879b7d966bbaf6cbb290b32bdab8c78a91c0463805f26585820"
     },
