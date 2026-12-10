@@ -8,7 +8,9 @@ fn standalone_coefficients_match_both_native_modules() {
             .collect();
     let mut count = 0;
     let mut max_relative = 0_f64;
-    for batch in lines.chunks_exact(15) {
+    let (batches, remainder) = lines.as_chunks::<15>();
+    assert!(remainder.is_empty());
+    for batch in batches {
         let rows: Vec<Vec<f64>> = batch
             .iter()
             .map(|line| {
