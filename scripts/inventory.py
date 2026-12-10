@@ -172,6 +172,8 @@ DIRECT_CHECKS = {
     "bessel.f90": [("besselk besselk0 besselk1 besseli0 besseli1", "crates/grtrans-core/src/bessel.rs")],
     "geokerr_wrapper.f": [
         ("rf rc rd rj", "crates/grtrans-geodesics/tests/elliptic_fixture.rs"),
+        ("ellcubicreal ellcubiccomplex ellquarticreal ellquarticcomplex elldoublecomplex geophitime",
+         "crates/grtrans-geodesics/tests/geokerr_quartic.rs"),
         ("zroots", "crates/grtrans-geodesics/tests/zroots_fixture.rs"),
         ("geomu", "crates/grtrans-geodesics/tests/geomu_fixture.rs"),
         ("geokerr", "crates/grtrans-geodesics/tests/geokerr_fixture.rs"),
