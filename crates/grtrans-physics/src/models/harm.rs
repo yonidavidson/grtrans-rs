@@ -51,29 +51,36 @@ pub struct HarmData {
     pub gam: f32,
 }
 
-/// Upstream `umksh2uks`: convert a MKS four-vector component set to KS
-/// spherical components.
-fn umksh2uks(fut: &FourVector, r: f32, x2: f32, hval: f32) -> FourVector {
-    let dthdx2 = (PI * (1.0 + f64::from(1.0 - hval) * (2.0 * PI * f64::from(x2)).cos())) as f32;
-    let mut out = *fut;
-    out.data[1] = r as f64 * fut.data[1];
-    out.data[2] = fut.data[2] * dthdx2 as f64;
-    out
+/// Transform a four-vector from the 2D HARM grid to Kerr–Schild spherical
+/// components. Omitting h selects the upstream default of 0.3.
+pub fn grid_vector_to_ks(mut vector: FourVector, r: f32, x2: f32, h: Option<f32>) -> FourVector {
+    let h = h.unwrap_or(0.3);
+    let dthdx2 = (PI * (1. + f64::from(1. - h) * (2. * PI * f64::from(x2)).cos())) as f32;
+    vector.data[1] *= f64::from(r);
+    vector.data[2] *= f64::from(dthdx2);
+    vector
 }
 
-/// Upstream `transformbl2mksh`: BL -> MKS coordinate transform (x2 by root
-/// find).
-fn transformbl2mksh(r: f32, theta: f32, h: f32) -> (f32, f32) {
-    let x1 = r.ln();
-    let th = theta as f64;
-    let hv = h as f64;
-    let x2 = zbrent(
-        |x| th - PI * x - 0.5 * (1.0 - hv) * (2.0 * PI * x).sin(),
-        0.0,
-        1.0,
-        1e-6,
-    );
-    (x1, x2 as f32)
+/// Residual of the original HARM polar map (findx2harm).
+pub fn polar_residual(x2: f64, theta: f64, h: f64) -> f64 {
+    theta - PI * x2 - 0.5 * (1. - h) * (2. * PI * x2).sin()
+}
+
+/// Map a positive radius and a polar angle in [0, π] to HARM grid coordinates.
+/// The inversion uses the original tolerance. The south pole maps to x2=1
+/// when its single-precision angle rounds just above the double-precision π.
+pub fn grid_coordinates(r: f32, theta: f32, h: f32) -> [f32; 2] {
+    let x2 = if theta == std::f32::consts::PI {
+        1.
+    } else {
+        zbrent(
+            |x| polar_residual(x, f64::from(theta), f64::from(h)),
+            0.,
+            1.,
+            1e-6,
+        ) as f32
+    };
+    [r.ln(), x2]
 }
 
 /// Read the HARM dump (single snapshot).
@@ -205,7 +212,7 @@ pub(crate) fn read_harm_snapshot(
             let th = v[3] as f32;
             let to_bl = |components: &[f64]| {
                 let vector = FourVector::flat(components.try_into().unwrap());
-                let ks = umksh2uks(&vector, r, v[1] as f32, h);
+                let ks = grid_vector_to_ks(vector, r, v[1] as f32, Some(h));
                 uks2ubl(&ks, f64::from(r), f64::from(asim)).data
             };
             let u = to_bl(&v[13..17]);
@@ -280,7 +287,7 @@ fn sample_harm(
     for i in 0..npts {
         let zr = x0[i].data[1] as f32;
         let theta = x0[i].data[2] as f32;
-        let (x1, x2) = transformbl2mksh(zr, theta, data.h);
+        let [x1, x2] = grid_coordinates(zr, theta, data.h);
         let mut lx1 = ((x1 - uniqx1[0]) / (uniqx1[nx1 - 1] - uniqx1[0]) * (nx1 as f32 - 1.0))
             .floor() as i32
             + 1;
