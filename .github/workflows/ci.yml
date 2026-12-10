@@ -27,6 +27,12 @@ jobs:
         run: cargo build --workspace --exclude grtrans-python --release
       - name: Test (all layers, fixtures checked in)
         run: cargo test --workspace --exclude grtrans-python --release
+      - name: Test standalone FITS interface
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libcfitsio-dev
+          cargo test --locked -p grtrans-io --features cfitsio --release
       - name: Fixture checksums
         run: python3 scripts/verify_fixtures.py
 
