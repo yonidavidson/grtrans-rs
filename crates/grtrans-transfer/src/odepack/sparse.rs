@@ -14,7 +14,13 @@ pub struct SparsePattern {
     groups: Vec<Vec<usize>>,
 }
 impl SparsePattern {
-    pub fn new(mut columns: Vec<Vec<usize>>) -> Result<Self, super::SolverError> {
+    pub fn new(columns: Vec<Vec<usize>>) -> Result<Self, super::SolverError> {
+        Self::from_columns(columns, true)
+    }
+    pub(super) fn from_columns(
+        mut columns: Vec<Vec<usize>>,
+        add_diagonal: bool,
+    ) -> Result<Self, super::SolverError> {
         let n = columns.len();
         if n == 0 {
             return Err(super::SolverError::InvalidInput);
@@ -27,7 +33,7 @@ impl SparsePattern {
                 }
                 seen[i] = j;
             }
-            if seen[j] != j {
+            if add_diagonal && seen[j] != j {
                 rows.push(j);
             }
         }

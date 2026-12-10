@@ -235,7 +235,11 @@ impl<const N: usize> OdeSession<N> {
         self.state.time
     }
     pub fn sparse_stats(&self) -> Option<super::SparseStats> {
-        self.state.sparse.as_ref().map(|s| s.stats)
+        self.state
+            .sparse
+            .as_ref()
+            .map(|s| s.stats)
+            .or(self.state.implicit_stats)
     }
     pub fn steps(&self) -> usize {
         self.state.steps
