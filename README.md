@@ -15,6 +15,7 @@ transfer code by [Jason Dexter](https://github.com/jadexter/grtrans)
 
 | Feature | Rust status | Evidence or remaining work |
 | --- | --- | --- |
+| Integration and root finding | All five math routines compared with Fortran | Row dot products, cumulative sums, trapezoids, and scalar and batched Brent iteration histories matched on 754 values. [Reference cases](docs/PORTING_MATRIX.md#integration-and-root-finding) |
 | Interpolation and polynomial derivatives | Tested in both grid precisions and the native single-precision polynomial interface | Compares bracketing, 2D–4D interpolation, Newton coefficients and derivatives through order nine. All 1,289 numeric comparisons matched on Linux. [Cases and precision](docs/PORTING_MATRIX.md#interpolation-and-polynomial-evaluation) |
 | Four-vector algebra | All 72 original routines exercised | Scalar and array comparisons cover the two precisions, metric assignment, normalization cutoffs, component arithmetic and equality. [Precision and metric conventions](docs/PORTING_MATRIX.md#four-vector-overloads) |
 | Kerr geometry and polarization | All 35 routines have individual checks | Four native Fortran cases exercise metric precision, orbits, redshift, polarization transport and both comoving-frame conventions. Separate tests cover the three angular integrals. [Cases and measured errors](docs/PORTING_MATRIX.md#kerr-geometry-and-polarization) |
