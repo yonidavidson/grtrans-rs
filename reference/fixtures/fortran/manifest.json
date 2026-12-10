@@ -130,6 +130,12 @@
     "iharm_1_rho_1.txt": {
       "sha256": "96bfe7ddd93b0ad316e49fdb6c33c0fbe76f620e4d6f0ef9acca594a18e77748"
     },
+    "kerr_frame_output.txt": {
+      "sha256": "ae3a224b6681cdb6867cb7f332843ed989bd0dbe6697ecaeba3ff4d3196dfcef"
+    },
+    "kerr_operations.txt": {
+      "sha256": "c89ee7c5eab50ad6111f5da678ddedb794b5adc40b01260292334d3f11798742"
+    },
     "koral3d_botjet_polsynchth_-1_1.txt": {
       "sha256": "07ffd23a3b0c4e0af4d9fde8a5e6f425b91ce44eba5aaf9f8dcf31b83378d65a"
     },

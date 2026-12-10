@@ -42,6 +42,21 @@ pub fn blmetric_con(r: f64, th: f64, a: f64) -> Metric {
     Metric(m)
 }
 
+/// Boyer-Lindquist single-precision contravariant metric (upstream `blmetric_con_real`).
+pub fn blmetric_con_f32(r: f32, th: f32, a: f32) -> Metric {
+    let cth = th.cos();
+    let sth = th.sin();
+    let delta = r * r - 2.0 * r + a * a;
+    let rho2 = r * r + a * a * cth * cth;
+    let mut m = [0.0f32; 10];
+    m[0] = -((r * r + a * a).powi(2) - a * a * delta * sth * sth) / rho2 / delta;
+    m[3] = -2.0 * a * r / rho2 / delta;
+    m[4] = delta / rho2;
+    m[7] = 1.0 / rho2;
+    m[9] = (delta - a * a * sth * sth) / delta / rho2 / sth / sth;
+    Metric::from(m)
+}
+
 /// Boyer-Lindquist covariant metric computed in single precision and
 /// widened to f64 (upstream `blmetric_cov_real`). Used by the thin-disk
 /// fluid model, which passes `real` arguments and receives an `real` array.
@@ -380,15 +395,10 @@ pub fn calc_kb_ang(k: &FourVector, b: &FourVector, u: &FourVector, r: f64, th: f
     let bdotb = b.dot(&b);
     let kdotk = k.dot(&k);
     let om = -k.dot(&u);
-    let mut cdot2 = bdotk * bdotk / bdotb / (kdotk + om * om);
-    if cdot2 < 0.0 {
-        cdot2 = 0.0;
-    }
-    if cdot2 > 1.0 {
-        cdot2 = 1.0;
-    }
-    let sign = if bdotk >= 0.0 { 1.0 } else { -1.0 };
-    (sign * cdot2.sqrt()).acos()
+    let cdot2 = bdotk * bdotk / bdotb / (kdotk + om * om);
+    // The outer Fortran MERGE selects one for unordered comparisons (zero field).
+    let cdot2 = if cdot2 <= 1.0 { cdot2.max(0.0) } else { 1.0 };
+    cdot2.sqrt().copysign(bdotk).acos()
 }
 
 /// Walker-Penrose polarization transport (upstream `transport_perpk`).
@@ -497,6 +507,146 @@ pub fn comoving_ortho_with_basis(
     k: &mut FourVector,
     basis: Option<&mut ComovingBasis>,
 ) -> ComovingOrtho {
+    let kap1 = alpha + a * (1. - mus * mus).sqrt();
+    let frame = project_basis(r, th, a, kap1, -beta, -1., u, b, k);
+    if let Some(basis) = basis {
+        *basis = frame;
+    }
+    let khat = frame.wave;
+    let [_, khatr, khatm, khatp] = khat;
+    let bhat = frame.field;
+    let aahat = frame.projected;
+    let bdotb = b.dot(b);
+    let bdotk = bhat[1] * khatr + bhat[2] * khatm + bhat[3] * khatp;
+    let knorm = khatr * khatr + khatm * khatm + khatp * khatp;
+    let sq = knorm.sqrt();
+    let bbhat = [
+        -(aahat[1] * khatp - aahat[2] * khatm) / sq,
+        -(aahat[2] * khatr - aahat[0] * khatp) / sq,
+        -(aahat[0] * khatm - aahat[1] * khatr) / sq,
+    ];
+
+    let (s2xi, c2xi, angnorm);
+    if bdotb > 0.0 {
+        let aadotbp = bhat[1] * aahat[0] + bhat[2] * aahat[1] + bhat[3] * aahat[2];
+        let bpdotbb = bhat[1] * bbhat[0] + bhat[2] * bbhat[1] + bhat[3] * bbhat[2];
+        s2xi = -2.0 * aadotbp * bpdotbb / (aadotbp.powi(2) + bpdotbb.powi(2));
+        c2xi = (bpdotbb * bpdotbb - aadotbp * aadotbp) / (aadotbp.powi(2) + bpdotbb.powi(2));
+        angnorm = bdotk / knorm.sqrt() / bdotb.sqrt();
+    } else {
+        s2xi = 0.0;
+        c2xi = 1.0;
+        angnorm = 0.5;
+    }
+    let angnorm = angnorm.max(-0.99).min(0.99);
+    let ang = angnorm.acos();
+    // g = 1 / khat^t in the comoving orthonormal frame
+    let g = 1.0 / khat[0];
+    let cosne = g * (beta * beta + mus * mus * (alpha * alpha - a * a)).sqrt() / r;
+
+    ComovingOrtho {
+        s2xi,
+        c2xi,
+        ang,
+        g,
+        cosne,
+    }
+}
+
+/// Defined outputs of the original comoving_ortho_debug_old diagnostic.
+#[derive(Clone, Copy, Debug)]
+pub struct HistoricalComovingFrame {
+    /// sin(2ξ), cos(2ξ). Upstream assigns these only for nonzero projected field.
+    pub polarization: Option<(f64, f64)>,
+    pub angle: f64,
+    pub redshift: f64,
+    pub basis: ComovingBasis,
+    /// The two numeric `out` records for a transported (nondegenerate) screen.
+    pub transported_screen: Option<(Metric, [f64; 3])>,
+    /// Departures of each screen vector's squared norm from one (`aabb`).
+    pub screen_norm_errors: [f64; 2],
+    /// Projected field dotted with the first screen vector, itself, and the second (`dot`).
+    pub projected_field_products: [f64; 3],
+}
+
+/// Reproduce the earlier screen orientation and time basis used by the Fortran diagnostic.
+pub fn comoving_ortho_debug_old(
+    r: f64,
+    th: f64,
+    a: f64,
+    alpha: f64,
+    beta: f64,
+    mus: f64,
+    u: &mut FourVector,
+    b: &mut FourVector,
+    k: &FourVector,
+) -> HistoricalComovingFrame {
+    let kappa2 = -alpha - a * (1. - mus * mus).sqrt();
+    let basis = project_basis(r, th, a, beta, kappa2, 1., u, b, k);
+    let [t, kr, kt, kp] = basis.wave;
+    let [_, br, bt, bp] = basis.field;
+    let [ar, at, ap] = basis.projected;
+    let k2 = kr * kr + kt * kt + kp * kp;
+    let bk = br * kr + bt * kt + bp * kp;
+    let perp = [br - kr * bk / k2, bt - kt * bk / k2, bp - kp * bk / k2];
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let perp2 = dot(perp, perp);
+    let kn = k2.sqrt();
+    let screen = [
+        (at * kp - ap * kt) / kn,
+        (ap * kr - ar * kp) / kn,
+        (ar * kt - at * kr) / kn,
+    ];
+    let (polarization, cosine) = if perp2 > 0. {
+        let sa = br * ar + bt * at + bp * ap;
+        let sb = br * screen[0] + bt * screen[1] + bp * screen[2];
+        let norm = sa * sa + sb * sb;
+        (
+            Some((-2. * sa * sb / norm, (sb * sb - sa * sa) / norm)),
+            bk / kn / b.dot(b).sqrt(),
+        )
+    } else {
+        (None, 0.5)
+    };
+    // The paired MERGE expressions also send NaN to the lower bound.
+    let angle = if cosine >= -0.9999 {
+        cosine.min(0.9999)
+    } else {
+        -0.9999
+    }
+    .acos();
+    HistoricalComovingFrame {
+        polarization,
+        angle,
+        redshift: -1. / t,
+        transported_screen: (beta != 0. || kappa2 != 0.).then(|| {
+            let m = u.metric;
+            let [_, fr, ft, fp] = basis.polarization;
+            (
+                m,
+                [fr * m.0[4].sqrt(), ft * m.0[7].sqrt(), fp * m.0[9].sqrt()],
+            )
+        }),
+        screen_norm_errors: [
+            (dot(basis.projected, basis.projected) - 1.).abs(),
+            (dot(screen, screen) - 1.).abs(),
+        ],
+        projected_field_products: [dot(basis.projected, perp), perp2, dot(perp, screen)],
+        basis,
+    }
+}
+
+fn project_basis(
+    r: f64,
+    th: f64,
+    a: f64,
+    kap1: f64,
+    kap2: f64,
+    time_sign: f64,
+    u: &mut FourVector,
+    b: &mut FourVector,
+    k: &FourVector,
+) -> ComovingBasis {
     let metric = blmetric_cov(r, th, a);
     let tmetric = metric; // transpose of a symmetric matrix
     let gtt = metric.0[0];
@@ -514,9 +664,6 @@ pub fn comoving_ortho_with_basis(
     let urc = grr * ur;
     let umc = um * gmm;
 
-    // Walker-Penrose transported basis
-    let kap1 = alpha + a * (1.0 - mus * mus).sqrt();
-    let kap2 = -beta;
     let (al1, al2, al3);
     if kap1 != 0.0 || kap2 != 0.0 {
         let (f1, f2, f3) = transport_perpk(k, r, th, a, &metric, kap1, kap2);
@@ -528,14 +675,14 @@ pub fn comoving_ortho_with_basis(
         al2 = 0.0;
         al3 = 1.0 / metric.0[9].sqrt();
     }
-    let mut aa = FourVector::new([0.0, al1, al2, al3], tmetric);
+    let aa = FourVector::new([0.0, al1, al2, al3], tmetric);
 
     // Kulkarni et al. (2011) normalizations
     let delta = r * r + a * a - 2.0 * r;
     let nr2 = -grr * (utc * ut + upc * up) * (1.0 + umc * um);
     let nm2 = gmm * (1.0 + umc * um);
     let np2 = -(utc * ut + upc * up) * delta * th.sin() * th.sin();
-    let mut ekt = u.scale(-1.0);
+    let mut ekt = u.scale(time_sign);
     let ekr = FourVector::new(
         [
             urc * ut / nr2.sqrt(),
@@ -572,67 +719,20 @@ pub fn comoving_ortho_with_basis(
 
     let bhat = [bhatt, bhatr, bhatm, bhatp];
     let khat = [khatt, khatr, khatm, khatp];
-    let ahat = [ahatt, ahatr, ahatm, ahatp];
-    let _ = ahat;
 
     // upstream re-assigns the metric on the caller's vectors here
     b.assign_metric(tmetric);
     u.assign_metric(tmetric);
-    let _ = &mut aa;
-
-    let bdotb = b.dot(b);
-    // upstream re-computes bdotk from the *frame* components (spatial dot
-    // only; grtrans line 694), not as the BL inner product
-    let bdotk = bhat[1] * khat[1] + bhat[2] * khat[2] + bhat[3] * khat[3];
-    let om = -k.dot(u);
-    let om2 = om * om;
-
     let aahat = [
         ahatr - khat[1] * ahatt / khat[0],
         ahatm - khat[2] * ahatt / khat[0],
         ahatp - khat[3] * ahatt / khat[0],
     ];
-    if let Some(basis) = basis {
-        *basis = ComovingBasis {
-            projected: aahat,
-            polarization: aa.data,
-            wave: khat,
-            field: bhat,
-        };
-    }
-    let knorm = khatr * khatr + khatm * khatm + khatp * khatp;
-    let sq = knorm.sqrt();
-    let bbhat = [
-        -(aahat[1] * khatp - aahat[2] * khatm) / sq,
-        -(aahat[2] * khatr - aahat[0] * khatp) / sq,
-        -(aahat[0] * khatm - aahat[1] * khatr) / sq,
-    ];
-    let _ = om2;
-
-    let (s2xi, c2xi, angnorm);
-    if bdotb > 0.0 {
-        let aadotbp = bhat[1] * aahat[0] + bhat[2] * aahat[1] + bhat[3] * aahat[2];
-        let bpdotbb = bhat[1] * bbhat[0] + bhat[2] * bbhat[1] + bhat[3] * bbhat[2];
-        s2xi = -2.0 * aadotbp * bpdotbb / (aadotbp.powi(2) + bpdotbb.powi(2));
-        c2xi = (bpdotbb * bpdotbb - aadotbp * aadotbp) / (aadotbp.powi(2) + bpdotbb.powi(2));
-        angnorm = bdotk / knorm.sqrt() / bdotb.sqrt();
-    } else {
-        s2xi = 0.0;
-        c2xi = 1.0;
-        angnorm = 0.5;
-    }
-    let angnorm = angnorm.clamp(-0.99, 0.99);
-    let ang = angnorm.acos();
-    // g = 1 / khat^t in the comoving orthonormal frame
-    let g = 1.0 / khat[0];
-    let cosne = g * (beta * beta + mus * mus * (alpha * alpha - a * a)).sqrt() / r;
-
-    ComovingOrtho {
-        s2xi,
-        c2xi,
-        ang,
-        g,
-        cosne,
+    ComovingBasis {
+        projected: aahat,
+        polarization: aa.data,
+        wave: khat,
+        field: bhat,
     }
 }
 
@@ -683,9 +783,12 @@ pub fn calc_kappapw(a: f64, r: f64, mu: f64, p: &FourVector, f: &FourVector) -> 
         (r * r + a * a) * (1.0 - mu * mu).sqrt() * (p.data[3] * f.data[2] - p.data[2] * f.data[3])
             - a * (1.0 - mu * mu).sqrt() * (p.data[0] * f.data[2] - p.data[2] * f.data[0]);
     // kappapw = cmplx(alpha,-beta) * cmplx(r,-a*mu)
-    let (re1, im1) = (alpha, -beta);
-    let (re2, im2) = (r, -a * mu);
-    (re1 * re2 - im1 * im2, re1 * im2 + im1 * re2)
+    let (re1, im1) = (alpha as f32, -beta as f32);
+    let (re2, im2) = (r as f32, (-a * mu) as f32);
+    (
+        f64::from(re1 * re2 - im1 * im2),
+        f64::from(re1 * im2 + im1 * re2),
+    )
 }
 
 /// Polarization angle and related quantities for single-point rays
