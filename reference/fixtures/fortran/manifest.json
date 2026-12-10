@@ -439,6 +439,9 @@
     "lsoda_changes_corrected_rhs.txt": {
       "sha256": "693c796827c1fa5f28d1037f8bf4c2b11ffbe7c39998fd9bb834a515be79f047"
     },
+    "lsoda_time_grid.txt": {
+      "sha256": "021f87093668a418c3f138b3065269f54dda8988b8b7674c833149a7484eb90d"
+    },
     "lsoda_workspace.txt": {
       "sha256": "641fe949cc9aecea60454b35034603bcec507a37cb3f725aec849696c33b1eb4"
     },
@@ -516,6 +519,9 @@
     },
     "odepack_blas.txt": {
       "sha256": "66b6cd43c93e47ba268d61412b708c0c2bd224149dbf5aba62de3903120e2b39"
+    },
+    "odepack_controls.txt": {
+      "sha256": "649da43c190b025fd4746c7f81b6f534a44a44971f7d1154ad45248980fcbfcf"
     },
     "odepack_history.txt": {
       "sha256": "f423bde77cf9a11c52a2831865e9588351420ab8e848d60145dfc418ad7c6cf2"
@@ -642,6 +648,9 @@
     },
     "synchrotron_fits.txt": {
       "sha256": "7ddeac026b2858599d6bc46ba0d78507b39b412ab38648e9f47825ab10d6b879"
+    },
+    "tabulated_fluid_samples.txt": {
+      "sha256": "d9b8c01eff90ffaabc402a49675bd9c1c3477cf83fbc2283c3749a697899f6be"
     },
     "test_angular_integrals.txt": {
       "sha256": "4837955ff618055c1e3e99cadeb985c7448c58c0feb64dd7373de01c55edb367"

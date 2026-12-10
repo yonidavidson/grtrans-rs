@@ -16,22 +16,22 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 ### Source coverage
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 604 have individual reference checks linked in the inventory. 1 has no defined upstream result. 122 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 617 have individual reference checks linked in the inventory. 1 has no defined upstream result. 109 still need individual checks.
 
 | Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
 | --- | ---: | ---: | ---: | ---: |
 | Core infrastructure | 142 | 142 | 0 | 0 |
 | Geodesics | 52 | 52 | 0 | 0 |
-| Emissivity | 83 | 66 | 0 | 17 |
-| Radiative transfer | 133 | 84 | 0 | 49 |
-| Fluid models | 266 | 209 | 1 | 56 |
+| Emissivity | 83 | 66 | 0 | [17](docs/SOURCE_INVENTORY.md#emissivity-awaiting-checks) |
+| Radiative transfer | 133 | 93 | 0 | [40](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
+| Fluid models | 266 | 213 | 1 | [52](docs/SOURCE_INVENTORY.md#fluid-models-awaiting-checks) |
 | Driver, IO, program | 47 | 47 | 0 | 0 |
 | Fortran tests | 4 | 4 | 0 | 0 |
 <!-- fortran-inventory:end -->
 
 The undefined result is the unused scalar overload of IHARM’s `findx2iharm`. The original function never assigns its return value. The array overload and both coordinate mappings used for IHARM images have reference tests. [IHARM coordinate comparisons](docs/PORTING_MATRIX.md#iharm-coordinate-transforms)
 
-A camera test exercises several routines together. The count above tracks individual comparisons. Use the feature tables for the models, file formats and observables tested on each workflow. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)
+A camera test exercises several routines together. The table counts individual comparisons. Each nonzero count in **Still to check** opens the list of outstanding routines for that area. Use the feature tables below for tested models, file formats and observables. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)
 
 ### Geometry, rays and cameras
 
@@ -58,6 +58,7 @@ A camera test exercises several routines together. The count above tracks indivi
 | --- | --- | --- |
 | FFJET snapshot reader and local plasma | Both byte orders, including split sequential records | The reader preserves both auxiliary arrays. At 36 locations across three spins, all 1,116 comparisons of plasma quantities, four-vectors and their metrics matched the bounds-checked Fortran build on Linux. On the distributed jet dump the four-Stokes image error was 3.70×10⁻⁵. [File layout, pressure convention and test domain](docs/PORTING_MATRIX.md#ffjet-snapshot-and-local-plasma) |
 | Local plasma conversion and POWERLAW heating | Nine model converters compared | All 1,008 defined density, nonthermal density, magnetic field and temperature values matched Fortran on Linux. A 4×4 POWERLAW camera with `gmin=8` matched Stokes I and Q exactly on Linux. Across twelve combinations of `gmin` and `fbeta`, the largest relative error in any Stokes component was 2.46×10⁻⁴. [Inputs and original heating convention](docs/PORTING_MATRIX.md#local-plasma-conversion-and-powerlaw-heating) |
+| NUMDISK, PHATDISK and FFJET fluid samplers | Compared at six locations and three spins | All 360 components of the two disk polarization metrics agreed within 4.38×10⁻¹⁶ scaled error. The largest relative difference in the PHATDISK flux samples was 1.50×10⁻⁶. The comparison uses a shipped disk table, the original file-based PHATDISK initializer and a generated jet grid. [Sampled fields and reproduction](docs/PORTING_MATRIX.md#disk-and-jet-fluid-samplers) |
 | PHATDISK and its thin-disk temperature profile | Three spins compared against the original | All 232 flux-table entries and 432 interpolated fluxes matched the bounds-checked Linux Fortran build, including the high-frequency tail. The reference includes the radial and frequency grids, temperatures and angular velocities. [Inputs, tolerances and camera checks](docs/PORTING_MATRIX.md#phatdisk-local-flux-tables) |
 | Analytic and bundled models | Tested for specific configurations | THINDISK, FFJET, SPHACC, POWERLAW, SARIAF, PHATDISK, HOTSPOT, SCHNITTMAN and TOY have fixtures. Some upstream calculations require documented choices for undefined values. |
 | Fluid samples for THINDISK, POWERLAW, SARIAF, TOY and SPHACC | Compared at six locations and three black hole spins | The array dispatcher and each standalone sampler reproduced the defined density, temperature, velocity and magnetic field values within a scaled difference of 5.95×10⁻⁷ on Linux. All sampled SPHACC fields matched exactly. Upstream leaves the TOY magnetic four-vector undefined. [Sampled fields, error measure and exclusions](docs/PORTING_MATRIX.md#analytic-fluid-sampling-and-lifecycle) |
@@ -94,7 +95,7 @@ A camera test exercises several routines together. The count above tracks indivi
 | THICKDISK coordinate transforms | Eleven original routines compared | Covers the stretched radial grid, both polar precisions, inverse coordinates and four-vectors. Across five radial breakpoints, the largest scaled inverse-coordinate error was 6.99×10⁻⁹. The five camera reference cases still passed. [Coordinate conventions and results](docs/PORTING_MATRIX.md#thickdisk-coordinate-transforms) |
 | MB09 and THICKDISK coordinate grids | Standalone reader tested for both models | Reads every cell’s coordinates from the original sequential grid file, including singleton axes and nonseparable grids. Across twelve generated files, all 432 coordinate comparisons matched the two Fortran readers exactly. The camera uses separable grids with at least two cells per axis. [Grid formats and camera checks](docs/PORTING_MATRIX.md#mb09-and-thickdisk-coordinate-grids) |
 | MB09 coordinate transforms | Fifteen original routines compared | Covers both polar maps, both precisions, stretched radius, inverse coordinates and four-vectors. All 180 inverse-coordinate values matched Fortran on Linux. The largest scaled vector-component difference was 1.88×10⁻¹². [Maps and camera results](docs/PORTING_MATRIX.md#mb09-coordinate-transforms) |
-| Time series | Partial | `nt` and `dt` step the analytic hotspots. Tests compare three HOTSPOT and SCHNITTMAN frames with and without the `nload > 1` light-travel-time calculation. Partial cameras use zero for untraced arrival times, which upstream leaves uninitialized. HARM, HARM3D, 2D KORAL, KORAL3D, IHARM, MB09, HARMPI and THICKDISK sequences support travel-time look-back and fractional observer steps. |
+| Time series | Tested for the listed models and snapshot windows | `nt` and `dt` step the analytic hotspots. The camera and Rust library share the same timestep routine. Direct comparisons cover both hotspot clocks and a rolling HARMPI window. Tests compare three HOTSPOT and SCHNITTMAN frames with and without the `nload > 1` light-travel-time calculation. Partial cameras use zero for untraced arrival times, which upstream leaves uninitialized. HARM, HARM3D, 2D KORAL, KORAL3D, IHARM, MB09, HARMPI and THICKDISK sequences support travel-time look-back and fractional observer steps. [Timestep interfaces and checked cases](docs/PORTING_MATRIX.md#advancing-a-loaded-fluid-model) |
 
 ### Emission and transfer
 
@@ -142,6 +143,7 @@ A camera test exercises several routines together. The count above tracks indivi
 | Fortran driver | Rust support verified against the original | Reference coverage |
 | --- | --- | --- |
 | DLSODA | Automatic Adams/BDF switching, dense and banded Jacobians | 104 returns across output tasks, directions and band layouts. A further 240 DLSODA/DLSODAR returns cover Jacobian changes and reducing the equation count during integration. [Continuation results and callback-count difference](docs/PORTING_MATRIX.md#dlsoda-and-dlsodar-continuation) DLSODA and DLSODAR also have 52 workspace comparisons, including an interrupted switch to BDF and retry. [Workspace limits](docs/PORTING_MATRIX.md#dlsoda-and-dlsodar-workspace-limits) |
+| GRTRANS LSODA time-grid wrapper | Forward, backward, repeated, stiff and failed integrations compared | The public Rust wrapper also drives the camera. Across 16 native grids, all 224 sampled and final state values, all 16 statuses and all 48 defined counters matched on Linux. [Step bounds, failure output and reproduction](docs/PORTING_MATRIX.md#grtrans-lsoda-time-grid-wrapper) |
 | DLSODE | Fixed Adams/BDF, all 12 method flags | 96 fixed-configuration returns and 108 continuation returns. Another 120 returns cover exact and undersized work arrays for every method flag. [Workspace limits](docs/PORTING_MATRIX.md#fixed-method-workspace-limits) Tests switch methods and Jacobian layouts, change order limits and reduce the number of equations on the same integration history. |
 | DLSODAR | Event detection and continuation, including simultaneous events | 204 returns with event flags and evaluation counts. DLSODAR and DLSODKR can also change the number of monitored events after a root or disable detection. [Event changes and limits](docs/PORTING_MATRIX.md#changing-event-functions-after-a-root) The workspace calculation includes storage for each event function. |
 | DLSODI | Dense and banded linearly implicit systems, including a singular mass matrix | 160 returns plus 72 continuation returns, including a reduction from eight active equations to four with simultaneous method and layout changes. [Continuation comparison](docs/PORTING_MATRIX.md#implicit-method-and-layout-changes) · [80 workspace returns](docs/PORTING_MATRIX.md#implicit-workspace-limits) |
@@ -150,6 +152,8 @@ A camera test exercises several routines together. The count above tracks indivi
 | DLSODIS | Sparse implicit systems with all five structure modes | 300 returns, including a system with an algebraic constraint. A further 84 returns matched Fortran exactly on Linux as the mass and Jacobian structures changed and the active equations fell from eight to five to three. The linked comparison documents a difference in the derivative passed to structure-discovery callbacks after a reduction. [Results and callback limits](docs/PORTING_MATRIX.md#dlsodis-sparse-continuation) |
 | DLSODPK | Functional, incomplete orthogonalization, GMRES, ordinary and scaled CG, and user-supplied linear solves | 168 returns across Adams and BDF, integration directions and preconditioning sides |
 | DLSODKR | Automatic functional/Newton switching, root finding and Krylov solves | 292 returns across all six correctors, time and state events, and Jacobian reuse. A further 28 returns exercise event-count changes and single-step continuation. |
+
+The GRTRANS copy of ODEPACK suppresses diagnostic text. Ten native subprocess runs checked which severity stops execution. The Rust library returns a stop signal for level 2 so applications can handle it. The standalone controls also reproduced the saved output unit and print flag across 36 updates. [Message handling and machine precision](docs/PORTING_MATRIX.md#odepack-message-controls-and-roundoff)
 
 The [porting matrix](docs/PORTING_MATRIX.md#standalone-dlsoda) gives the public APIs, numerical tolerances, reference programs and remaining control options.
 

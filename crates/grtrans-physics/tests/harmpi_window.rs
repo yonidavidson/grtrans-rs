@@ -1,8 +1,8 @@
 use grtrans_core::four_vector::FourVector;
 use grtrans_physics::fluid::{
-    get_fluid_vars, initialize_fluid_model, try_load_fluid_model, FluidArgs, ModelState,
+    get_fluid_vars, initialize_fluid_model, try_load_fluid_model, FluidArgs,
 };
-use std::{fs, path::Path, sync::Arc};
+use std::{fs, path::Path};
 
 fn write_dumps(work: &Path, heated: bool) -> FluidArgs {
     let mut header = [0.; 70];
@@ -94,17 +94,13 @@ fn compact_dump_window_and_ray_samples_match_fortran() {
             let newest = fields.next().unwrap().parse::<i32>().unwrap();
             let dt = fields.next().unwrap().parse::<f64>().unwrap();
             if stage > 0 {
-                let ModelState::Harmpi(window) = &mut loaded.state else {
-                    panic!("unexpected model")
-                };
-                let window = Arc::make_mut(window);
                 if stage == 7 {
                     // Reload after an interrupted two-dump read, at the same observer time.
                     fs::rename(work.join("dump047"), work.join("held")).unwrap();
-                    assert!(window.advance(dt).is_err());
+                    assert!(loaded.advance(dt).is_err());
                     fs::rename(work.join("held"), work.join("dump047")).unwrap();
                 }
-                window.advance(dt).unwrap();
+                loaded.advance(dt).unwrap();
             }
             let rows: Vec<Vec<f64>> = lines
                 .by_ref()

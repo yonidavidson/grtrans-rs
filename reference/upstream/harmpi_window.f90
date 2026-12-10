@@ -1,5 +1,6 @@
 ! Run against fluid_model_harmpi with the documented harmpi-series.patch.
 program harmpi_window
+  use fluid_model, only: advance_fluid_timestep
   use fluid_model_harmpi, only: initialize_harmpi_model,advance_harmpi_timestep,harmpi_vals,del_harmpi_data, &
        rho_arr,kela_arr,metric_cov,metric_con,drdx,gdet,x1_arr,toffset,indf
   use class_four_vector, only: four_vector
@@ -11,6 +12,9 @@ program harmpi_window
   type(four_vector) :: pos(points),u(points),b(points)
   character(100) :: df='dump',hf='header',gf='grid',filename
   integer :: hot,unit,out,frame,ix,iy,iz,i,j,stage
+  character(20),parameter :: model='HARMPI'
+  character(12) :: mode
+  call get_command_argument(1,mode)
   open(newunit=out,file='window.txt',status='replace')
   do hot=0,1
     header=0
@@ -52,7 +56,13 @@ program harmpi_window
       pos(i)%data=[-.375d0*(i-1),5.5d0,.35d0*i,.55d0*i]
     enddo
     do stage=0,size(dt)
-      if(stage>0)call advance_harmpi_timestep(dt(max(1,stage)))
+      if(stage>0)then
+        if(mode=='dispatch')then
+          call advance_fluid_timestep(model,dt(max(1,stage)))
+        else
+          call advance_harmpi_timestep(dt(max(1,stage)))
+        endif
+      endif
       call harmpi_vals(pos,.5,dens,pres,b,u,mag,ent(:,1),ent(:,2),ent(:,3),ent(:,4))
       write(out,'(a,3(1x,i0),2(1x,es25.17e3))')'step',hot,stage,indf,merge(dt(max(1,stage)),0d0,stage>0),toffset
       do i=1,points

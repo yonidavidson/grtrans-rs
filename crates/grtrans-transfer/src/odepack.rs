@@ -8,6 +8,9 @@ use std::sync::OnceLock;
 mod band;
 pub mod blas;
 mod block;
+pub mod controls;
+mod grid;
+pub use grid::{lsoda_basic, lsoda_message, GridControls, GridReport};
 pub mod hessenberg;
 mod history;
 pub use history::{HistoryError, HistoryStep};
@@ -484,7 +487,7 @@ impl<const N: usize> Stepper<N> {
                 let shifted = system.rhs(self.time, &perturbed);
                 let mut inverse = [1.; N];
                 for i in 0..N {
-                    if residual[i].abs() >= f64::EPSILON / weights[i] {
+                    if residual[i].abs() >= controls::UNIT_ROUNDOFF / weights[i] {
                         let numerator = 0.1 * residual[i];
                         let divisor = numerator - self.h * (shifted[i] - rhs[i]);
                         if divisor == 0. {
@@ -538,15 +541,18 @@ impl<const N: usize> Stepper<N> {
         } else {
             // DPRJA, MITER=2. Use the accepted component weights when
             // choosing a perturbation even for a nearly zero state.
-            let mut r0 =
-                1000. * self.h.abs() * f64::EPSILON * (N as f64) * self.strategy.norm(rhs, weights);
+            let mut r0 = 1000.
+                * self.h.abs()
+                * controls::UNIT_ROUNDOFF
+                * (N as f64)
+                * self.strategy.norm(rhs, weights);
             if r0 == 0. {
                 r0 = 1.;
             }
             let mut matrix = [[0.; N]; N];
             for j in 0..N {
                 let mut perturbed = y;
-                let delta = (f64::EPSILON.sqrt() * y[j].abs()).max(r0 / weights[j]);
+                let delta = (controls::UNIT_ROUNDOFF.sqrt() * y[j].abs()).max(r0 / weights[j]);
                 perturbed[j] += delta;
                 self.rhs_calls += 1;
                 let shifted = system.rhs(self.time, &perturbed);
@@ -617,7 +623,7 @@ impl<const N: usize> Stepper<N> {
                 }
                 let delta = self.strategy.norm(&change, weights);
                 let mut converged = if self.strategy == Strategy::Auto {
-                    delta <= 100. * pnorm * f64::EPSILON
+                    delta <= 100. * pnorm * controls::UNIT_ROUNDOFF
                 } else {
                     if m > 0 {
                         self.convergence_rate = (0.2 * self.convergence_rate).max(delta / previous);
@@ -704,7 +710,9 @@ impl<const N: usize> Stepper<N> {
             }
         };
         let ratio = match self.method {
-            Method::Adams if error <= 100.0 * pnorm * f64::EPSILON || self.pdest == 0.0 => {
+            Method::Adams
+                if error <= 100.0 * pnorm * controls::UNIT_ROUNDOFF || self.pdest == 0.0 =>
+            {
                 if !self.stability_limited {
                     return false;
                 }
@@ -723,7 +731,7 @@ impl<const N: usize> Stepper<N> {
                 let adams = constrained(estimate(dm, other_q), self.pdnorm * self.h.abs(), other_q);
                 if adams * 5.0 < 5.0 * estimate(error, q)
                     || adams.max(0.001).powf(1.0 / (other_q + 1) as f64) * dm
-                        <= 1000.0 * f64::EPSILON * pnorm
+                        <= 1000.0 * controls::UNIT_ROUNDOFF * pnorm
                 {
                     return false;
                 }
@@ -946,43 +954,4 @@ impl<const N: usize> Stepper<N> {
             }
         }
     }
-}
-
-/// ODEPACK ITASK=4 with scalar tolerances and a user-provided dense Jacobian.
-/// Output times increase from the far end of a ray towards the observer.
-pub(super) fn solve<const N: usize>(
-    system: &impl System<N>,
-    times: &[f64],
-    output: &mut [[f64; N]],
-    atol: f64,
-    rtol: f64,
-    hmax: f64,
-    max_steps: usize,
-) -> (bool, [usize; 4]) {
-    let options = Options {
-        max_step: hmax,
-        max_steps,
-        ..Options::default()
-    };
-    let Ok(mut session) = Lsoda::new(
-        system, times[0], output[0], times[1], [rtol; N], [atol; N], options,
-    ) else {
-        return (false, [0; 4]);
-    };
-    let end = times[times.len() - 1];
-    let mut success = true;
-    for (i, &target) in times.iter().enumerate().skip(1) {
-        let Ok((_, y)) = session.advance(system, target, Task::AtBefore(end)) else {
-            success = false;
-            break;
-        };
-        output[i] = y;
-    }
-    let (rhs, jac) = session.evaluations();
-    let method = if session.last_method() == Method::Adams {
-        1
-    } else {
-        2
-    };
-    (success, [rhs, jac, method, session.steps()])
 }

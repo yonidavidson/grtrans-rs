@@ -1,5 +1,5 @@
 program hotspot_fluid
-  use fluid_model, only: fluid,get_hotspot_fluidvars,get_schnittman_hotspot_fluidvars
+  use fluid_model, only: fluid,advance_fluid_timestep,get_hotspot_fluidvars,get_schnittman_hotspot_fluidvars
   use fluid_model_hotspot, only: init_hotspot,advance_hotspot_timestep,hotspot_vals
   use fluid_model_hotspot_schnittman, only: init_schnittman_hotspot,advance_schnittman_hotspot_timestep, &
      schnittman_hotspot_vals,rspot,r0spot,n0spot,tspot
@@ -13,6 +13,9 @@ program hotspot_fluid
   type(fluid) :: f
   real :: a,rs,r0,n0,cut,dens(n)
   integer :: config,stage,i,model,out
+  character(20),parameter :: bl_model='HOTSPOT',sc_model='SCHNITTMAN'
+  character(12) :: mode
+  call get_command_argument(1,mode)
   allocate(f%rho(n),f%bmag(n),f%u(n),f%b(n))
   open(newunit=out,file='hotspot_fluid.txt',status='replace')
   do config=1,3
@@ -34,8 +37,13 @@ program hotspot_fluid
     x(8)%data=[1d0,dble(r0),acos(0d0),-acos(0d0)]
     do stage=0,size(steps)
       if(stage>0)then
-        call advance_schnittman_hotspot_timestep(steps(max(1,stage)))
-        call advance_hotspot_timestep(steps(max(1,stage)))
+        if(mode=='dispatch')then
+          call advance_fluid_timestep(sc_model,dble(steps(max(1,stage))))
+          call advance_fluid_timestep(bl_model,dble(steps(max(1,stage))))
+        else
+          call advance_schnittman_hotspot_timestep(steps(max(1,stage)))
+          call advance_hotspot_timestep(steps(max(1,stage)))
+        endif
       endif
       write(out,'(a,2(1x,i0),1x,*(es25.17e3,1x))')'state',config,stage,dble(a),dble(rspot),dble(r0spot), &
         dble(n0spot),dble(tspot),dble(merge(steps(max(1,stage)),0.,stage>0))

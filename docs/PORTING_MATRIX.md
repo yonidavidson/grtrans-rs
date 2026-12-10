@@ -1312,3 +1312,67 @@ gfortran -fcheck=all -fopenmp -I"$upstream" "$repo/reference/upstream/fluid_argu
 ./args
 cmp fluid_arguments.txt "$repo/reference/fixtures/fortran/fluid_arguments.txt"
 ```
+
+## Disk and jet fluid samplers
+
+The native driver compares the array dispatcher to the standalone NUMDISK, PHATDISK and FFJET samplers at six off-axis points and three spins (−0.375, 0 and 0.65625). The two native entry points returned identical fields. The Rust comparison uses each model’s dispatch path and checks the two four-vectors and their ten stored metric components. NUMDISK adds disk temperature, PHATDISK adds the flux at five frequencies, and FFJET adds density, pressure and magnetic magnitude. The distributed NUMDISK table and the generated five-by-five FFJET grid are checked-in inputs. The jet file has no pressure column. This reference sets its in-memory pressure array to zero, as in the Rust reader. [Native program](../reference/upstream/tabulated_fluid_samples.f90) · [Input grids](../reference/fixtures/) · [Native samples](../reference/fixtures/fortran/tabulated_fluid_samples.txt) · [Rust regression](../crates/grtrans-physics/tests/tabulated_fluid_samples.rs)
+
+| Largest difference on x86-64 Linux | NUMDISK | PHATDISK | FFJET |
+| --- | ---: | ---: | ---: |
+| Temperature or plasma primitives | 0 | — | 1.79×10⁻⁷ |
+| Four-vector components | 1.73×10⁻⁸ | 1.60×10⁻⁸ | 8.95×10⁻⁸ |
+| Metric components | 1.37×10⁻⁷ | 1.37×10⁻⁷ | 1.37×10⁻⁷ |
+| Tabulated flux | — | 1.50×10⁻⁶ | — |
+
+The flux error is scaled by the larger of the native magnitude and 10⁻³⁵. All other errors are scaled by the larger of the native magnitude and one. The radius and angle passed to the velocity metric are single precision. The polarization vector carries its own double-precision metric. Keeping that metric reduced the maximum PHATDISK polarization metric error below 4.38×10⁻¹⁶. The original PHATDISK optional-argument camera initializer passes an undefined filename to the thin-disk reader and omits grid allocation. The reference uses an explicit file with the same thin-disk and PHATDISK parameters, then calls the original sampler.
+
+To reproduce, set `repo` and `upstream` to absolute paths to this repository and a built GRTRANS c76cb11. From a writable directory run the following on little-endian Linux.
+
+```sh
+cp "$repo/reference/fixtures/numdisk/phatdiskm8st25.bin" disk.bin
+cp "$repo/reference/fixtures/fortran/ffjet_little.dat" jet.dat
+gfortran -fcheck=all -fopenmp -I"$upstream" "$repo/reference/upstream/tabulated_fluid_samples.f90" \
+  "$upstream/libgrtrans.a" -lcfitsio -o samples
+./samples
+(cd "$repo" && cargo test --release -p grtrans-physics --test tabulated_fluid_samples -- --nocapture)
+```
+
+## GRTRANS LSODA time-grid wrapper
+
+The public Rust `odepack::lsoda_basic` integrates a system at a sequence of requested times using scalar tolerances. The camera uses the same function. It returns every sample, the final or last accepted state, the native status, and four counters in the original order (right-hand-side calls, Jacobian evaluations, last method and accepted steps). The companion `lsoda_message` supplies the nine defined GRTRANS status descriptions. The separate `Lsoda` session interface supports individual solver calls. [Rust implementation](../crates/grtrans-transfer/src/odepack/grid.rs) · [Native driver](../reference/upstream/lsoda_time_grid.f90) · [Regression](../crates/grtrans-transfer/tests/lsoda_time_grid.rs)
+
+Sixteen two-equation grids cover forward and backward integration, repeated times, a switch to BDF, step bounds, excessive work, a convergence failure and an invalid request after a successful step. All 224 sampled and returned state components, all sixteen statuses and all 48 defined counters matched on x86-64 Linux. On failure the wrapper clears the full sample history. The separately returned state can still contain an accepted solution. Where the original leaves counters undefined on entry failure or an all-equal grid, Rust returns zero.
+
+The presence of the native `mt` argument selects a stopping point at the *maximum* of the requested times. A descending grid with that option can be rejected at its first step. Without `mt`, a backward integration is supported. The native wrapper enables optional step inputs only when `mxs` is supplied. With that argument omitted, GRTRANS ignores the supplied minimum and maximum steps. [Reference values](../reference/fixtures/fortran/lsoda_time_grid.txt)
+
+To regenerate using the original executable code, set `repo` and `upstream` to absolute paths and run from an empty directory.
+
+```sh
+gfortran -fcheck=all -fopenmp -I"$upstream" "$repo/reference/upstream/lsoda_time_grid.f90" \
+  "$upstream/libgrtrans.a" -o grid
+./grid
+cmp lsoda_time_grid.txt "$repo/reference/fixtures/fortran/lsoda_time_grid.txt"
+```
+
+## ODEPACK message controls and roundoff
+
+GRTRANS disables the writes inside ODEPACK’s XERRWD. In ten subprocess runs spanning five severity levels and both print settings, the native diagnostic output file stayed empty. Only level 2 executed a Fortran STOP. The Rust interface returns `ControlFlow::Break(())` for that severity, allowing the calling program to decide whether to terminate. Controls belong to the caller. The IXSAV interface returns the old stored value before applying a replacement. Tests cover 36 reads and writes through the raw and validated setters, including reset of the logical unit to its default of 6. [Native driver and subprocess probes](../reference/upstream/odepack_controls.f90) · [Rust controls](../crates/grtrans-transfer/src/odepack/controls.rs)
+
+The native DUMACH result was 2⁻⁵² for binary64 under round-to-nearest. All 18 DUMSUM additions agreed bit for bit, including rounded ties, cancellation, negative zero, subnormals and overflow to infinity. The Rust stepper uses the compile-time result of the native halving algorithm. [Reference values](../reference/fixtures/fortran/odepack_controls.txt) · [Rust regression](../crates/grtrans-transfer/tests/odepack_controls.rs)
+
+To reproduce in an empty directory with a built GRTRANS c76cb11 checkout, compile the program under the name `controls` so it can launch the fatal cases separately.
+
+```sh
+gfortran -fcheck=all "$repo/reference/upstream/odepack_controls.f90" \
+  "$upstream/libgrtrans.a" -fopenmp -o controls
+./controls
+cmp odepack_controls.txt "$repo/reference/fixtures/fortran/odepack_controls.txt"
+```
+
+## Advancing a loaded fluid model
+
+Rust callers can advance the observer time of a loaded model with `LoadedFluid::advance(dt)`. This is the same operation the camera uses between frames. An analytic hotspot receives the single-precision timestep of its original routine. Snapshot series receive a double-precision timestep and retain the precision of each model’s stored time offset. A failed HARMPI reload leaves the previous window available for a retry. For HARM and HARM3D with one resident dump, select the series loader when planning to advance it. The standalone single-snapshot loader holds a fixed snapshot. [Library method](../crates/grtrans-physics/src/fluid.rs) · [Camera loop](../crates/grtrans/src/run.rs)
+
+On Linux the original dispatch routine and direct calls to the individual model routines produced byte-identical output in two Fortran drivers. Together they cover three spins and both hotspot clocks, plus compact HARMPI sequences with and without electron heating. The Rust public interface matched all 6,336 hotspot samples and all 2,208 HARMPI fields in the existing bounds-checked references, including partial steps, ordinary advances and a full reload. The HARMPI comparison uses the documented correction to the original snapshot shift. [Orbiting hotspots](#orbiting-hotspot-fluid-samples) · [Native HARMPI driver](../reference/upstream/harmpi_window.f90) · [HARMPI correction](../reference/upstream/harmpi-series.patch)
+
+To compare the native entry points, link each driver to the full upstream library. For HARMPI, put the corrected HARMPI object before the static library. Each driver accepts `dispatch` to use `advance_fluid_timestep`. In an empty working directory run each executable once without arguments and once with `dispatch`, saving the first result before the second run. Compare `hotspot_fluid.txt` or `window.txt` with the first result. [Native hotspot driver](../reference/upstream/hotspot_fluid.f90) · [Hotspot regression](../crates/grtrans-physics/tests/hotspot_fluid.rs) · [HARMPI regression](../crates/grtrans-physics/tests/harmpi_window.rs)

@@ -349,32 +349,7 @@ pub fn try_run(inp: &Inputs) -> Result<Vec<Image>, String> {
                 }
             }
             if frame + 1 < inp.nt {
-                // Both Fortran hotspot routines take dt in single precision.
-                let dt = inp.dt as f32;
-                match &mut loaded.state {
-                    ModelState::Harmpi(window) => {
-                        std::sync::Arc::make_mut(window).advance(inp.dt)?
-                    }
-                    ModelState::Thickdisk(window) => {
-                        std::sync::Arc::make_mut(window).advance(inp.dt)?
-                    }
-                    ModelState::Mb09(window) => std::sync::Arc::make_mut(window).advance(inp.dt)?,
-                    ModelState::Iharm(window) => {
-                        std::sync::Arc::make_mut(window).advance(inp.dt)?;
-                    }
-                    ModelState::Koral(window) => {
-                        std::sync::Arc::make_mut(window).advance(inp.dt)?
-                    }
-                    ModelState::HarmSeries(window) => {
-                        std::sync::Arc::make_mut(window).advance(inp.dt)?
-                    }
-                    ModelState::Harm3dSeries(window) => {
-                        std::sync::Arc::make_mut(window).advance(inp.dt)?
-                    }
-                    ModelState::Hotspot(spot) => spot.advance(dt),
-                    ModelState::Schnittman(spot) => spot.advance(dt),
-                    _ => {}
-                }
+                loaded.advance(inp.dt)?;
             }
         }
     }
