@@ -46,18 +46,20 @@ impl Blocks {
             *x *= factor;
         }
     }
-    pub(super) fn factor(mut self) -> Option<BlockLu> {
+    pub(super) fn factor(mut self) -> Result<BlockLu, usize> {
         let m = self.size;
         let last = self.diagonal.len() - 1;
         let mut diagonal = Vec::with_capacity(last + 1);
-        let first = Chord::factor_rows(m, std::mem::take(&mut self.diagonal[0]))?;
+        let first =
+            Chord::factor_rows(m, std::mem::take(&mut self.diagonal[0])).map_err(|_| 1usize)?;
         solve_columns(&first, &mut self.upper[0], m);
         solve_columns(&first, &mut self.lower[0], m);
         diagonal.push(first);
         subtract_product(&mut self.upper[1], &self.lower[1], &self.lower[0], m);
         for k in 1..last {
             subtract_product(&mut self.diagonal[k], &self.lower[k], &self.upper[k - 1], m);
-            let d = Chord::factor_rows(m, std::mem::take(&mut self.diagonal[k]))?;
+            let d =
+                Chord::factor_rows(m, std::mem::take(&mut self.diagonal[k])).map_err(|_| k + 1)?;
             solve_columns(&d, &mut self.upper[k], m);
             diagonal.push(d);
         }
@@ -73,11 +75,11 @@ impl Blocks {
             &self.upper[last - 1],
             m,
         );
-        diagonal.push(Chord::factor_rows(
-            m,
-            std::mem::take(&mut self.diagonal[last]),
-        )?);
-        Some(BlockLu {
+        diagonal.push(
+            Chord::factor_rows(m, std::mem::take(&mut self.diagonal[last]))
+                .map_err(|_| last + 1)?,
+        );
+        Ok(BlockLu {
             size: m,
             diagonal,
             upper: self.upper,

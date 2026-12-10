@@ -89,11 +89,16 @@ pub enum StepFailure {
     Convergence { component: Option<usize> },
 }
 
-/// Source of a rejected DLSODIS initial derivative (DAINVGS).
+/// Source of a failed initial derivative solve in the linearly implicit drivers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InitialDerivativeFailure {
     Residual(super::ResidualError),
+    /// Sparse DLSODIS mass factorization failed.
     SingularMass,
+    /// One-based LINPACK INFO from DLSODI (last zero pivot).
+    SingularPivot(usize),
+    /// One-based index of the first singular diagonal block in DLSOIBT.
+    SingularBlock(usize),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -131,6 +136,18 @@ pub enum SolverError {
         reason: InitialDerivativeFailure,
         workspace: Box<super::SparseWorkspace>,
     },
+    /// DLSODI/DLSOIBT rejected the bounded work arrays before the initial solve.
+    FixedWorkArrays {
+        short: super::WorkArray,
+        required_real: usize,
+        required_integer: usize,
+    },
+    /// DLSODI/DLSOIBT ISTATE=-8 with IWORK(17:18) and the native failure location.
+    FixedInitialDerivative {
+        reason: InitialDerivativeFailure,
+        required_real: usize,
+        required_integer: usize,
+    },
     StepFailed,
     HistoryRange,
     InitialRoot,
@@ -165,6 +182,10 @@ impl fmt::Display for SolverError {
                 "sparse preprocessing flag {preprocess_flag}, reported real workspace {required}"
             )
             }
+            Self::FixedWorkArrays { short, required_real, required_integer } =>
+                return write!(f, "short {short:?} work array (required LRW {required_real}, LIW {required_integer})"),
+            Self::FixedInitialDerivative { reason, required_real, required_integer } =>
+                return write!(f, "initial derivative failed ({reason:?}, LRW {required_real}, LIW {required_integer})"),
             Self::SparseInitialDerivative { reason, workspace } =>
                 return write!(f,"DLSODIS initial derivative failed ({reason:?}, LRW {}, LIW {})",workspace.real_words,workspace.integer_words),
             Self::SparseDiscoveryResidual { reason, column, required_real, required_integer } => {

@@ -238,6 +238,7 @@ pub fn dlsodis<'a, 's, const N: usize>(
         atol,
         options,
         method,
+        None,
     )
     .map_err(|error| {
         if !report_initial_failure {

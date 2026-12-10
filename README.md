@@ -119,6 +119,8 @@ DLSODIS identifies a failed residual during sparse matrix discovery and reports 
 
 When DLSODIS cannot compute the initial derivative, Rust preserves the completed sparse matrix layout and identifies a singular mass matrix or the residual callback that rejected the solve. All 360 failures matched the original workspace lengths, offsets and packed indices. [Initial derivative failures](docs/PORTING_MATRIX.md#failed-dlsodis-initial-derivative)
 
+DLSODI and DLSOIBT can report which pivot or diagonal block made the initial mass matrix singular. The bounded Rust interface also reports a rejected residual and the required work-array sizes. All 112 components of the computed initial derivative matched Fortran on Linux. All 2,464 failure cases matched, including callback counts when workspace was one word short. [Dense, banded and block initialization](docs/PORTING_MATRIX.md#dense-banded-and-block-initial-derivative-failures)
+
 All nine drivers expose the per-equation local error estimate from the last accepted step. All 896 components matched Fortran on 224 returns on Linux, including returns at an event and interpolation to an earlier point within the step. [Local error estimates](docs/PORTING_MATRIX.md#local-error-on-an-accepted-step)
 
 Four drivers also reproduce accepted steps whose timestamps round back to the previous mesh time. All 80 returns matched Fortran for state, step size, counters and status on Linux. [Test conditions and retry behavior](docs/PORTING_MATRIX.md#time-steps-below-machine-resolution)
@@ -127,14 +129,14 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 
 | Area | Evidence still needed for parity |
 | --- | --- |
-| Solver diagnostics and work arrays | Compare the remaining high-level solver failure diagnostics, including the dense, banded and block initial-mass solves. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
+| Solver diagnostics and work arrays | Compare the remaining high-level solver diagnostics, including combinations of invalid initialization inputs and failures after an accepted step. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | Simulation inputs | Compare the remaining standalone reader routines. For readers tested on generated snapshots, independent comparisons on production exports are still open. Each model row identifies its data source. [Fluid models and snapshots](#fluid-models-and-snapshots) |
 | Original source coverage | Review the remaining definitions file by file. Link a reproducible comparison for each newly verified behavior and record any input or numerical limit in its workflow row. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) |
 
 The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 365 definitions have individual reference checks linked in the inventory.
+The source audit covers 727 definitions in 59 Fortran files. 367 definitions have individual reference checks linked in the inventory.
 <!-- fortran-inventory:end -->
 
 A camera test exercises several routines together. The count above tracks individual comparisons. Use the feature tables for the models, file formats and observables tested on each workflow. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) · [Validation cases and tolerances](docs/VALIDATION_PLAN.md)

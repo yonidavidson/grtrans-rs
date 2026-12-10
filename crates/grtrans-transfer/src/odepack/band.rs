@@ -99,7 +99,12 @@ impl BandMatrix {
         (jac.factor(), pdnorm, calls)
     }
 
-    pub(super) fn factor(mut self) -> Option<BandLu> {
+    pub(super) fn factor(self) -> Option<BandLu> {
+        self.factor_with_info().ok()
+    }
+
+    pub(super) fn factor_with_info(mut self) -> Result<BandLu, usize> {
+        let mut singular = None;
         let n = self.n;
         let m = self.lower + self.upper;
         let mut pivot: Vec<_> = (0..n).collect();
@@ -114,7 +119,8 @@ impl BandMatrix {
                 }
             }
             if self.data[diag + shift] == 0. {
-                return None;
+                singular = Some(k + 1);
+                continue;
             }
             pivot[k] = k + shift;
             self.data.swap(diag, diag + shift);
@@ -133,9 +139,12 @@ impl BandMatrix {
             }
         }
         if self.data[(n - 1) * self.leading + m] == 0. {
-            return None;
+            return Err(n);
         }
-        Some(BandLu {
+        if let Some(column) = singular {
+            return Err(column);
+        }
+        Ok(BandLu {
             matrix: self,
             pivot,
         })
