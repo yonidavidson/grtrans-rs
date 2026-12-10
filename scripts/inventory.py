@@ -199,6 +199,7 @@ DIRECT_CHECKS = {
         ("dstode dstoda dstodpk dstoka dstodi", "crates/grtrans-transfer/tests/ode_local_error.rs"),
         ("diprep dprep", "crates/grtrans-transfer/tests/dlsodes/continuation.rs"),
         ("diprepi dprepi", "crates/grtrans-transfer/tests/dlsodis/continuation.rs"),
+        ("cntnzu", "crates/grtrans-transfer/tests/sparse_preprocess.rs"),
         ("jgroup", "crates/grtrans-transfer/tests/sparse_matrix.rs"),
         ("odrv sro", "crates/grtrans-transfer/tests/sparse_order.rs"),
         ("cdrv nnfc nnsc nntc", "crates/grtrans-transfer/tests/yale_driver.rs"),
