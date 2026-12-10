@@ -139,6 +139,12 @@
     "mb09_rho_1.txt": {
       "sha256": "3e39660054a5393c069caadb23ba9521666c55aa0104d49c2cdc734ae9738c86"
     },
+    "namelist_canonical.txt": {
+      "sha256": "00c02f54294f4f0c3f9b645aece80dc127c1c4de0622d4fdcf047f85e60e4360"
+    },
+    "namelist_thindisk.txt": {
+      "sha256": "ad325cece19d02004815df3a621ee04543f47aafd9c7f4e12c854b472c574c90"
+    },
     "sariaf_scalar_solvers.txt": {
       "sha256": "89f0e778af87a2cc21d15fd1a8dafd086fc0bf58435601638fd79aaa36abdef5"
     },
