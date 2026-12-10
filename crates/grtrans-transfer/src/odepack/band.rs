@@ -1,5 +1,5 @@
 //! ODEPACK band storage and LINPACK's DGBFA/DGBSL (zero-based indices).
-use super::{norm, System};
+use super::{norm, Strategy, System};
 
 #[derive(Clone)]
 pub struct BandMatrix {
@@ -45,6 +45,7 @@ impl BandMatrix {
         h: f64,
         hl: f64,
         widths: (usize, usize),
+        strategy: Strategy,
     ) -> (Option<BandLu>, f64, usize) {
         let (lower, upper) = widths;
         let mut jac = Self::new(N, lower, upper);
@@ -55,7 +56,7 @@ impl BandMatrix {
             }
         } else {
             // DPRJA, MITER=5. Disjoint columns share one RHS evaluation.
-            let mut r0 = 1000. * h.abs() * f64::EPSILON * (N as f64) * norm(rhs, weights);
+            let mut r0 = 1000. * h.abs() * f64::EPSILON * (N as f64) * strategy.norm(rhs, weights);
             if r0 == 0. {
                 r0 = 1.;
             }

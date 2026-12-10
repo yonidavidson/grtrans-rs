@@ -7,6 +7,9 @@
     "diagnostics_thindisk.txt": {
       "sha256": "68b9dc85ab977809c274b4e317f3987fa40be349ecfb82eace12853a78f0df97"
     },
+    "dlsode.txt": {
+      "sha256": "213f576a80a1e0d0856133194c760cf7ecb8a6984700680273c7e9168e022fa4"
+    },
     "ffjet_pixel6035_geodebug.txt": {
       "sha256": "c6aad7c99ced4f2ced54d89a16d9d10ed758bf95640be306ce1789cbc9bb0c81"
     },
