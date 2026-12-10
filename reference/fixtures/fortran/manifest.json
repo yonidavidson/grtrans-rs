@@ -46,6 +46,9 @@
     "geodebug_sariaf_delo.txt": {
       "sha256": "6aa4585a67e0a3541089fa87866bf60d7ba81e00e60344f0bff16efe32a39101"
     },
+    "geodesic_records.txt": {
+      "sha256": "77fa8a37763845f29ced4ab05616fc37d429ac6c40ffa75d96198580cd80b257"
+    },
     "geokerr_module.txt": {
       "sha256": "25777d6231ac9ed6b3bc2e8c674972e1d6a57c2820dc6bafcaa44e397c8248ec"
     },

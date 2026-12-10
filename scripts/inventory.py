@@ -66,7 +66,7 @@ META = {
     "fluid_model_mb09.f90": ("McKinney & Blandford (2009) GRMHD data reader", "binary dump IO", "grtrans-physics::models::mb09", "class_four_vector, interpolate, kerr, math"),
     "fluid_model_thickdisk.f90": ("Thick-disk GRMHD composite model", "field-line dumps, shell profiles and jet/wind diagnostics", "grtrans-physics::models::thickdisk", "class_four_vector, interpolate, kerr, math"),
     # ---- driver / IO / camera ------------------------------------------------
-    "geodesics.f90": ("Geodesic sampling and geokerr orchestration", "per-pixel geokerr call; BL coordinate assembly; wave-vector reconstruction", "grtrans-geodesics::rays", "class_four_vector, interpolate, kerr, geokerr_wrapper.f"),
+    "geodesics.f90": ("Geodesic sampling and geokerr orchestration", "per-pixel geokerr call, BL coordinates, wave vectors, formatted ray input and interpolation", "grtrans-geodesics::rays and tabulated", "class_four_vector, interpolate, kerr, geokerr_wrapper.f"),
     "class_geokerr.f90": ("geokerr f2py wrapper object", "state for f2py driver", "grtrans-python wheel: geokerr.class_geokerr", "geokerr_wrapper.f"),
     "camera.f90": ("Camera/pixel geometry", "polar (nrotype=1) and Cartesian (nrotype=2) pixel grids", "grtrans-geodesics::camera", "fits.f90"),
     "read_inputs.f90": ("Input namelist parsing", "84 fields across six namelists, numeric sections and fixed-width character substrings", "grtrans::inputs", "-"),

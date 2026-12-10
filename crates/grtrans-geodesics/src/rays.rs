@@ -54,6 +54,29 @@ pub struct Ray {
     pub t0: f64,
 }
 
+impl Ray {
+    /// First sample's Boyer–Lindquist or Kerr–Schild time (get_geo_tabs).
+    /// Empty rays contribute zero to the camera timing pass.
+    pub fn initial_time(&self, kerr_schild: bool) -> f64 {
+        self.x.first().map_or(0., |x| {
+            if kerr_schild {
+                grtrans_core::kerr::bl2ks_time(x.data[1], x.data[0], self.a)
+            } else {
+                x.data[0]
+            }
+        })
+    }
+
+    /// Upstream interp_geo_point for a computed ray. The bracket is one-based.
+    pub fn point_at(&self, lambda: f64, index: &mut isize) -> Option<(FourVector, FourVector)> {
+        let (lo, w) = crate::tabulated::bracket(&self.lambda, lambda, index)?;
+        Some((
+            FourVector::lerp(self.x.get(lo)?, self.x.get(lo + 1)?, w),
+            FourVector::lerp(self.k.get(lo)?, self.k.get(lo + 1)?, w),
+        ))
+    }
+}
+
 /// Upstream `initialize_pixels`: set up the camera and per-pixel data.
 #[allow(clippy::too_many_arguments)]
 pub fn initialize_pixels(

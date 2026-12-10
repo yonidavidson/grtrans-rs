@@ -39,6 +39,14 @@ Documented upstream quirks reproduced or resolved:
 - `geodesics.f90` multiplies `phi0` by the f32 value of π
   (`acos(-1.)`); reproduced exactly.
 
+### Standalone geodesic records
+
+`grtrans_geodesics::tabulated::TabulatedRay::read` reads one ray from a buffered stream and leaves it positioned at the next header. The header contains camera α, β and sample count. Each following record supplies inverse radius, cosine of polar angle, coordinate time, azimuth, affine parameter and two real-valued turning markers. The loader converts inverse radius and cosine to Boyer–Lindquist coordinates and resets the first coordinate time to zero, as upstream does. The format supplies positions only. The original camera driver always computes its own geodesics.
+
+`TabulatedRay::position_at` interpolates a loaded position. For a computed ray, `Ray::point_at` returns both position and wave vector, and `Ray::initial_time` returns Boyer–Lindquist or Kerr–Schild coordinate time. The comparison reads two consecutive rays, tests repeated and omitted fields, continued records and Fortran exponents, then evaluates both endpoints and interior points of increasing and decreasing grids. It supplies explicit wave vectors for the interpolation comparison. The test checks each bracket exactly and uses 3×10⁻¹⁴ absolute tolerance for numeric fields.
+
+To regenerate, link the reference program with `geodesics.o`, `geokerr_wrapper.o`, `class_four_vector.o`, `kerr.o`, `math.o`, `interpolate.o` and `interpolate_aux.o` from c76cb11. Run it beside `geodesic_records.in` to write `geodesic_records.txt`. [Fortran driver](../reference/upstream/geodesic_records.f90) · [Rust regression](../crates/grtrans-geodesics/tests/tabulated_ray.rs)
+
 ## Emissivity
 
 | Upstream | Rust item | Status | Notes |
