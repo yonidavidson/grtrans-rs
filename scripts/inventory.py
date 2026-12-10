@@ -136,6 +136,8 @@ def read_sources(up: Path, commit: str) -> dict[str, str]:
 # These names have individual comparisons against the original procedures.
 # Add entries with their evidence when an individual check is reconciled.
 DIRECT_CHECKS = {
+    "test_ffjet.f90": [("testffjet", "crates/grtrans/examples/fluid_plane.rs")],
+    "test_harm.f90": [("testharm", "crates/grtrans/examples/fluid_plane.rs")],
     "math.f90": [("dot_product_arr tsum cum_sum zbrent zbrent_array", "crates/grtrans-core/tests/math_operations.rs")],
     "polint.f": [("polint", "crates/grtrans-core/tests/interpolation_kernels.rs")],
     "polyvl.f": [("polyvl", "crates/grtrans-core/tests/interpolation_kernels.rs")],

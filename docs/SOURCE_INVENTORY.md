@@ -724,7 +724,7 @@ Individual evidence under review
 
 <details><summary>test_ffjet.f90 (1 definitions)</summary>
 
-Individual evidence under review
+Compared by [fluid_plane.rs](../crates/grtrans/examples/fluid_plane.rs)
 
 [`testffjet`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/test_ffjet.f90#L3)
 
@@ -732,7 +732,7 @@ Individual evidence under review
 
 <details><summary>test_harm.f90 (1 definitions)</summary>
 
-Individual evidence under review
+Compared by [fluid_plane.rs](../crates/grtrans/examples/fluid_plane.rs)
 
 [`testharm`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/test_harm.f90#L2)
 
@@ -754,5 +754,5 @@ Individual evidence under review
 
 </details>
 
-The inventory links individual reference checks for 250 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 252 of 727 definitions. The README lists scientific feature coverage.
 
