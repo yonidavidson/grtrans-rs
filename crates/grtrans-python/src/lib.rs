@@ -8,10 +8,24 @@
 //! maturin develop -m crates/grtrans-python/Cargo.toml
 //! ```
 
-use numpy::{IntoPyArray, PyArray2, PyArray3, PyArrayMethods};
+mod geokerr;
+use geokerr::{_geokerr_path, _geokerr_pixel};
+use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray3, PyArrayMethods};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
+
+type ImageArrays<'py> = (
+    Bound<'py, PyArray2<f64>>,
+    Bound<'py, PyArray3<f64>>,
+    Bound<'py, PyArray1<f64>>,
+);
+
+type RayArrays<'py> = (
+    Bound<'py, PyArray2<f64>>,
+    Bound<'py, PyArray2<f64>>,
+    Bound<'py, PyArray1<f64>>,
+);
 
 /// grtrans-rs version string.
 #[pyfunction]
@@ -239,11 +253,7 @@ fn inputs_from_kwargs(kw: &Bound<'_, PyDict>) -> PyResult<grtrans::inputs::Input
 fn run_image<'py>(
     py: Python<'py>,
     kwargs: Option<&Bound<'py, PyDict>>,
-) -> PyResult<(
-    Bound<'py, PyArray2<f64>>,
-    Bound<'py, PyArray3<f64>>,
-    Bound<'py, numpy::PyArray1<f64>>,
-)> {
+) -> PyResult<ImageArrays<'py>> {
     let empty = PyDict::new(py);
     let kw = kwargs.unwrap_or(&empty);
     render(py, kw, false)
@@ -321,6 +331,7 @@ fn render<'py>(
 /// Returns `(x, k, lambda)` with `x` the BL coordinates (npts, 4),
 /// `k` the covariant wave vector (npts, 4), `lambda` the affine parameter.
 #[pyfunction]
+#[allow(clippy::too_many_arguments)]
 #[pyo3(signature = (alpha, beta, mu0, spin, standard=1, uout=0.01, nup=400))]
 fn geodesic_ray<'py>(
     py: Python<'py>,
@@ -331,11 +342,7 @@ fn geodesic_ray<'py>(
     standard: i32,
     uout: f64,
     nup: usize,
-) -> PyResult<(
-    Bound<'py, PyArray2<f64>>,
-    Bound<'py, PyArray2<f64>>,
-    Bound<'py, numpy::PyArray1<f64>>,
-)> {
+) -> PyResult<RayArrays<'py>> {
     let args = grtrans_geodesics::rays::initialize_pixels(
         true, standard, mu0, -0.5, spin, uout, 1.0, 1.0, 2, alpha, alpha, beta, beta, 1, 1, nup,
     );
@@ -402,6 +409,8 @@ fn mb09_jet_wind_power(
 
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(_geokerr_pixel, m)?)?;
+    m.add_function(wrap_pyfunction!(_geokerr_path, m)?)?;
     m.add_function(wrap_pyfunction!(_pgrtrans_camera, m)?)?;
     m.add_function(wrap_pyfunction!(thickdisk_diagnostics, m)?)?;
     m.add_function(wrap_pyfunction!(mb09_jet_wind_power, m)?)?;

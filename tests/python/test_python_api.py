@@ -17,6 +17,7 @@ import numpy as np
 
 import grtrans_python as gt
 from test_harm3d import check_harm3d
+from test_geokerr_api import check_geokerr_api
 from test_iharm import check_iharm
 from test_thickdisk import check_thickdisk
 from test_harmpi import check_harmpi
@@ -117,6 +118,7 @@ def main() -> int:
     check_thickdisk(root)
     check_harmpi(root)
     check_mb09(root)
+    check_geokerr_api(root)
     check_pgrtrans(root)
     _, single, _ = gt.run_image(**camera, nn=[1, 1, 1])
     np.testing.assert_allclose(single[0, 0, 0], 35.08245, rtol=1e-5)

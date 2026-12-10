@@ -67,7 +67,7 @@ META = {
     "fluid_model_thickdisk.f90": ("Thick-disk GRMHD composite model", "field-line dumps, shell profiles and jet/wind diagnostics", "grtrans-physics::models::thickdisk", "class_four_vector, interpolate, kerr, math"),
     # ---- driver / IO / camera ------------------------------------------------
     "geodesics.f90": ("Geodesic sampling and geokerr orchestration", "per-pixel geokerr call; BL coordinate assembly; wave-vector reconstruction", "grtrans-geodesics::rays", "class_four_vector, interpolate, kerr, geokerr_wrapper.f"),
-    "class_geokerr.f90": ("geokerr f2py wrapper object", "state for f2py driver", "grtrans-python (validation only)", "geokerr_wrapper.f"),
+    "class_geokerr.f90": ("geokerr f2py wrapper object", "state for f2py driver", "grtrans-python wheel: geokerr.class_geokerr", "geokerr_wrapper.f"),
     "camera.f90": ("Camera/pixel geometry", "polar (nrotype=1) and Cartesian (nrotype=2) pixel grids", "grtrans-geodesics::camera", "fits.f90"),
     "read_inputs.f90": ("Input namelist parsing", "Fortran namelists geodata/fluiddata/emisdata/general/harm/analytic", "grtrans-io::inputs", "-"),
     "grtrans_driver.f90": ("Per-ray driver: fluid, emissivity, transfer, output", "invariant scaling j*g^2, K/g; optical depth; LSODA/delo/formal dispatch; debug quantities", "grtrans-driver (crate `grtrans`)", "all of the above"),
@@ -90,7 +90,7 @@ META = {
     "simple_radtrans_integrate_tests.py": ("Transfer-equation checks", "-", "tests", "numpy"),
     "analytic_pol_rad_trans.py": ("Analytic comparison solution for polarized transfer", "Degl'Innocenti-style analytic solution", "tests/reference", "numpy"),
     "namelist.py": ("Namelist writer used by the Python driver", "-", "grtrans-io::inputs (writer)", "-"),
-    "geokerr_interface.py": ("Python wrapper of geokerr via f2py", "-", "validation scripts", "geokerr module"),
+    "geokerr_interface.py": ("Python wrapper of geokerr via f2py", "-", "upstream driver runs against Rust wheel", "geokerr module"),
     "read_geodebug_file.py": ("geodebug.out reader (debug mode)", "-", "debug tooling", "numpy"),
     "pgriter.py": ("Parallel job submission helper (cluster-specific)", "-", "- (not ported)", "python"),
     "pgrface.py": ("Parallel job submission helper (cluster-specific)", "-", "- (not ported)", "python"),

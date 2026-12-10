@@ -16,6 +16,8 @@ use crate::geokerr::radial::{geor, GeorInputs};
 /// meaningful (upstream's modified NUP).
 #[derive(Clone, Debug, Default)]
 pub struct GeokerrResult {
+    /// Radial root classification returned by GEOR or GEOMU.
+    pub ncase: i32,
     /// modified NUP (upstream updates the argument in place)
     pub nup: usize,
     /// possibly modified UF, TPR, TPM, MUF
@@ -122,6 +124,7 @@ pub fn geokerr(
             let res = geor(
                 u0, uf, mu0, mun, a, l, l2, q2, tpm, tpr, su, sm, &gr_cache, phit, true,
             );
+            out.ncase = res.ncase;
             uf = res.uf;
             tpr = res.tpr;
             rffmu2 = res.rffmu2;
@@ -158,6 +161,7 @@ pub fn geokerr(
                 let res = geor(
                     u0, uf, mu0, mun, a, l, l2, q2, tpm, tpr, su, sm, &gr_cache, phit, false,
                 );
+                out.ncase = res.ncase;
                 uf = res.uf;
                 tpr = res.tpr;
                 rffmu2 = res.rffmu2;
@@ -233,6 +237,7 @@ pub fn geokerr(
         ncase: first.ncase,
     };
     let ncase = first.ncase;
+    out.ncase = ncase;
 
     if (ncase > 2 && ncase < 7)
         || (ncase == 1 && su < 0.0)
