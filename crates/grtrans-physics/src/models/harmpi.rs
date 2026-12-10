@@ -1,5 +1,6 @@
 //! HARMPI full and small dumps from fluid_model_harmpi.f90.
 mod bl3;
+mod header;
 use super::{
     harm_grid,
     snapshot_window::{SnapshotWindow, TimedSnapshot},
@@ -11,6 +12,7 @@ use grtrans_core::{
     kerr::{bl2ks_phi, lnrf_frame_f32, uks2ubl},
     math::zbrent,
 };
+pub use header::DumpHeader;
 use std::{
     f64::consts::PI,
     fs::File,
@@ -49,63 +51,43 @@ fn read_line(input: &mut BufReader<File>, path: &str) -> Result<String, String> 
 }
 impl Header {
     fn read(path: &str, spin: f64) -> Result<Self, String> {
-        let line = read_line(&mut open(path)?, path)?;
-        let h: Vec<f64> = line
-            .split_whitespace()
-            .map(|s| {
-                s.replace(['d', 'D'], "e")
-                    .parse()
-                    .map_err(|_| format!("HARMPI {path}: invalid header number"))
-            })
-            .collect::<Result<_, _>>()?;
-        if h.len() < 37 || !h.iter().all(|v| v.is_finite()) {
-            return Err("HARMPI requires a valid simulation header".into());
-        }
-        let dims: [usize; 3] = std::array::from_fn(|i| h[4 + i] as usize);
-        if (0..3).any(|i| dims[i] < 2 || dims[i] as f64 != h[4 + i]) {
+        let metadata =
+            DumpHeader::read(&mut open(path)?).map_err(|e| format!("HARMPI {path}: {e}"))?;
+        let dims = metadata.dimensions.map(|d| d as usize);
+        if metadata
+            .dimensions
+            .iter()
+            .zip(&metadata.fields[4..7])
+            .any(|(&n, &v)| n < 2 || f64::from(n) != v)
+        {
             return Err("invalid HARMPI grid dimensions".into());
         }
-        if (h[18] - spin).abs() > 1e-4 {
+        if (metadata.fields[18] - spin).abs() > 1e-4 {
             return Err("HARMPI snapshot spin differs from camera spin".into());
         }
-        let at = |i: usize, default: f64| h.get(i).copied().unwrap_or(default);
-        let legacy = h.len() == 46;
-        let bl = if legacy { h[44] } else { at(60, 1.) };
-        let bl3 = if bl == 3. {
-            Some(Bl3::from_header(&h)?)
-        } else {
-            None
-        };
-        let heated = !legacy && (at(39, 0.) == 1. || at(40, 0.) == 1.);
-        let small = !legacy && at(67, 0.) == 1.;
-        let npr = at(37, 8.);
-        let columns = if small {
-            npr + if heated { 3. } else { 0. }
-        } else if heated {
-            39. + npr
-        } else {
-            42.
-        };
-        let velocity = 18. + at(38, -1.);
-        if !(8. ..=4096.).contains(&columns)
-            || columns.fract() != 0.
-            || velocity < 0.
-            || velocity.fract() != 0.
-            || (!small && velocity + 12. > columns)
-            || (small && heated && columns < 14.)
+        let bl3 = (metadata.coordinate_system == Some(3.))
+            .then(|| Bl3::from_header(&metadata.fields))
+            .transpose()?;
+        let heated = metadata.heating_flag == 1 || metadata.conduction_flag == 1;
+        let velocity = (18_i64 + i64::from(metadata.total_entropy_flag)) as usize;
+        if (!metadata.small_dump
+            && velocity
+                .checked_add(12)
+                .is_none_or(|n| n > metadata.columns))
+            || (metadata.small_dump && heated && metadata.columns < 14)
         {
             return Err("invalid HARMPI column layout".into());
         }
         Ok(Self {
             bl3,
             dims,
-            spin: h[18] as f32,
-            slope: h[35],
-            gamma: h[19],
+            spin: metadata.spin,
+            slope: metadata.slope,
+            gamma: metadata.gamma,
             heated,
-            small,
-            columns: columns as usize,
-            velocity: velocity as usize,
+            small: metadata.small_dump,
+            columns: metadata.columns,
+            velocity,
         })
     }
     fn count(&self) -> Result<usize, String> {

@@ -112,6 +112,9 @@
     "harmpi_bl3_small_series.txt": {
       "sha256": "1c8b21b5ddc3938c7c29291cf62ed21ffe9bb35dc46150f94194722693c2903e"
     },
+    "harmpi_header.txt": {
+      "sha256": "92cc98935dd5c9b043684e239a298db40e660ce747c547d6e42d46dd583e3836"
+    },
     "harmpi_mks_full_density.txt": {
       "sha256": "a67380d2144589aee8a32a4d20faf966bd0f4a2cb0c3f3e24f733482fbbf4cfd"
     },

@@ -215,7 +215,14 @@ def check_harmpi(root):
             opts = options(mode, gmin, frames)
             for key in ("fdfile", "fgfile", "fhfile"):
                 opts[key] = str(work / opts[key])
+            # External formatted headers may continue over records. The dump
+            # keeps its original single text record before the binary payload.
+            values = (work / "header").read_text().split()
+            (work / "header").write_text("\n".join(",".join(values[i:i+7]) for i in range(0, len(values), 7)) + "\n")
             _, image, _ = gt.run_image(**opts)
+            if frames == 1:
+                _, embedded, _ = gt.run_image(**{**opts, "fhfile": str(work / "dump040")})
+                np.testing.assert_array_equal(embedded, image)
             ref = np.loadtxt(
                 root / "reference/fixtures/fortran" / f"harmpi_{name}.txt"
             ).reshape(frames, 16, opts["nvals"])
