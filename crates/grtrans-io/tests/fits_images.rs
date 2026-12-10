@@ -96,3 +96,76 @@ fn reads_and_reproduces_fortran_image_hdus() {
     FitsFile::open(&path, true).unwrap().delete().unwrap();
     assert!(!path.exists());
 }
+
+#[test]
+fn compares_both_fortran_read_ranks_and_keyword_wrappers() {
+    let mut lines = include_str!("../../../reference/fixtures/fortran/fits_readback.txt").lines();
+    let mut file = FitsFile::open(reference(), false).unwrap();
+    for rank in 1..=2 {
+        for (hdu, bitpix) in [(1, 32), (2, -32), (3, -64)] {
+            file.select_hdu(hdu).unwrap();
+            let row: Vec<f64> = lines
+                .next()
+                .unwrap()
+                .split_whitespace()
+                .map(|v| v.parse().unwrap())
+                .collect();
+            assert_eq!(row.len(), 10);
+            assert_eq!(row[..3], [bitpix as f64, rank as f64, 0.]);
+            // A rank-two Fortran image has the same pixel order as a flat Rust slice.
+            let (any_null, pixels) = match bitpix {
+                32 => {
+                    let mut pixels = [0; 6];
+                    let null = file.read_i32(1, 1, -123, &mut pixels).unwrap();
+                    (null, pixels.map(f64::from))
+                }
+                -32 => {
+                    let mut pixels = [0.; 6];
+                    let null = file.read_f32(1, 1, -100., &mut pixels).unwrap();
+                    (null, pixels.map(f64::from))
+                }
+                -64 => {
+                    let mut pixels = [0.; 6];
+                    let null = file.read_f64(1, 1, -999., &mut pixels).unwrap();
+                    (null, pixels)
+                }
+                _ => unreachable!(),
+            };
+            assert_eq!(any_null, row[3] != 0.);
+            assert_eq!(pixels, row[4..]);
+        }
+    }
+    file.close().unwrap();
+
+    let path = std::env::temp_dir().join(format!("grtrans-fits-keys-{}.fits", std::process::id()));
+    let mut scratch = FitsFile::create(&path).unwrap();
+    scratch
+        .write_header(&ImageHeader {
+            simple: true,
+            bitpix: 8,
+            axes: vec![1],
+            parameter_count: 0,
+            group_count: 1,
+            extend: true,
+        })
+        .unwrap();
+    scratch
+        .write_keyword("COUNT", Keyword::Integer(37), "readback")
+        .unwrap();
+    scratch
+        .write_keyword("SCALE", Keyword::Double(1.25, 4), "readback")
+        .unwrap();
+    scratch.close().unwrap();
+    let bytes = std::fs::read(&path).unwrap();
+    for _ in 0..2 {
+        let expected = lines.next().unwrap().as_bytes();
+        assert!(bytes[..2880]
+            .chunks_exact(80)
+            .any(|card| card.starts_with(expected)
+                && card[expected.len()..].iter().all(|&c| c == b' ')));
+    }
+    FitsFile::open(&path, true).unwrap().delete().unwrap();
+    assert!(!path.exists());
+    assert_eq!(lines.next(), Some("0 0")); // Native delete status and remaining file flag.
+    assert_eq!(lines.next(), None);
+}

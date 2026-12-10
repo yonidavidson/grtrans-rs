@@ -306,6 +306,18 @@ DIRECT_CHECKS["fluid_model_thickdisk.f90"].append((
 ))
 
 
+# Both FITS modules define the same twelve typed pixel overloads, four file
+# operations and one integer keyword writer. The active module adds three wrappers.
+fits_procedures = (
+    "create_fits open_fits close_fits delete_fits write_fits_extra_keyword_int "
+    "write_fits_array_int write_fits_image_int read_fits_array_int read_fits_image_int "
+    "write_fits_array_real write_fits_image_real read_fits_array_real read_fits_image_real "
+    "write_fits_array_dp write_fits_image_dp read_fits_array_dp read_fits_image_dp"
+)
+for module, extras in (("fits.f90", " aftpkyj aftpkyd aftpkys"), ("fits_prealwin_07102014.f90", "")):
+    DIRECT_CHECKS[module] = [(fits_procedures + extras, "crates/grtrans-io/tests/fits_images.rs")]
+
+
 # Match definitions in both fixed- and free-form GRTRANS sources. Interface
 # declarations describe callees. Nested procedures have a distinct qualified name.
 PROCEDURE = re.compile(
