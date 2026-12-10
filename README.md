@@ -94,9 +94,14 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 
 ### Remaining parity work
 
-Open comparisons include the high-level ODEPACK drivers’ workspace and error reporting, structural changes during continuation for sparse and Krylov solvers, and standalone simulation-reader helpers. The original `COSMOS` and `MB` model initializers are commented out at the pinned revision.
+| Area | Evidence still needed for parity |
+| --- | --- |
+| Changing a solver during integration | Compare sparse matrix structure and equation-count changes in DLSODES and DLSODIS, and method or preconditioner changes in DLSODPK and DLSODKR, against the original driver on the same integration history. [Tested driver configurations](#standalone-odepack-drivers) |
+| Solver diagnostics and work arrays | Check the remaining high-level driver outputs and failure returns, including sparse workspace limits. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
+| Simulation inputs | Compare the remaining standalone reader routines. For readers tested on generated snapshots, independent comparisons on production exports are still open. Each model row identifies its data source. [Fluid models and snapshots](#fluid-models-and-snapshots) |
+| Original source coverage | Review the remaining definitions file by file. Link a reproducible comparison for each newly verified behavior and record any input or numerical limit in its workflow row. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) |
 
-Several simulation readers have been compared using generated snapshots. The model rows identify the comparisons that also use a distributed data file. Researchers evaluating a different simulation export can use those rows to check the format and the observables covered.
+The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
 
 <!-- fortran-inventory:start -->
 The source audit covers 727 definitions in 59 Fortran files. 290 definitions have individual reference checks linked in the inventory.
