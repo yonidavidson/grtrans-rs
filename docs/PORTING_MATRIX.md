@@ -48,6 +48,7 @@ Documented upstream quirks reproduced or resolved:
 | `polsynchemis.f90` `synchpl` | `physics::polsynch` | done | columns 1/5 compared (others uninitialized upstream) |
 | `bnu` | `physics::polsynch::bnu` | done | |
 | `polsynchemis.f90` `polsynchth` (thermal) | `physics::polsynch` | done | validated via the polsynch fixture and HARM/POWERLAW end-to-end |
+| `sympolemisth` (POLSYNCHSYMTH) | `physics::polsynch::sympolemisth` | tested | Pandya et al. thermal polarized synchrotron fit. All 11 coefficients compared at four points, including the low-temperature Faraday branch. A 6×6 SARIAF image using DELO agreed with Fortran to 4.6e-7 in normalized absolute error. |
 | `rotate_emis`, `invariant_emis` | `physics::emissivity` | done | |
 | `brememisHEROIC` (BREMS), SYNCHTHBREMS, SYNCHTHAVNOABS | `physics::polsynch::brememis_heroic`, `physics::emissivity` | done | `test_emis_extra` fixture: BREMS bit-exact, SYNCHTHBREMS 1.0e-16, NOABS 1.9e-16. Upstream single-precision-literal quirk reproduced (see VALIDATION_PLAN §3.3) |
 | HYBRIDTH / HYBRIDPL / HYBRIDTHPL | `physics::emissivity` | done | compositions of polsynchth/polsynchpl; `test_emis_extra` ≤2.0e-12 + POWERLAW end-to-end 6.8e-4 for all three |
