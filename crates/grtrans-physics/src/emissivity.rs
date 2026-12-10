@@ -550,7 +550,9 @@ pub fn invariant_emis_g2(e: &mut Emis, g: &[f64]) {
     let n = e.npts;
     for i in 0..n {
         for q in 0..e.neq {
-            e.j[i * e.neq + q] *= g[i] * g[i];
+            // The intermediate j*g can stay finite even when g*g overflows.
+            let j = &mut e.j[i * e.neq + q];
+            *j = (*j * g[i]) * g[i];
         }
         for q in 0..e.nk {
             e.kcoef[i * e.nk + q] /= g[i];

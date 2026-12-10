@@ -303,7 +303,10 @@ DIRECT_CHECKS = {
          "sympolemisth bnu synchbinemis","tests/python/test_polsynchemis.py"),
     ],
     "geodesics.f90": [("load_geodesic interp_geo_point get_geo_tabs","crates/grtrans-geodesics/tests/tabulated_ray.rs")],
-    "emis.f90": [("brememisgray select_emissivity_values","crates/grtrans-physics/tests/emis_historical.rs")],
+    "emis.f90": [
+        ("brememisgray select_emissivity_values", "crates/grtrans-physics/tests/emis_historical.rs"),
+        ("rotate_emis invariant_emis invariant_intensity calc_opt_depth", "crates/grtrans/tests/emis_frames.rs"),
+    ],
     "emis_old.f90": [("interpemis select_emissivity_values calc_emissivity rotate_emis invariant_emis "
                       "invariant_intensity calc_opt_depth emis_model_synchth","crates/grtrans-physics/tests/emis_historical.rs")],
 }

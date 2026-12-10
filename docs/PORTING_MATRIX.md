@@ -1129,3 +1129,17 @@ Of 1,800 return values, all 1,440 finite results matched exactly on x86-64 Linux
 A separate test follows two zero-angular-momentum Schwarzschild rays across the pole with spins supplied as +0.0 and −0.0. The original records the radial azimuth contribution as −π and +π respectively after the turn. This is the same direction modulo a full revolution, but it gives a different unwrapped azimuth history. Rust now preserves the sign bit here. All turn flags, radial case numbers and seven numerical outputs at each of ten samples agreed exactly on Linux. The numerical absolute tolerance is 3×10⁻¹⁰. The bounds-checked and optimized Fortran builds produced identical records. [Native driver](../reference/upstream/geokerr_critical.f90) · [Rust comparison](../crates/grtrans-geodesics/tests/geokerr_critical.rs)
 
 To reproduce, use the [polar-motion build command](#geokerr-polar-motion) with `geokerr_critical.f90` as the driver and compare its standard output with `reference/fixtures/fortran/geokerr_critical.txt`.
+
+### Emission frame and optical depth
+
+The reference uses five ray samples with independent Stokes emission, absorption and Faraday coefficients. It checks the Q/U rotation, invariant emissivity and absorption, intensity-only redshift powers −3, 0 and 3, and the cumulative optical depths of all seven polarized transfer columns. Both scalar and polarized data use a descending path with a repeated coordinate, including zero and negative transfer coefficients. Signed redshifts in the test exercise the algebra.
+
+The volume-emission transformation multiplies emissivity by the redshift twice in sequence. Squaring a large or small redshift first can overflow or underflow even when the transformed emissivity is finite. Two stress cases exercise both limits. All 367 fixture fields matched the original on x86-64 Linux, including the eight depth-column identifiers. The finite nonzero comparisons use a relative tolerance of 5×10⁻¹⁴. [Native driver](../reference/upstream/emis_frames.f90) · [Rust comparison](../crates/grtrans/tests/emis_frames.rs)
+
+With the module files and archive from the upstream `make libgrtrans` build in `upstream`, regenerate from the Rust repository:
+
+```sh
+gfortran -fopenmp -I"$upstream" reference/upstream/emis_frames.f90 "$upstream/libgrtrans.a" -o /tmp/grtrans-emis-frames
+/tmp/grtrans-emis-frames > /tmp/emis_frames.txt
+cmp /tmp/emis_frames.txt reference/fixtures/fortran/emis_frames.txt
+```
