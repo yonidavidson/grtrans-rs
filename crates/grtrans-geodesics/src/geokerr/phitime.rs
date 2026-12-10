@@ -52,23 +52,24 @@ fn neg1_pow(n: i32) -> f64 {
 /// Outputs of `ellphitmu` (upstream's output dummy arguments). `rdc`/`rjc`
 /// are also inputs when `firstpt == false`.
 #[derive(Clone, Copy, Debug, Default)]
-struct EllphitmuOut {
-    elle0: f64,
-    ellef: f64,
-    ellec: f64,
-    ellpi0: f64,
-    ellpif: f64,
-    ellpic: f64,
-    rdc: f64,
-    rjc: f64,
+pub struct LegendreIntegrals {
+    pub elle0: f64,
+    pub ellef: f64,
+    pub ellec: f64,
+    pub ellpi0: f64,
+    pub ellpif: f64,
+    pub ellpic: f64,
+    pub rdc: f64,
+    pub rjc: f64,
 }
 
 /// Upstream `ellphitmu` (lines 2508-2590): Legendre elliptic integrals of the
 /// 1st/2nd/3rd kind for the MU0, MUF and MUPLUS pieces. `n` is in the
 /// Numerical Recipes convention; `rdc`/`rjc` are inputs when
-/// `firstpt == false`.
+/// `firstpt == false`. Pass the result of the previous call to retain the
+/// initial and complete integrals and their Carlson RD/RJ terms.
 #[allow(clippy::too_many_arguments)]
-fn ellphitmu(
+pub fn ellphitmu(
     phi0: f64,
     phif: f64,
     m1: f64,
@@ -77,16 +78,15 @@ fn ellphitmu(
     rf0: f64,
     rff: f64,
     rfc: f64,
-    rdc_in: f64,
-    rjc_in: f64,
-) -> EllphitmuOut {
+    saved: LegendreIntegrals,
+) -> LegendreIntegrals {
     let pi = (-1.0_f64).acos();
-    let mut rdc = rdc_in;
-    let mut rjc = rjc_in;
-    let mut elle0 = 0.0;
-    let mut ellec = 0.0;
-    let mut ellpi0 = 0.0;
-    let mut ellpic = 0.0;
+    let mut rdc = saved.rdc;
+    let mut rjc = saved.rjc;
+    let mut elle0 = saved.elle0;
+    let mut ellec = saved.ellec;
+    let mut ellpi0 = saved.ellpi0;
+    let mut ellpic = saved.ellpic;
     // Convert to argument k from complimentary parameter m1 (line 2543)
     let ak = (1.0 - m1).sqrt();
     // First do mu0, muplus components if they haven't already been calculated
@@ -137,7 +137,7 @@ fn ellphitmu(
         ellpif = ellpic - ellpif;
         ellef = ellec - ellef;
     }
-    EllphitmuOut {
+    LegendreIntegrals {
         elle0,
         ellef,
         ellec,
@@ -152,21 +152,21 @@ fn ellphitmu(
 /// Outputs of `calcphitmuasym`/`calcphitmusym`. `phimu0`/`tmu0` etc. are only
 /// computed when `firstpt == true`; otherwise they are pass-throughs.
 #[derive(Clone, Copy, Debug, Default)]
-struct CalcphitmuOut {
-    phimu0: f64,
-    phimuf: f64,
-    phimum: f64,
-    tmu0: f64,
-    tmuf: f64,
-    tmum: f64,
-    rdc: f64,
-    rjc: f64,
+pub struct PolarIntegrals {
+    pub phimu0: f64,
+    pub phimuf: f64,
+    pub phimum: f64,
+    pub tmu0: f64,
+    pub tmuf: f64,
+    pub tmum: f64,
+    pub rdc: f64,
+    pub rjc: f64,
 }
 
 /// Upstream `calcphitmuasym` (lines 2361-2432): integral pieces of phimu and
 /// tmu in the asymmetric (M_- > 0) case.
 #[allow(clippy::too_many_arguments)]
-fn calcphitmuasym(
+pub fn calcphitmuasym(
     a: f64,
     mneg: f64,
     mpos: f64,
@@ -176,10 +176,9 @@ fn calcphitmuasym(
     rf0: f64,
     rff: f64,
     rfc: f64,
-    rdc_in: f64,
-    rjc_in: f64,
+    saved: PolarIntegrals,
     firstpt: bool,
-) -> CalcphitmuOut {
+) -> PolarIntegrals {
     // After Eq. (45) (lines 2400-2401)
     let fac = a.abs() * muplus;
     let m1 = mneg / mpos;
@@ -195,11 +194,25 @@ fn calcphitmuasym(
     let phi0 = ((mpos - mu0 * mu0) / (mpos - mneg)).sqrt().asin();
     let phif = ((mpos - muf * muf) / (mpos - mneg)).sqrt().asin();
     // Get Legendre integrals of 1st/3rd kind (line 2416)
-    let out = ellphitmu(phi0, phif, m1, -n, firstpt, rf0, rff, rfc, rdc_in, rjc_in);
-    let mut res = CalcphitmuOut {
+    let out = ellphitmu(
+        phi0,
+        phif,
+        m1,
+        -n,
+        firstpt,
+        rf0,
+        rff,
+        rfc,
+        LegendreIntegrals {
+            rdc: saved.rdc,
+            rjc: saved.rjc,
+            ..Default::default()
+        },
+    );
+    let mut res = PolarIntegrals {
         rdc: out.rdc,
         rjc: out.rjc,
-        ..Default::default()
+        ..saved
     };
     // Now calculate required integrals (lines 2418-2430)
     if firstpt {
@@ -222,7 +235,7 @@ fn calcphitmuasym(
 /// Upstream `calcphitmusym` (lines 2435-2504): integral pieces of phimu and
 /// tmu in the symmetric (M_- < 0) case.
 #[allow(clippy::too_many_arguments)]
-fn calcphitmusym(
+pub fn calcphitmusym(
     a: f64,
     mneg: f64,
     mpos: f64,
@@ -232,10 +245,9 @@ fn calcphitmusym(
     rf0: f64,
     rff: f64,
     rfc: f64,
-    rdc_in: f64,
-    rjc_in: f64,
+    saved: PolarIntegrals,
     firstpt: bool,
-) -> CalcphitmuOut {
+) -> PolarIntegrals {
     // Immediately after Eq. (45) (lines 2472-2473)
     let fac = a.abs() * (mpos - mneg).sqrt();
     let m1 = -mneg / (mpos - mneg);
@@ -252,11 +264,25 @@ fn calcphitmusym(
     let phi0 = (mu0 / muplus).acos();
     let phif = (muf / muplus).acos();
     // Use ellpi to calculate other pieces if non-zero (line 2489)
-    let out = ellphitmu(phi0, phif, m1, -n, firstpt, rf0, rff, rfc, rdc_in, rjc_in);
-    let mut res = CalcphitmuOut {
+    let out = ellphitmu(
+        phi0,
+        phif,
+        m1,
+        -n,
+        firstpt,
+        rf0,
+        rff,
+        rfc,
+        LegendreIntegrals {
+            rdc: saved.rdc,
+            rjc: saved.rjc,
+            ..Default::default()
+        },
+    );
+    let mut res = PolarIntegrals {
         rdc: out.rdc,
         rjc: out.rjc,
-        ..Default::default()
+        ..saved
     };
     // Calculate integrals involving mu0 and turning points only if this is
     // the first point on the geodesic (lines 2491-2498)
@@ -1416,6 +1442,15 @@ pub fn geophitime(
         a1 = sm;
         a2 = sm * neg1_pow(tpm + 1);
         a3 = 2.0 * (((2.0 * f64::from(tpm) - sm + 1.0) / 4.0).trunc());
+        let saved = PolarIntegrals {
+            phimu0: phimu1,
+            phimum: phimu3,
+            tmu0: tmu1,
+            tmum: tmu3,
+            rdc,
+            rjc,
+            ..Default::default()
+        };
         if mneg < 0.0 {
             // Protect against rounding errors in roots
             if muplus < mu0 {
@@ -1425,16 +1460,14 @@ pub fn geophitime(
             // This is the symmetric roots case, where the orbit can cross the
             // equatorial plane. Calculate phi, t mu component integrals.
             let out = calcphitmusym(
-                a, mneg, mpos, mu0, muf, muplus, rffmu1, rffmu2, rffmu3, rdc, rjc, firstpt,
+                a, mneg, mpos, mu0, muf, muplus, rffmu1, rffmu2, rffmu3, saved, firstpt,
             );
             rdc = out.rdc;
             rjc = out.rjc;
-            if firstpt {
-                tmu1 = out.tmu0;
-                tmu3 = out.tmum;
-                phimu1 = out.phimu0;
-                phimu3 = out.phimum;
-            }
+            tmu1 = out.tmu0;
+            tmu3 = out.tmum;
+            phimu1 = out.phimu0;
+            phimu3 = out.phimum;
             tmu2 = out.tmuf;
             phimu2 = out.phimuf;
             // Eq. (45)
@@ -1456,16 +1489,14 @@ pub fn geophitime(
             }
             // Calculate phi, t mu component integrals
             let out = calcphitmuasym(
-                a, mneg, mpos, mu0, muf, muplus, rffmu1, rffmu2, rffmu3, rdc, rjc, firstpt,
+                a, mneg, mpos, mu0, muf, muplus, rffmu1, rffmu2, rffmu3, saved, firstpt,
             );
             rdc = out.rdc;
             rjc = out.rjc;
-            if firstpt {
-                tmu1 = out.tmu0;
-                tmu3 = out.tmum;
-                phimu1 = out.phimu0;
-                phimu3 = out.phimum;
-            }
+            tmu1 = out.tmu0;
+            tmu3 = out.tmum;
+            phimu1 = out.phimu0;
+            phimu3 = out.phimum;
             tmu2 = out.tmuf;
             phimu2 = out.phimuf;
             // Eq. (45)

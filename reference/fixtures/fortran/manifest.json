@@ -115,6 +115,9 @@
     "geodesic_records.txt": {
       "sha256": "77fa8a37763845f29ced4ab05616fc37d429ac6c40ffa75d96198580cd80b257"
     },
+    "geokerr_angular.txt": {
+      "sha256": "b6341051f0d64af516cbf4c1b0aba80966888b5d017f7148653565084964471f"
+    },
     "geokerr_camera.txt": {
       "sha256": "a407407063ddfa6d3b76d8eead1bd620090b0e53159de70136c3ff8fae6304d4"
     },
@@ -123,6 +126,9 @@
     },
     "geokerr_integrals.txt": {
       "sha256": "dbc3b70aac3b43ea6eccb1fc244247c7f069a992c262b7d84f50f17760976d32"
+    },
+    "geokerr_inverse.txt": {
+      "sha256": "663a20ba53aa41c430d621f791f522dcb907000a0cfcf8531b21b6ffe3f3fdfe"
     },
     "geokerr_laguer.txt": {
       "sha256": "540a90168618222bc5e54eec046a133962dbeb0b12854de0eab9be0cebacd640"

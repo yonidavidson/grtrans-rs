@@ -1161,3 +1161,23 @@ cp "$upstream/ch24_vals.txt" "$work/"
 (cd "$work" && /tmp/grtrans-emis-dispatch)
 cmp "$work/emis_dispatch.txt" reference/fixtures/fortran/emis_dispatch.txt
 ```
+
+### Geokerr inverse radius and angular integrals
+
+GEOR takes the final polar angle and solves for the inverse radius. On x86-64 Linux, 38 ray configurations yielded 140 comparisons of all 18 reported fields including the roots, turning flag and intermediate integrals. The largest absolute difference divided by max(1, |reference|) was 5.03×10⁻¹⁵. Tests cover radial classes 1, 2, 3, 5, 6, 7 and 8, class 0 rejections, both initial radial directions, repeated roots, equator-crossing and single-hemisphere orbits, and timing enabled and disabled. The degenerate equatorial input exits before reaching the native class 4 branch. [GEOR driver](../reference/upstream/geokerr_inverse.f90) · [Regression](../crates/grtrans-geodesics/tests/inverse_radius.rs)
+
+When the supplied starting radius lies between forbidden radial roots, the native routine moves it to the boundary chosen by the initial direction. Rust now reports the corrected coordinate and uses it on subsequent ray steps. It also retains completed angular terms on rejection and passes the real parameter H1 from the complex-root inversion to the timing routine. Five complete inverse-radius trajectories (twenty samples in total) check all seven sample fields. A sixth, radius-sampled trajectory checks that the corrected starting point leads to an empty result for the selected interval. The largest scaled sample difference was 9.51×10⁻¹⁴. The direct and trajectory regression limits are 3×10⁻¹⁰. The direct GEOR harness explicitly initializes the caller's work variables. In several exact-root paths the original leaves a work value untouched, so their direct comparisons use that supplied value.
+
+The standalone polar time and azimuth routines now take reusable integral state. The reference covers complete and incomplete Legendre integrals, phases on both sides of π/2, symmetric and asymmetric polar roots, both hemispheres, and the pole-crossing special case. On repeated calls the saved initial and complete terms are preserved or updated as in the native routine. The 300 Legendre calls and 40 angular-motion calls agreed exactly on all 2,720 output fields. The test supplies a zero initial RJ cache for the pole case and allows a scaled difference of 3×10⁻¹³. [Angular driver](../reference/upstream/geokerr_angular.f90) · [Regression](../crates/grtrans-geodesics/tests/angular_integrals.rs)
+
+The bounds-checked original and an optimized build with uninitialized real variables initialized to signaling NaN gave identical records for both fixtures. From the Rust checkout, set `upstream` to c76cb11 and run:
+
+```sh
+gfortran -O0 -fcheck=bounds -std=legacy -ffixed-line-length-132 "$upstream/geokerr_wrapper.f" reference/upstream/geokerr_angular.f90 -o /tmp/grtrans-angular
+/tmp/grtrans-angular > /tmp/geokerr_angular.txt
+cmp /tmp/geokerr_angular.txt reference/fixtures/fortran/geokerr_angular.txt
+gfortran -O0 -fcheck=bounds -std=legacy -ffixed-line-length-132 "$upstream/geokerr_wrapper.f" reference/upstream/geokerr_inverse.f90 -o /tmp/grtrans-inverse
+/tmp/grtrans-inverse > /tmp/geokerr_inverse.log
+grep -E '^(ray|sample|history|radial|point) ' /tmp/geokerr_inverse.log > /tmp/geokerr_inverse.txt
+cmp /tmp/geokerr_inverse.txt reference/fixtures/fortran/geokerr_inverse.txt
+```

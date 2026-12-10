@@ -656,6 +656,14 @@ Individual evidence under review
 
 <details><summary>geokerr_wrapper.f (30 definitions)</summary>
 
+Compared by [inverse_radius.rs](../crates/grtrans-geodesics/tests/inverse_radius.rs)
+
+[`geor`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2672)
+
+Compared by [angular_integrals.rs](../crates/grtrans-geodesics/tests/angular_integrals.rs)
+
+[`ellphitmu`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2508), [`calcphitmusym`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2435), [`calcphitmuasym`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2361)
+
 Compared by [geokerr_critical.rs](../crates/grtrans-geodesics/tests/geokerr_critical.rs)
 
 [`phifnkerr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2593), [`tfnkerr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2629)
@@ -691,10 +699,6 @@ Compared by [geomu_fixture.rs](../crates/grtrans-geodesics/tests/geomu_fixture.r
 Compared by [geokerr_fixture.rs](../crates/grtrans-geodesics/tests/geokerr_fixture.rs)
 
 [`geokerr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L357)
-
-Individual evidence under review
-
-[`calcphitmuasym`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2361), [`calcphitmusym`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2435), [`ellphitmu`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2508), [`geor`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/geokerr_wrapper.f#L2672)
 
 </details>
 
@@ -1006,5 +1010,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 551 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 555 of 727 definitions. The README lists scientific feature coverage.
 
