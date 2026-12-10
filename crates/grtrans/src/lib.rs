@@ -28,5 +28,6 @@
 mod diagnostics;
 pub mod driver;
 pub mod fits;
+mod geodebug;
 pub mod inputs;
 pub mod run;

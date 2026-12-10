@@ -10,6 +10,9 @@
     "ffjet_pixel6035_geodebug.txt": {
       "sha256": "c6aad7c99ced4f2ced54d89a16d9d10ed758bf95640be306ce1789cbc9bb0c81"
     },
+    "geodebug_sariaf_delo.txt": {
+      "sha256": "6aa4585a67e0a3541089fa87866bf60d7ba81e00e60344f0bff16efe32a39101"
+    },
     "harm3d_polsynchpl.txt": {
       "sha256": "188c5df8e29d567c16a3ee77ead6ef02a40d988dc4dc60c8ea7a2407be172bbd"
     },

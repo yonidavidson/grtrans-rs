@@ -1,0 +1,17 @@
+--- a/grtrans_driver.f90
++++ b/grtrans_driver.f90
+@@ -96,3 +96,3 @@
+             write(9,*) g%npts, nitems, g%gk%alpha(1), g%gk%beta(1),g%gk%su,g%gk%sm, &
+-                          sparams%mdot,sparams%mbh, fac, g%gk%a, g%gk%mu0
++                          sparams%mdot,sparams%mbh, 0d0, g%gk%a, g%gk%mu0
+ ! geodesic properties
+@@ -390,5 +390,6 @@
+                           vrl,vtl,vpl)
+-                     write(9,*) calcg(1d0/g%x%data(2),cos(g%x%data(3)),g%gk%q2, &
+-                          g%gk%l,g%gk%a, &
+-                          g%tpmarr,g%tprarr,g%gk%su,g%gk%sm,vrl,vtl,vpl)
++                     write(9,*) calcg(1d0/g%x%data(2),cos(g%x%data(3)),spread(g%gk%q2(1),1,g%npts), &
++                          spread(g%gk%l(1),1,g%npts),g%gk%a, &
++                          g%tpmarr,g%tprarr,spread(g%gk%su(1),1,g%npts), &
++                          spread(g%gk%sm(1),1,g%npts),vrl,vtl,vpl)
+                      deallocate(vrl); deallocate(vtl); deallocate(vpl)

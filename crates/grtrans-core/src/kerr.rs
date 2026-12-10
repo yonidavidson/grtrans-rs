@@ -453,6 +453,15 @@ pub struct ComovingOrtho {
     pub cosne: f64,
 }
 
+/// Additional frame vectors written by upstream `comoving_ortho_debug`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ComovingBasis {
+    pub projected: [f64; 3],
+    pub polarization: [f64; 4],
+    pub wave: [f64; 4],
+    pub field: [f64; 4],
+}
+
 /// Comoving orthonormal frame construction (upstream `comoving_ortho_core`;
 /// Beckwith et al. 2008, Shcherbakov & Huang 2011).
 ///
@@ -470,6 +479,23 @@ pub fn comoving_ortho(
     u: &mut FourVector,
     b: &mut FourVector,
     k: &mut FourVector,
+) -> ComovingOrtho {
+    comoving_ortho_with_basis(r, th, a, alpha, beta, mus, u, b, k, None)
+}
+
+/// Compute the same transformation and optionally retain its basis vectors.
+#[allow(clippy::too_many_arguments)]
+pub fn comoving_ortho_with_basis(
+    r: f64,
+    th: f64,
+    a: f64,
+    alpha: f64,
+    beta: f64,
+    mus: f64,
+    u: &mut FourVector,
+    b: &mut FourVector,
+    k: &mut FourVector,
+    basis: Option<&mut ComovingBasis>,
 ) -> ComovingOrtho {
     let metric = blmetric_cov(r, th, a);
     let tmetric = metric; // transpose of a symmetric matrix
@@ -566,6 +592,14 @@ pub fn comoving_ortho(
         ahatm - khat[2] * ahatt / khat[0],
         ahatp - khat[3] * ahatt / khat[0],
     ];
+    if let Some(basis) = basis {
+        *basis = ComovingBasis {
+            projected: aahat,
+            polarization: aa.data,
+            wave: khat,
+            field: bhat,
+        };
+    }
     let knorm = khatr * khatr + khatm * khatm + khatp * khatp;
     let sq = knorm.sqrt();
     let bbhat = [
