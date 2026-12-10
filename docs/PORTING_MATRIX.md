@@ -240,3 +240,18 @@ The wheel function `grtrans_python.thickdisk_diagnostics(grid, dump_prefix, inde
 The [reference patch](../reference/upstream/thickdisk-series.patch) removes unconditional debug reads at cells 2,223 and 449,827, bounds the radial index, takes the time from each dump header, and corrects rolling array lengths and velocity history. It makes the small-grid and time-series comparisons reproducible. The earlier HARM family of readers uses its own time conventions.
 
 Build c76cb11 with the patch and link the [profile driver](../reference/upstream/thickdisk_profiles.f90) to that build. With NumPy and Astropy installed, `python reference/upstream/regenerate_thickdisk.py PATCHED_GRTRANS PROFILE_DRIVER --out /tmp/thickdisk-reference` writes the reference images and profiles. These comparisons cover the binary formats used by the active camera entry point. The alternate formatted source branches and original research dumps remain unverified.
+
+### Standalone geokerr in Python
+
+Install the wheel and import `from geokerr import class_geokerr`. The module provides the array allocation, pixel initialization, ray calculation and cleanup calls used by upstream’s `geokerr_interface.py`. For an existing copy of that driver, `geokerr().run_camera(...)` returns the original nine arrays. The low-level module exposes the radial case in `ncase` and per-sample turning counts in `tpmi` and `tpri`. Array views remain valid during each calculation.
+
+The reference covers nine rays from 3×3 cameras with spin 0.9375, using rectangular GEOR, circular GEOMU with turning-point refinement and circular GEOMU with coordinate-time integration disabled. Turning counts and radial cases matched exactly. The largest absolute differences were 7.0×10⁻¹⁰ for time, 4.7×10⁻¹⁰ for affine parameter, and 2.0×10⁻¹⁴ for azimuth. Disabled integrals have no defined upstream value. Rust initializes those outputs to zero. The original Python wrapper can pass extra-point parameters while allocating only the unrefined length. Rust ignores these parameters when refinement is disabled. The interactive upstream input mode 99 is outside these comparisons. File-mode 0 has its input reads commented out at c76cb11.
+
+To regenerate the fixture with GNU Fortran, run the following from a scratch directory. Set `UPSTREAM` to the pinned checkout and `PORT` to this repository. The driver seeds fields the original leaves unassigned and reserves space for its turning-point writes.
+
+```sh
+gfortran -O2 -fopenmp -std=legacy -ffixed-line-length-none -c "$UPSTREAM/geokerr_wrapper.f"
+gfortran -O2 -fopenmp "$UPSTREAM/class_geokerr.f90" "$PORT/reference/upstream/geokerr_module.f90" geokerr_wrapper.o -o reference_driver
+OMP_NUM_THREADS=1 ./reference_driver > geokerr_module.txt
+PYTHONPATH="$UPSTREAM" python "$PORT/tests/python/test_geokerr_api.py"
+```
