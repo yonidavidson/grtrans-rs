@@ -3,7 +3,7 @@ mod dump;
 use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
 use crate::fluid::{model, Fluid, FluidArgs, SourceParams};
 pub use dump::{DumpCell, DumpLayout, RawDump};
-use grtrans_core::constants::{K, MP, PI};
+use grtrans_core::constants::{MP, PI};
 use grtrans_core::formatted::read_real_record;
 use grtrans_core::four_vector::FourVector;
 use grtrans_core::kerr::{blmetric_cov_f32, lnrf_frame_f32, lnrf_frame_inv_f32};
@@ -547,16 +547,14 @@ pub fn convert(f: &Fluid, sp: &SourceParams) -> (Vec<f64>, Vec<f64>, Vec<f64>, V
         let sigma = b * b / (rho * 8.988e20 * 4.0 * PI);
         let cut = sigma >= sp.sigcut;
         let te = if sp.gminval >= 1.0 && !f.be.is_empty() {
-            let beta2 = (2.0 * f64::from(f.rho[i]) * K * f64::from(f.p[i] + f.be[i])
-                / MP
-                / f64::from(f.bmag[i] * f.bmag[i]))
-            .powi(2);
-            let ratio = if f.bmag[i] > 0.0 {
-                sp.gminval * beta2 / (1.0 + beta2) + 1.0 / (1.0 + beta2)
-            } else {
-                sp.gminval
-            };
-            f64::from(2.0 * f.p[i] + f.be[i]) / (2.0 + ratio)
+            crate::electron_heating::charles_e(
+                f.rho[i],
+                f.p[i] + f.be[i],
+                2. * f.p[i] + f.be[i],
+                f.bmag[i],
+                1.,
+                sp.gminval,
+            )
         } else {
             f64::from(f.p[i])
         };
