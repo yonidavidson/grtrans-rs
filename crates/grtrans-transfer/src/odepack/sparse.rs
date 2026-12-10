@@ -1,5 +1,8 @@
 //! Sparse column grouping, minimum-degree ordering and Yale LDU solves.
+mod capacity;
 mod cdrv;
+pub use capacity::SparseAllocation;
+pub(super) use capacity::{MatrixCapacity, PreprocessPhase};
 mod driver;
 pub use cdrv::YaleDriver;
 mod order;

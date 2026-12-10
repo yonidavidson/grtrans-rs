@@ -11,30 +11,30 @@ const RTOL: State = [1e-6; 4];
 const ATOL: State = [1e-8; 4];
 struct Decay(Cell<usize>);
 
-impl System<4> for Decay {
-    fn rhs(&self, _: f64, y: &State) -> State {
+impl<const N: usize> System<N> for Decay {
+    fn rhs(&self, _: f64, y: &[f64; N]) -> [f64; N] {
         self.0.set(self.0.get() + 1);
         y.map(|v| -v)
     }
-    fn sparse_jacobian_column(&self, _: f64, _: &State, j: usize) -> Option<State> {
-        let mut column = [0.; 4];
+    fn sparse_jacobian_column(&self, _: f64, _: &[f64; N], j: usize) -> Option<[f64; N]> {
+        let mut column = [0.; N];
         column[j] = -1.;
         Some(column)
     }
 }
-impl ImplicitSystem<4> for Decay {
+impl<const N: usize> ImplicitSystem<N> for Decay {
     fn residual(
         &self,
         _: f64,
-        y: &State,
-        s: &State,
+        y: &[f64; N],
+        s: &[f64; N],
         _: ResidualPurpose,
-    ) -> Result<State, ResidualError> {
+    ) -> Result<[f64; N], ResidualError> {
         self.0.set(self.0.get() + 1);
         Ok(std::array::from_fn(|i| -y[i] - s[i]))
     }
-    fn add_mass(&self, _: f64, _: &State, m: &mut ImplicitMatrix<4>) {
-        for i in 0..4 {
+    fn add_mass(&self, _: f64, _: &[f64; N], m: &mut ImplicitMatrix<N>) {
+        for i in 0..N {
             m.add(i, i, 1.);
         }
     }
@@ -228,3 +228,6 @@ fn malformed_descriptors_return_errors_and_unused_words_are_ignored() {
     );
     assert!(ImplicitSparseSource::<4>::from_iwork(&implicit, 3).is_ok());
 }
+
+#[path = "support/sparse_real_workspace.rs"]
+mod real_workspace;

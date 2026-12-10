@@ -96,6 +96,11 @@ pub enum SolverError {
     ExcessAccuracy,
     ExcessWork,
     InsufficientWorkspace,
+    /// Sparse driver IWORK(17) and matrix preprocessing IPPER (zero for an overall size check).
+    SparseWorkspace {
+        required: usize,
+        preprocess_flag: i32,
+    },
     StepFailed,
     HistoryRange,
     InitialRoot,
@@ -121,6 +126,15 @@ impl fmt::Display for SolverError {
             Self::InvalidInput => "invalid ODEPACK dimensions, time, tolerance or step option",
             Self::NonpositiveWeight => "ODEPACK error weight is not positive and finite",
             Self::ExcessAccuracy => "ODEPACK tolerances exceed machine precision",
+            Self::SparseWorkspace {
+                required,
+                preprocess_flag,
+            } => {
+                return write!(
+                f,
+                "sparse preprocessing flag {preprocess_flag}, reported real workspace {required}"
+            )
+            }
             Self::InsufficientWorkspace => "ODEPACK workspace is too short for the current method",
             Self::ExcessWork => "ODEPACK internal step limit reached",
             Self::StepFailed => "ODEPACK could not take an internal step",
@@ -143,7 +157,7 @@ pub struct OdeSession<const N: usize> {
     time_resolution_warnings: usize,
     method_change: Option<MethodChange>,
     // NYH remains the original leading dimension on a reduced-size continuation.
-    history_rows: usize,
+    pub(in crate::odepack) history_rows: usize,
     workspace_limit: Option<(usize, usize)>,
     // DLSODES retains its last matrix statistics across functional/diagonal phases.
     pub(super) saved_sparse: Option<super::SparseStats>,

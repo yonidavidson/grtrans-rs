@@ -1,5 +1,7 @@
 //! DLSODES structure discovery (DPREP) and matrix reuse (DPRJS).
-use super::{SparseAnalysis, SparseLu, SparsePattern};
+use super::{
+    MatrixCapacity, PreprocessPhase, SparseAllocation, SparseAnalysis, SparseLu, SparsePattern,
+};
 use crate::odepack::{dlsode, Iteration, Method, OdeSession, Options, SolverError, System};
 
 pub enum SparseSource {
@@ -38,6 +40,13 @@ pub struct SparseStats {
 }
 
 impl SparseSource {
+    pub(in crate::odepack) fn moss(&self) -> u8 {
+        match self {
+            Self::Supplied(_) => 0,
+            Self::Jacobian { .. } => 1,
+            Self::Differences { .. } => 2,
+        }
+    }
     pub(in crate::odepack) fn integer_words(&self) -> usize {
         match self {
             Self::Supplied(p) => 31 + p.columns.len() + p.supplied_nonzeros,
@@ -248,20 +257,35 @@ pub fn dlsodes<const N: usize>(
     options: Options,
     method: Method,
     corrector: SparseCorrector,
-    source: SparseSource,
+    source: impl Into<SparseAllocation<SparseSource>>,
 ) -> Result<OdeSession<N>, SolverError> {
-    if options.bandwidth.is_some() {
+    if N == 0 || options.bandwidth.is_some() {
         return Err(SolverError::InvalidInput);
     }
+    let (source, real_words, limits) = source.into().initial();
+    let capacity = MatrixCapacity::check_initial_size(
+        real_words,
+        N,
+        N,
+        limits.order(method),
+        PreprocessPhase::Initial { history_order: 1 },
+        corrector,
+        source.moss(),
+        false,
+    )?;
     let iteration = corrector.iteration();
     let mut solver = dlsode(
         system, start, y, target, rtol, atol, options, method, iteration,
     )?;
+    solver.set_step_limits(limits)?;
     solver.saved_sparse = Some(SparseStats::default());
     if iteration == Iteration::Chord {
         let w = super::super::session::weights(&y, &rtol, &atol)?;
         let integer_words = source.integer_words();
         let p = source.discover(system, start, &y, &w, true)?;
+        if let Some(capacity) = capacity {
+            capacity.check_pattern(&p)?;
+        }
         solver.state.sparse = Some(Box::new(SparseState::new(
             p,
             corrector == SparseCorrector::Analytic,
