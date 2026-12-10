@@ -2,51 +2,58 @@
 use super::snapshot_window::{SnapshotWindow, TimedSnapshot};
 use crate::fluid::{Fluid, FluidArgs};
 use grtrans_core::constants::PI;
+use grtrans_core::formatted::read_real_prefix;
 use grtrans_core::four_vector::FourVector;
 use grtrans_core::kerr::{bl2ks_phi, lnrf_frame_f32, uks2ubl};
 use grtrans_core::math::zbrent;
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::{BufRead, BufReader, Read};
 
+/// The original 17-field flat-export header, with two unit scales when radiation is enabled.
 #[derive(Debug, Clone)]
-struct Header {
-    size: [usize; 3],
-    spin: f32,
-    slope: f64,
-    gamma: f32,
-    smooth: f32,
-    xt: f32,
-    power: f32,
-    start: f64,
-    mmks: bool,
-    electrons: bool,
+pub struct Header {
+    pub time: f64,
+    pub size: [usize; 3],
+    pub spin: f32,
+    pub slope: f64,
+    pub gamma: f64,
+    pub smooth: f64,
+    pub xt: f64,
+    pub power: f64,
+    pub start: f64,
+    pub mmks: bool,
+    pub electrons: bool,
+    pub primitive_count: i32,
+    pub radius_bounds: [f64; 2],
+    /// Length and mass scales in that order, for radiation exports.
+    pub radiation_units: Option<[f64; 2]>,
 }
+
+/// One point in the standalone IHARM grid. Azimuth varies fastest.
+#[derive(Clone, Copy, Debug)]
+pub struct GridPoint {
+    pub coordinates: [f32; 3],
+    pub radius: f32,
+    pub theta: f32,
+    pub phi: f32,
+}
+
 impl Header {
-    fn load(args: &FluidArgs, spin: f64) -> Result<Self, String> {
-        let text = std::fs::read_to_string(&args.hfile)
-            .map_err(|e| format!("IHARM {}: {e}", args.hfile))?;
-        let h = text
-            .split_whitespace()
-            .map(|v| {
-                v.replace(['D', 'd'], "e")
-                    .parse::<f64>()
-                    .map_err(|_| format!("invalid IHARM header value {v}"))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        if h.len() < 17
+    pub fn read(reader: &mut impl BufRead) -> Result<Self, String> {
+        let mut h = [f64::NAN; 200];
+        let fields = read_real_prefix(reader, &mut h).map_err(|e| format!("IHARM header: {e}"))?;
+        if fields < 17
             || h[..17].iter().any(|v| !v.is_finite())
-            || !(h[13] == 0.0 || h[13] == 1.0 && h.len() >= 19)
+            || !matches!(h[13], 0.0 | 1.0)
+            || h[13] == 1.0 && (fields < 19 || h[17..19].iter().any(|v| !v.is_finite()))
         {
             return Err(
                 "IHARM requires a 17-value header, plus two unit scales for radiation dumps".into(),
             );
         }
-        if (h[4] - spin).abs() > 1e-4 {
-            return Err("IHARM snapshot spin differs from camera spin".into());
-        }
         let mut size = [0; 3];
         for (dst, &val) in size.iter_mut().zip(&h[1..4]) {
-            if !(val >= 2.0 && val <= i32::MAX as f64 && val.fract() == 0.0) {
+            if !(val >= 1.0 && val <= i32::MAX as f64 && val.fract() == 0.0) {
                 return Err("invalid IHARM grid dimensions".into());
             }
             *dst = val as usize;
@@ -58,34 +65,84 @@ impl Header {
             return Err("invalid IHARM MMKS polar-map parameters".into());
         }
         Ok(Self {
+            time: h[0],
             size,
             spin: h[4] as f32,
             slope: h[5],
-            gamma: h[6] as f32,
-            smooth: h[7] as f32,
-            xt: h[8] as f32,
-            power: h[9] as f32,
+            gamma: h[6],
+            smooth: h[7],
+            xt: h[8],
+            power: h[9],
             start: h[10],
-            mmks: h[11] == 1.0,
-            electrons: h[12] == 1.0,
+            mmks: h[11] == 1.,
+            electrons: h[12] == 1.,
+            primitive_count: h[14] as i32,
+            radius_bounds: [h[15], h[16]],
+            radiation_units: (h[13] == 1.).then(|| [h[17], h[18]]),
         })
     }
+
+    /// Generate the coordinates of read_iharm_grid_file. The header supplies
+    /// startx1. Its caller must supply the two angular starts and all spacings.
+    /// Indices start at one in the coordinate formulas.
+    pub fn uniform_grid(
+        &self,
+        angular_starts: [f64; 2],
+        spacing: [f64; 3],
+    ) -> Result<Vec<GridPoint>, String> {
+        if angular_starts
+            .iter()
+            .chain(&spacing)
+            .any(|v| !v.is_finite())
+        {
+            return Err("invalid IHARM grid starts or spacing".into());
+        }
+        let count = self
+            .size
+            .into_iter()
+            .try_fold(1usize, usize::checked_mul)
+            .ok_or("IHARM grid size overflow")?;
+        let mut cells = Vec::new();
+        cells
+            .try_reserve_exact(count)
+            .map_err(|e| format!("IHARM grid: {e}"))?;
+        for i in 1..=self.size[0] {
+            let x1 = (self.start + spacing[0] * i as f64) as f32;
+            let radius = x1.exp();
+            for j in 1..=self.size[1] {
+                let x2 = (angular_starts[0] + spacing[1] * j as f64) as f32;
+                let theta = self.theta(f64::from(x1), f64::from(x2)) as f32;
+                for k in 1..=self.size[2] {
+                    let x3 = (angular_starts[1] + spacing[2] * k as f64) as f32;
+                    let phi = (f64::from(2. * x3) * PI) as f32;
+                    cells.push(GridPoint {
+                        coordinates: [x1, x2, x3],
+                        radius,
+                        theta,
+                        phi,
+                    });
+                }
+            }
+        }
+        Ok(cells)
+    }
+
     fn theta(&self, x1: f64, x2: f64) -> f64 {
         if !self.mmks {
             return PI * x2 + (1.0 - self.slope) / 2.0 * (2.0 * PI * x2).sin();
         }
         // calcthmmks uses default REAL for theta_g, theta_j, D, and its inputs.
         let x = x2 as f32;
-        let d =
-            (PI / f64::from(2.0 + 2.0 / (self.xt.powf(self.power) * (1.0 + self.power)))) as f32;
+        let (xt, power) = (self.xt as f32, self.power as f32);
+        let d = (PI / f64::from(2.0 + 2.0 / (xt.powf(power) * (1.0 + power)))) as f32;
         let geo =
             (PI * f64::from(x) + (1.0 - self.slope) / 2.0 * (2.0 * PI * f64::from(x)).sin()) as f32;
         let z = 2.0 * x - 1.0;
-        let jet = (f64::from(d * z * (1.0 + (z / self.xt).powf(self.power) / (1.0 + self.power)))
-            + PI / 2.0) as f32;
+        let jet =
+            (f64::from(d * z * (1.0 + (z / xt).powf(power) / (1.0 + power))) + PI / 2.0) as f32;
         f64::from(
             (f64::from(geo)
-                + (-f64::from(self.smooth) * (f64::from(x1 as f32) - self.start)).exp()
+                + (-f64::from(self.smooth as f32) * (f64::from(x1 as f32) - self.start)).exp()
                     * f64::from(jet - geo)) as f32,
         )
     }
@@ -222,7 +279,14 @@ pub struct Series {
 }
 impl Series {
     pub fn load(args: &FluidArgs, spin: f64) -> Result<Self, String> {
-        let header = Header::load(args, spin)?;
+        let file = File::open(&args.hfile).map_err(|e| format!("IHARM {}: {e}", args.hfile))?;
+        let header = Header::read(&mut BufReader::new(file))?;
+        if (f64::from(header.spin) - spin).abs() > 1e-4 {
+            return Err("IHARM snapshot spin differs from camera spin".into());
+        }
+        if header.size.iter().any(|&n| n < 2) {
+            return Err("the IHARM camera requires at least two points per axis".into());
+        }
         let window =
             SnapshotWindow::load(args.indf, args.nt, |i| Snapshot::read(args, &header, i))?;
         Ok(Self {
@@ -241,7 +305,7 @@ impl Series {
     pub fn fluid_vars(&self, x: &[FourVector], a: f32, f: &mut Fluid) {
         let start = self.window.reference_time(x, a);
         let h = &self.header;
-        f.gamma = h.gamma;
+        f.gamma = h.gamma as f32;
         if h.electrons {
             f.kela.resize(x.len(), 0.0);
         }

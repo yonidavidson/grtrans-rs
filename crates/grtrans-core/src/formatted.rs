@@ -11,11 +11,29 @@ pub fn read_real_record(
     values: &mut [f64],
     retain_omitted: bool,
 ) -> io::Result<()> {
+    read_values(reader, values, retain_omitted, false).map(|_| ())
+}
+
+/// Read up to the supplied capacity, returning the number of fields assigned
+/// or skipped. EOF may end a shorter header, as in a READ with IOSTAT.
+pub fn read_real_prefix(reader: &mut impl BufRead, values: &mut [f64]) -> io::Result<usize> {
+    read_values(reader, values, true, true)
+}
+
+fn read_values(
+    reader: &mut impl BufRead,
+    values: &mut [f64],
+    retain_omitted: bool,
+    allow_eof: bool,
+) -> io::Result<usize> {
     let mut filled = 0;
     let mut line = String::new();
     while filled < values.len() {
         line.clear();
         if reader.read_line(&mut line)? == 0 {
+            if allow_eof {
+                return Ok(filled);
+            }
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
                 "incomplete real record",
@@ -66,7 +84,7 @@ pub fn read_real_record(
                 }
                 filled = end;
                 if filled == values.len() {
-                    return Ok(());
+                    return Ok(filled);
                 }
             }
         }
@@ -77,5 +95,5 @@ pub fn read_real_record(
             break;
         }
     }
-    Ok(())
+    Ok(filled)
 }
