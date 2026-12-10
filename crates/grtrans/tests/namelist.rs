@@ -20,7 +20,7 @@ fn reads_the_same_fields_as_the_original_grtrans_module() {
     let images = grtrans::run::run(&deck);
     assert_eq!(images.len(), 2);
     assert_eq!(pixels.len(), 2 * 12 * 4);
-    for (image, expected) in images.iter().zip(pixels.chunks_exact(48)) {
+    for (image, expected) in images.iter().zip(pixels.as_chunks::<48>().0) {
         assert_eq!((image.nx, image.ny, image.nvals), (3, 4, 4));
         let mut diff = [0.; 4];
         let mut scale = [0.; 4];
