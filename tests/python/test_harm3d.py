@@ -5,7 +5,7 @@ import tempfile
 import numpy as np
 
 
-def write_snapshot(directory, field_scale=1.0, *, index=40, evolving=False):
+def write_snapshot(directory, field_scale=1.0, *, index=40, evolving=False, formatted=False):
     # Axisymmetric velocity field with an azimuth-dependent density and field.
     nx, ny, nz = 12, 8, 6
     spin = 0.9375
@@ -48,7 +48,24 @@ def write_snapshot(directory, field_scale=1.0, *, index=40, evolving=False):
                       phi[0,0,0], x1[1,0,0]-x1[0,0,0], 1/ny, 2*np.pi/nz,
                       spin, 4/3, 0, 1, 0]) + "\n"
     (directory / "header").write_text(header)
-    (directory / f"dump{index:03}.bin").write_bytes(header.encode() + rows.tobytes())
+    if formatted:
+        data = np.zeros_like(rows, dtype=np.float64)
+        data[..., :6] = rows[..., 3:9]
+        # Physical radii and polar angles are independent columns in this layout.
+        data[..., 3] *= 1.005
+        data[..., 4] += .007 * np.sin(theta)
+        data[..., 9:11] = rows[..., 9:11]
+        data[..., 19:23] = rows[..., 18:22]
+        data[..., 27:31] = rows[..., 26:30]
+        with (directory / f"dump{index:03}").open("w") as handle:
+            handle.write(header)
+            for slab in data.reshape(nx * ny, nz, 35):
+                for k, row in enumerate(slab):
+                    values = ",".join(f"{v:.16e}".replace("e", "D") for v in row)
+                    # Each Fortran READ consumes one entire azimuth slab.
+                    handle.write(values + (",123.5" if k == nz - 1 else "") + "\n")
+    else:
+        (directory / f"dump{index:03}.bin").write_bytes(header.encode() + rows.tobytes())
 
 
 def check_harm3d(root):
@@ -98,6 +115,8 @@ def check_harm3d(root):
                 assert message in str(error)
             else:
                 raise AssertionError(f"accepted invalid HARM3D input {overrides}")
+        write_snapshot(directory, formatted=True)
+        # When both layouts exist, a corrupt binary dump remains an error.
         path.write_bytes(path.read_bytes()[:-4])
         try:
             gt.run_image(**params)
@@ -105,3 +124,28 @@ def check_harm3d(root):
             assert "35 float32" in str(error)
         else:
             raise AssertionError("accepted a truncated HARM3D snapshot")
+        path.unlink()
+        expected = np.loadtxt(root / "reference/fixtures/fortran/harm3d_formatted.txt")
+        for mode, channels, ref in [("RHO", 1, expected[:, :1]), ("POLSYNCHTH", 4, expected[:, 1:])]:
+            _, image, _ = gt.run_image(**{**params, "ename": mode, "nvals": channels})
+            assert image.shape == (16, channels, 1)
+            errors = np.abs(image[:, :, 0] - ref).sum(axis=0) / np.abs(ref).sum(axis=0)
+            assert np.all(errors < 1e-5), (mode, errors)
+        # Read three observer frames with a two-snapshot light-travel-time window.
+        for index in range(39, 43):
+            (directory / f"dump{index:03}.bin").unlink(missing_ok=True)
+            write_snapshot(directory, index=index, evolving=True, formatted=True)
+        expected = np.loadtxt(root / "reference/fixtures/fortran/harm3d_formatted_series.txt").reshape(3, 16, 5)
+        for mode, channels, ref in [("RHO", 1, expected[:, :, :1]), ("POLSYNCHTH", 4, expected[:, :, 1:])]:
+            _, image, _ = gt.run_image(**{**params, "nt": 3, "fnt": 2, "dt": 20, "nload": 2,
+                                          "ename": mode, "nvals": channels})
+            errors = np.abs(image.transpose(2, 0, 1) - ref).sum(axis=1) / np.abs(ref).sum(axis=1)
+            assert np.all(errors < 1e-5), (mode, errors)
+        formatted = directory / "dump040"
+        formatted.write_text(formatted.read_text().splitlines()[0] + "\n")
+        try:
+            gt.run_image(**params)
+        except ValueError as error:
+            assert "incomplete real record" in str(error)
+        else:
+            raise AssertionError("accepted an incomplete formatted HARM3D dump")

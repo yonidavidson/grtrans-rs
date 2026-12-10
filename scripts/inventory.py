@@ -60,7 +60,7 @@ META = {
     "fluid_model_sariaf.f90": ("Semi-analytic radiatively inefficient accretion flow", "Broderick et al. and Broderick-Loeb prescriptions", "grtrans-physics::models::sariaf and Python sariaf.fluid_model_sariaf", "phys_constants"),
     "fluid_model_toy.f90": ("Toy test model", "analytic", "grtrans-physics::models::toy", "phys_constants"),
     "fluid_model_harm.f90": ("HARM GRMHD 2D data reader", "formatted dump IO; KS<->BL; LNRF velocity reconstruction", "grtrans-physics::models::harm", "class_four_vector, interpolate, kerr, math"),
-    "fluid_model_harm3d.f90": ("HARM3D GRMHD 3D data reader", "binary dump IO, trilinear interpolation", "grtrans-physics::models::harm3d", "class_four_vector, interpolate, kerr, math"),
+    "fluid_model_harm3d.f90": ("HARM3D GRMHD 3D data reader", "binary and formatted dump IO, trilinear interpolation", "grtrans-physics::models::harm3d", "class_four_vector, interpolate, kerr, math"),
     "fluid_model_harmpi.f90": ("HARM-pi GRMHD data reader", "binary dump IO, primitive recovery", "grtrans-physics::models::harmpi", "class_four_vector, interpolate, kerr, math"),
     "fluid_model_iharm.f90": ("iharm GRMHD data reader", "binary dump IO", "grtrans-physics::models::iharm", "class_four_vector, interpolate, kerr, math"),
     "fluid_model_koral.f90": ("KORAL GRMHD 2D data reader", "formatted snapshots and electron bins", "grtrans-physics::models::koral", "class_four_vector, interpolate, kerr, math"),

@@ -67,6 +67,12 @@
     "geokerr_prompt.txt": {
       "sha256": "63633e05c7f0198d8efb185096a189ab81176ac0c354473845d3c56e1fd535a9"
     },
+    "harm3d_formatted.txt": {
+      "sha256": "22f2c526fd92a9e35cf77cdc3cdda763f112b99d3e88cd2547a360bc1e6b95ee"
+    },
+    "harm3d_formatted_series.txt": {
+      "sha256": "dd4a10372ad7fbef048a6e1294947a467023e1ef9999c2df3914f03c3173c496"
+    },
     "harm3d_grid.txt": {
       "sha256": "eb4599602975e480a60de7c1552a36f548712d88dcd7b2ea0c7567f6c1c427dd"
     },
