@@ -78,7 +78,8 @@ Documented upstream quirks reproduced or resolved:
 | `HARM3D` | `physics::models::harm3d` | partial | Single and rolling Chris White snapshots. Outer-grid samples use the last radius where upstream can index beyond the grid. [File format and test case](#harm3d-snapshot) |
 | `KORAL`, `KORALNTH` | `physics::models::koral` | tested on generated data | Single and rolling axisymmetric snapshots with stored electron temperature. [Format and comparison](#axisymmetric-koral) |
 | `KORAL3D`, `KORAL3D_DISK`, `KORAL3D_TOPJET`, `KORAL3D_BOTJET` | `physics::models::koral` | tested on generated short-format volumes | [Comparisons and original-code conventions](#three-dimensional-koral) |
-| `HARMPI`, `IHARM`, `MB09`, `THICKDISK` | — | outstanding | Readers and reference cases are needed. |
+| `IHARM` | `physics::models::iharm` | tested on generated flat exports | MKS/MMKS, electron entropy and a moving snapshot window. [Reference conventions](#iharm-flat-exports) |
+| `HARMPI`, `MB09`, `THICKDISK` | — | outstanding | Readers and reference cases are needed. |
 
 ## Transfer
 
@@ -195,3 +196,11 @@ The wheel supports the upstream import `from pgrtrans import pgrtrans`. Call `pg
 The direct `grtrans_python.run_image(**kwargs)` interface returns positions as `[pixel,coordinate]`, values as `[pixel,channel,camera]` and one frequency per camera. Both interfaces pass the seven coefficient flags and the supplied `epotherargs` to the Rust solver. For MAXCOMP these arguments are the temperature spacing, component selector and weights. Options for outstanding fluid readers have the limitations listed in the model table.
 
 The [reference driver](../reference/fortran/test_pgrtrans_api.f90) calls the original Fortran module and writes its arrays directly. The 3×3 SARIAF case uses MAXCOMP, two inclinations, two frequencies and weights 0.23 and 0.77. The largest normalized per-camera Stokes errors were 6.98e-8 (I), 2.94e-7 (Q), 3.21e-7 (U) and 3.60e-8 (V). The original `grtrans_batch.grtrans.run_pgrtrans` also ran unchanged against the installed wheel and copied and released these arrays. CI tests the import, both calling conventions, cleanup, camera axes, and both file formats.
+
+### IHARM flat exports
+
+The format consumed by c76cb11 has a formatted header and little-endian float32 binary cells. For `findf=40` the first snapshot is `<fdfile>040.bin`. The three coordinates, density, internal energy, four fluid-velocity components and four magnetic-field components occupy 13 columns. Electron-heating dumps add the entropy as column 14. Indices vary fastest in azimuth. Both the modified Kerr-Schild (MKS) and radially varying MMKS polar maps are implemented. The upstream transfer path samples the upper cell in each dimension and wraps the azimuth. With `gmin>=1` the electron temperature follows the gas and magnetic pressure prescription. With `gmin=-1` the entropy column is required.
+
+The [grid generator and camera regression](../tests/python/test_iharm.py) use 12×16×32 spatial cells, a 4×4 camera, and 230 GHz. Against the original executable the normalized density-emission errors were below 2.0e-8. The largest per-Stokes errors for thermal synchrotron were 8.5e-8 on MKS and 7.3e-7 on MMKS. A separate three-frame MMKS test with moving plasma and entropy-derived temperatures gave a maximum Stokes error of 9.6e-7 against the patched reference.
+
+Each binary dump omits its timestamp. Upstream reads a single header for all dumps and otherwise derives a zero time interval. Rust uses the original nominal cadence of 20 simulation time units and a bounded snapshot window. The [series reference patch](../reference/upstream/iharm-series.patch) applies the same cadence, corrects the rolling copy length and velocity history, removes unused out-of-range coordinate reads, and bounds radial cell access. For regeneration, apply it with `patch -p1` before building Fortran. Start from `reference/fixtures/harm/inputs.in` and use the grid, camera, emission, and source settings from the Python regression. A different physical dump cadence and production simulation data remain unverified.
