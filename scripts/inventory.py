@@ -43,7 +43,7 @@ META = {
     "opkdmain.f": ("ODEPACK core solver (F77)", "Nine public ODEPACK drivers including DLSODA", "grtrans-transfer::odepack (DLSODE, DLSODA, DLSODAR, DLSODI, DLSOIBT, DLSODES, DLSODIS and DLSODPK; DLSODKR outstanding)", "-"),
     # ---- emissivity ----------------------------------------------------------
     "emis.f90": ("Emissivity dispatch and blackbody/table models", "BB/FBB, INTERP, RHO, hybrid composition; relativistic invariants; Faraday rotation of coefficients", "grtrans-physics::emissivity", "polsynchemis, math, chandra_tab24, calc_maxjutt, calc_maxcomp"),
-    "polsynchemis.f90": ("Polarized synchrotron emission/absorption", "Melrose (1983)/Dexter (2011) coefficients; thermal (Maxwell-Juttner) and power-law distributions; background subtraction (MAXCOMP/MAXJUTT)", "grtrans-physics::polsynch", "phys_constants, bessel"),
+    "polsynchemis.f90": ("Polarized synchrotron emission/absorption", "Melrose (1983)/Dexter (2011) coefficients; thermal (Maxwell-Juttner) and power-law distributions; background subtraction (MAXCOMP/MAXJUTT)", "grtrans-physics::polsynch and Python polsynchemis.polsynchemis", "phys_constants, bessel"),
     "interpolate_aux.f": ("f2py glue", "-", "- (driver only)", "-"),
     # ---- fluid models --------------------------------------------------------
     "fluid.f90": ("Fluid-model dispatch and geometry of the emitting region", "model selection, coordinate transforms, cgs conversion, source parameters per model", "grtrans-physics::fluid", "class_four_vector, phys_constants, interpolate, kerr, all fluid_model_*"),

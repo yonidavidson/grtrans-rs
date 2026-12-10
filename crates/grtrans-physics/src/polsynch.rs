@@ -15,22 +15,21 @@ use std::sync::OnceLock;
 /// Uses the Rayleigh-Jeans limit for `h nu / k T < 1e-6` and replaces exact
 /// zeros by machine epsilon, as upstream.
 pub fn bnu(t: &[f64], nu: f64) -> Vec<f64> {
-    let mut out: Vec<f64> = t
-        .iter()
-        .map(|&temp| {
-            if H * nu / K / temp < 1e-6 {
-                2.0 * nu * nu * K * temp / C2
-            } else {
-                2.0 * H * nu / C2 * nu * nu / ((H * nu / K / temp).exp() - 1.0)
-            }
-        })
-        .collect();
-    for v in out.iter_mut() {
-        if *v == 0.0 {
-            *v = f64::EPSILON;
-        }
+    t.iter().map(|&temp| planck_at(temp, nu)).collect()
+}
+
+/// Planck spectrum at one temperature and frequency (CGS).
+pub fn planck_at(temp: f64, nu: f64) -> f64 {
+    let value = if H * nu / K / temp < 1e-6 {
+        2.0 * nu * nu * K * temp / C2
+    } else {
+        2.0 * H * nu / C2 * nu * nu / ((H * nu / K / temp).exp() - 1.0)
+    };
+    if value == 0. {
+        f64::EPSILON
+    } else {
+        value
     }
-    out
 }
 
 /// The log-transformed interpolation tables (upstream applies `log` at
@@ -44,6 +43,33 @@ pub struct Tables {
     pub yvvals: [f64; 243],
     pub yapvals: [f64; 243],
     pub yavvals: [f64; 243],
+}
+
+/// Borrowed log-space tables, including tables supplied by standalone callers.
+pub struct PowerLawTables<'a> {
+    pub gxvals: &'a [f64],
+    pub gyvals: &'a [f64],
+    pub xvals: &'a [f64],
+    pub yavals: &'a [f64],
+    pub ypvals: &'a [f64],
+    pub yvvals: &'a [f64],
+    pub yapvals: &'a [f64],
+    pub yavvals: &'a [f64],
+}
+
+impl Tables {
+    pub fn view(&self) -> PowerLawTables<'_> {
+        PowerLawTables {
+            gxvals: &self.gxvals,
+            gyvals: &self.gyvals,
+            xvals: &self.xvals,
+            yavals: &self.yavals,
+            ypvals: &self.ypvals,
+            yvvals: &self.yvvals,
+            yapvals: &self.yapvals,
+            yavvals: &self.yavvals,
+        }
+    }
 }
 
 pub fn tables() -> &'static Tables {
@@ -129,7 +155,15 @@ pub fn get_polsynchpl_facs(
     xmax: &[f64],
     p: &[f64],
 ) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
-    let t = tables();
+    get_polsynchpl_facs_with_tables(&tables().view(), xmin, xmax, p)
+}
+
+pub fn get_polsynchpl_facs_with_tables(
+    t: &PowerLawTables,
+    xmin: &[f64],
+    xmax: &[f64],
+    p: &[f64],
+) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
     let n = xmin.len();
     let mut gfac = vec![0.0; n];
     let mut gpfac = vec![0.0; n];
@@ -138,22 +172,22 @@ pub fn get_polsynchpl_facs(
     let mut gapfac = vec![0.0; n];
     let mut gavfac = vec![0.0; n];
     for i in 0..n {
-        let (ix2, iy2) = find_inds_gxp(xmax[i], p[i], &t.gxvals);
-        let (ix1, iy1) = find_inds_gxp(xmin[i], p[i], &t.gxvals);
-        gfac[i] = interp_gxp(xmax[i], ix2, iy2, &t.gxvals, &t.gyvals)
-            - interp_gxp(xmin[i], ix1, iy1, &t.gxvals, &t.gyvals);
-        let (ix2, iy2) = find_inds_gxp(xmax[i], p[i], &t.xvals);
-        let (ix1, iy1) = find_inds_gxp(xmin[i], p[i], &t.xvals);
-        gafac[i] = interp_gxp(xmax[i], ix2, iy2, &t.xvals, &t.yavals)
-            - interp_gxp(xmin[i], ix1, iy1, &t.xvals, &t.yavals);
-        gpfac[i] = interp_gxp(xmax[i], ix2, iy2, &t.xvals, &t.ypvals)
-            - interp_gxp(xmin[i], ix1, iy1, &t.xvals, &t.ypvals);
-        gapfac[i] = interp_gxp(xmax[i], ix2, iy2, &t.xvals, &t.yapvals)
-            - interp_gxp(xmin[i], ix1, iy1, &t.xvals, &t.yapvals);
-        gvfac[i] = interp_gxp(xmax[i], ix2, iy2, &t.xvals, &t.yvvals)
-            - interp_gxp(xmin[i], ix1, iy1, &t.xvals, &t.yvvals);
-        gavfac[i] = interp_gxp(xmax[i], ix2, iy2, &t.xvals, &t.yavvals)
-            - interp_gxp(xmin[i], ix1, iy1, &t.xvals, &t.yavvals);
+        let (ix2, iy2) = find_inds_gxp(xmax[i], p[i], t.gxvals);
+        let (ix1, iy1) = find_inds_gxp(xmin[i], p[i], t.gxvals);
+        gfac[i] = interp_gxp(xmax[i], ix2, iy2, t.gxvals, t.gyvals)
+            - interp_gxp(xmin[i], ix1, iy1, t.gxvals, t.gyvals);
+        let (ix2, iy2) = find_inds_gxp(xmax[i], p[i], t.xvals);
+        let (ix1, iy1) = find_inds_gxp(xmin[i], p[i], t.xvals);
+        gafac[i] = interp_gxp(xmax[i], ix2, iy2, t.xvals, t.yavals)
+            - interp_gxp(xmin[i], ix1, iy1, t.xvals, t.yavals);
+        gpfac[i] = interp_gxp(xmax[i], ix2, iy2, t.xvals, t.ypvals)
+            - interp_gxp(xmin[i], ix1, iy1, t.xvals, t.ypvals);
+        gapfac[i] = interp_gxp(xmax[i], ix2, iy2, t.xvals, t.yapvals)
+            - interp_gxp(xmin[i], ix1, iy1, t.xvals, t.yapvals);
+        gvfac[i] = interp_gxp(xmax[i], ix2, iy2, t.xvals, t.yvvals)
+            - interp_gxp(xmin[i], ix1, iy1, t.xvals, t.yvvals);
+        gavfac[i] = interp_gxp(xmax[i], ix2, iy2, t.xvals, t.yavvals)
+            - interp_gxp(xmin[i], ix1, iy1, t.xvals, t.yavvals);
     }
     (gfac, gpfac, gvfac, gafac, gapfac, gavfac)
 }
@@ -162,6 +196,20 @@ pub fn get_polsynchpl_facs(
 /// (11 outputs per point).
 #[allow(clippy::too_many_arguments)]
 pub fn polsynchpl(
+    nu: &[f64],
+    nnth: &[f64],
+    b: &[f64],
+    th: &[f64],
+    p: &[f64],
+    gmin: &[f64],
+    gmax: f64,
+) -> Vec<[f64; 11]> {
+    polsynchpl_with_tables(&tables().view(), nu, nnth, b, th, p, gmin, gmax)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn polsynchpl_with_tables(
+    t: &PowerLawTables,
     nu: &[f64],
     nnth: &[f64],
     b: &[f64],
@@ -190,7 +238,8 @@ pub fn polsynchpl(
         xmax[i] = nu[i] / nucmax;
         a_pref[i] = (p[i] - 1.0) * nnth[i] / (gmin[i].powf(1.0 - p[i]) - gmax.powf(1.0 - p[i]));
     }
-    let (gxfac, gpfac, gvfac, gafac, gapfac, gavfac) = get_polsynchpl_facs(&xmin, &xmax, p);
+    let (gxfac, gpfac, gvfac, gafac, gapfac, gavfac) =
+        get_polsynchpl_facs_with_tables(t, &xmin, &xmax, p);
     for i in 0..n {
         let omega0 = nubperp[i] * 2.0 * PI;
         let omega = nu[i] * 2.0 * PI;
@@ -255,12 +304,25 @@ pub fn synchpl(
     gmin: &[f64],
     gmax: f64,
 ) -> Vec<[f64; 11]> {
+    synchpl_with_tables(&tables().view(), nu, nnth, b, th, p, gmin, gmax)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn synchpl_with_tables(
+    t: &PowerLawTables,
+    nu: &[f64],
+    nnth: &[f64],
+    b: &[f64],
+    th: &[f64],
+    p: &[f64],
+    gmin: &[f64],
+    gmax: f64,
+) -> Vec<[f64; 11]> {
     let n = nu.len();
     let mut out = vec![[0.0f64; 11]; n];
-    let t = tables();
     let nufloor = 1e-10;
     for i in 0..n {
-        let sinth = th[i].sin() + nufloor;
+        let sinth = th[i].sin();
         let nubperp = EC * b[i] / ME / C / 2.0 / PI * sinth + nufloor;
         let nucmin = 1.5 * nubperp * gmin[i].powi(2);
         let nucmax = 1.5 * nubperp * gmax * gmax;
@@ -269,15 +331,15 @@ pub fn synchpl(
         let xmin = nu[i] / nucmin;
         let xmax = nu[i] / nucmax;
         let a = (p[i] - 1.0) * nnth[i] / (gmin[i].powf(1.0 - p[i]) - gmax.powf(1.0 - p[i]));
-        let (ix2, iy2) = find_inds_gxp(xmax, p[i], &t.gxvals);
-        let (ix1, iy1) = find_inds_gxp(xmin, p[i], &t.gxvals);
-        let gfac = interp_gxp(xmax, ix2, iy2, &t.gxvals, &t.gyvals)
-            - interp_gxp(xmin, ix1, iy1, &t.gxvals, &t.gyvals);
-        let (ix1, iy1) = find_inds_gxp(xmin, p[i], &t.xvals);
-        let (ix2, iy2) = find_inds_gxp(xmax, p[i], &t.xvals);
-        let gafac = interp_gxp(xmax, ix2, iy2, &t.xvals, &t.yavals)
-            - interp_gxp(xmin, ix1, iy1, &t.xvals, &t.yavals);
-        let jfac = a * EC * EC / C * 3.0f64.sqrt() / 4.0
+        let (ix2, iy2) = find_inds_gxp(xmax, p[i], t.gxvals);
+        let (ix1, iy1) = find_inds_gxp(xmin, p[i], t.gxvals);
+        let gfac = interp_gxp(xmax, ix2, iy2, t.gxvals, t.gyvals)
+            - interp_gxp(xmin, ix1, iy1, t.gxvals, t.gyvals);
+        let (ix1, iy1) = find_inds_gxp(xmin, p[i], t.xvals);
+        let (ix2, iy2) = find_inds_gxp(xmax, p[i], t.xvals);
+        let gafac = interp_gxp(xmax, ix2, iy2, t.xvals, t.yavals)
+            - interp_gxp(xmin, ix1, iy1, t.xvals, t.yavals);
+        let jfac = a * EC * EC / C * f64::from(3.0f32.sqrt()) / 4.0
             * (3.0 * nubperp / 2.0 / nu[i]).powf((p[i] - 1.0) / 2.0)
             * nubperp;
         let ji = jfac * gfac;
@@ -398,7 +460,7 @@ pub fn sympolemisth(nu: &[f64], n: &[f64], b: &[f64], t: &[f64], theta: &[f64]) 
         row[1] = factor * common * (x.sqrt() + q_ratio * x_sixth).powi(2);
         row[3] = factor * (37.0 - 87.0 * (theta[i] - 28.0 / 25.0).sin()) / 100.0 / (thetae + 1.0)
             * (1.0 + (thetae.powf(3.0 / 5.0) / 25.0 + 0.7) * x.powf(9.0 / 25.0)).powf(5.0 / 3.0);
-        let blackbody = bnu(&[t[i]], nu[i])[0];
+        let blackbody = planck_at(t[i], nu[i]);
         for q in [0, 1, 3] {
             row[q + 4] = row[q] / blackbody;
         }
@@ -425,7 +487,7 @@ pub fn polsynchth(nu: &[f64], n: &[f64], b: &[f64], t: &[f64], theta: &[f64]) ->
                 * nu[i]
                 * ivx(xm);
         let ju = 0.0;
-        let bnutnu = bnu(&[t[i]], nu[i])[0];
+        let bnutnu = planck_at(t[i], nu[i]);
         let ai = ji / bnutnu;
         let aq = jq / bnutnu;
         let av = jv / bnutnu;
@@ -449,7 +511,7 @@ pub fn synchemis(nu: &[f64], n: &[f64], b: &[f64], t: &[f64]) -> Vec<[f64; 11]> 
         let xm = nu[i] / nucrit;
         let jnu = 4.43e-30 / 2.0 * nu[i] * n[i] * ipx(xm) / (thetae * thetae);
         let anu = if jnu.abs() > 0.0 {
-            jnu / bnu(&[t[i]], nu[i])[0]
+            jnu / planck_at(t[i], nu[i])
         } else {
             0.0
         };
@@ -514,7 +576,7 @@ pub fn brememis_heroic(nu: &[f64], ne: &[f64], t: &[f64]) -> Vec<[f64; 11]> {
             (1.10e61 / sqrtt) * rho * rho * fei * x * tempfactor / nu[i].powi(3)
                 + (1.14e51 / sqrtt / temp) * rho * rho * fee * x * tempfactor / nu[i].powi(2)
         };
-        let jnu = anu * bnu(&[temp], nu[i])[0];
+        let jnu = anu * planck_at(temp, nu[i]);
         out[i][0] = jnu;
         out[i][4] = anu;
     }

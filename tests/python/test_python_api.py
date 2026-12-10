@@ -24,6 +24,7 @@ from test_thickdisk import check_thickdisk
 from test_harmpi import check_harmpi
 from test_mb09 import check_mb09
 from test_koral import check_koral
+from test_polsynchemis import check_polsynchemis
 from test_pgrtrans_api import check_pgrtrans
 from test_harm_moving import check_moving_harm
 from test_harm_series import check_harm_time_window
@@ -99,6 +100,7 @@ def check_numdisk(camera):
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
     check_electron_modules(root)
+    check_polsynchemis(root)
     print("grtrans_python version:", gt.version())
 
     try:

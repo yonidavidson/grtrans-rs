@@ -187,6 +187,9 @@
     "python_electrons.txt": {
       "sha256": "d8338586a29159a7c88b9306f9f96908912a5368b27866c4db9e3111effc6bfa"
     },
+    "python_polsynchemis.txt": {
+      "sha256": "9abb600852456b7e2c4aaf72dbe1ed07d97dee7ea0f06ff69a79928738029381"
+    },
     "sariaf_scalar_solvers.txt": {
       "sha256": "89f0e778af87a2cc21d15fd1a8dafd086fc0bf58435601638fd79aaa36abdef5"
     },
