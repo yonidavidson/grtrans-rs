@@ -14,9 +14,11 @@ pub mod powerlaw;
 pub mod sariaf;
 pub mod schnittman;
 pub mod sphacc;
+pub mod thickdisk;
 pub mod thindisk;
 pub mod toy;
 
 mod harm_grid;
+mod mckinney_grid;
 mod records;
 mod snapshot_window;

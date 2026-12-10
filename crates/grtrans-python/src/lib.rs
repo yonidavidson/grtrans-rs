@@ -357,6 +357,37 @@ fn geodesic_ray<'py>(
     Ok((x, k, lambda))
 }
 
+/// Return THICKDISK radial profiles and [radius, polar angle] diagnostic maps.
+#[pyfunction]
+#[pyo3(signature=(grid,dump_prefix,index,spin,jonfix=true,magnetic=false))]
+fn thickdisk_diagnostics<'py>(
+    py: Python<'py>,
+    grid: &str,
+    dump_prefix: &str,
+    index: i32,
+    spin: f64,
+    jonfix: bool,
+    magnetic: bool,
+) -> PyResult<Bound<'py, PyDict>> {
+    let data = grtrans_physics::models::thickdisk::diagnostics::profiles(
+        grid,
+        dump_prefix,
+        index,
+        spin,
+        jonfix,
+        magnetic,
+    )
+    .map_err(PyValueError::new_err)?;
+    let result = PyDict::new(py);
+    for (key, values) in data.radial {
+        result.set_item(key, values.into_pyarray(py))?;
+    }
+    for (key, rows) in data.polar {
+        result.set_item(key, PyArray2::from_vec2(py, &rows)?)?;
+    }
+    Ok(result)
+}
+
 /// Return one jet and wind power per MB09 radial grid point.
 #[pyfunction]
 fn mb09_jet_wind_power(
@@ -372,6 +403,7 @@ fn mb09_jet_wind_power(
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(_pgrtrans_camera, m)?)?;
+    m.add_function(wrap_pyfunction!(thickdisk_diagnostics, m)?)?;
     m.add_function(wrap_pyfunction!(mb09_jet_wind_power, m)?)?;
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(run_image, m)?)?;
