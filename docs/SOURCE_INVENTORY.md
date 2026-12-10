@@ -344,6 +344,10 @@ Compared by [iharm_grid.rs](../crates/grtrans-physics/tests/iharm_grid.rs)
 
 [`read_iharm_data_header`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L427), [`read_iharm_grid_file`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L481), [`calcthmmks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L108), [`calcthmksh`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L82)
 
+Compared by [iharm_snapshot.rs](../crates/grtrans-physics/tests/iharm_snapshot.rs)
+
+[`read_iharm_data_file`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L507)
+
 Compared by [iharm_coordinates.rs](../crates/grtrans-physics/tests/iharm_coordinates.rs)
 
 [`findx2iharm_array`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L89), [`findx2mksh`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L98), [`findx2mmks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L121), [`transformbl2mksh`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L148), [`transformbl2mmks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L132), [`umksh2uks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L186), [`ummks2uks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L165)
@@ -354,7 +358,7 @@ Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 Individual evidence under review
 
-[`findx2iharm`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L72), [`iharm_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L222), [`read_iharm_data_file`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L507), [`initialize_iharm_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L673), [`load_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L712), [`advance_iharm_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L798), [`update_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L811), [`init_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L838), [`del_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L850), [`init_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L861), [`del_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L867)
+[`findx2iharm`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L72), [`iharm_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L222), [`initialize_iharm_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L673), [`load_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L712), [`advance_iharm_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L798), [`update_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L811), [`init_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L838), [`del_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L850), [`init_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L861), [`del_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L867)
 
 </details>
 
@@ -850,5 +854,5 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 316 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 317 of 727 definitions. The README lists scientific feature coverage.
 

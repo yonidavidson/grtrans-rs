@@ -654,6 +654,14 @@ The native driver uses ten positions from the north pole to just below the south
 
 To regenerate `iharm_coordinates.txt`, link the native driver to the same IHARM and support objects as the standalone grid test above and run it in a writable directory. The GNU Fortran reference build moves the module namelist declaration below its variable declarations. [Native driver](../reference/upstream/iharm_coordinates.f90) · [Rust regression](../crates/grtrans-physics/tests/iharm_coordinates.rs)
 
+### Standalone IHARM snapshot readback
+
+`iharm::Header::read_snapshot` reads the flat export consumed by `read_iharm_data_file`. Supply the header, stream bytes and byte order. Each cell carries three grid coordinates, radius, polar angle, azimuth, density, internal energy, the two Boyer–Lindquist four-vectors and their covariant metric. Heated exports also supply electron entropy. The standalone reader accepts per-cell coordinates and consumes the prefix described by the header. The camera uses the same cell decoder and additionally checks its rectangular interpolation axes and exact dump length.
+
+The native driver writes four 2×2×64 dumps with varying cell coordinates, velocities and fields, covering both metrics and both entropy layouts. GNU Fortran produced identical text readbacks for big- and little-endian streams. The Rust test samples twelve cells from each dump in each byte order, including the first and last cells. Across 3,504 values, density, internal energy and entropy matched exactly. On Linux the largest differences scaled by `max(1, |reference|)` were 1.65×10⁻⁷ for coordinates, 4.50×10⁻⁷ for the four-vectors and 4.07×10⁻⁷ for their metrics. The test also checks a trailing word and a stream truncated by one byte. Independent production exports remain unverified.
+
+Build the native driver with the same objects as the IHARM grid reference. Run it once with `GFORTRAN_CONVERT_UNIT=little_endian` and once with `GFORTRAN_CONVERT_UNIT=big_endian` and compare the two copies of `iharm_snapshot.txt`. [Native driver](../reference/upstream/iharm_snapshot.f90) · [Rust regression](../crates/grtrans-physics/tests/iharm_snapshot.rs)
+
 ### MB09 snapshots and power profiles
 
 Set `fname="MB09"`, `fgfile` to the grid filename, and `fdfile` to the dump prefix. At `findf=40` the reader opens `<fdfile>0040.bin`. Both files use four-byte Fortran sequential record markers. The grid stores three integer dimensions and three float64 coordinate arrays. Each dump has a field count followed by nine float32 fields, with radius varying fastest. Rust reads both byte orders. Rays use trilinear interpolation in polar angle, radius and periodic azimuth. Outside the radial grid Rust uses the inner-boundary vacuum convention, where upstream can read beyond the outer array.

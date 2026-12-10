@@ -193,6 +193,9 @@
     "iharm_grid.txt": {
       "sha256": "42c0d0e1734135f26d8c3b46cc34e9d4ddb74990dbe68202219705a10b15c1ad"
     },
+    "iharm_snapshot.txt": {
+      "sha256": "bfb2f2c99460707bf5fab712ac1356e42a9857a4b8a87872617212af63ecaeec"
+    },
     "implicit_changes.txt": {
       "sha256": "8d6e673a4d9461f20618ac2ada5e00ffd1fdd046e9743a302a126c8f25a9211d"
     },
