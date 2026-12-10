@@ -20,7 +20,7 @@ use crate::models::schnittman::{self, SchnittmanState};
 use crate::models::sphacc;
 use crate::models::thindisk::{self, ThindiskState};
 use crate::models::toy::{self, ToyState};
-use crate::models::{harm3d, iharm, koral};
+use crate::models::{harm3d, iharm, koral, mb09};
 use grtrans_core::four_vector::FourVector;
 use std::sync::Arc;
 
@@ -253,6 +253,7 @@ pub enum ModelState {
     Powerlaw(PowerlawState),
     Harm(Arc<HarmData>),
     Koral(Arc<koral::Series>),
+    Mb09(Arc<mb09::Series>),
     Iharm(Arc<iharm::Series>),
     Harm3d(Arc<harm3d::Snapshot>),
     Harm3dSeries(Arc<harm3d::Series>),
@@ -370,10 +371,11 @@ pub fn initialize_fluid_model(loaded: &LoadedFluid, nup: usize) -> Fluid {
             f.bmag = vec![0.0; nup];
             f.p = vec![0.0; nup];
         }
-        "HARM" | "HARM3D" | "IHARM" => {
+        "HARM" | "HARM3D" | "IHARM" | "MB09" => {
             f.model = match loaded.name.as_str() {
                 "HARM" => model::HARM,
                 "IHARM" => model::IHARM,
+                "MB09" => model::MB09,
                 _ => model::HARM3D,
             };
             f.bmag = vec![0.0; nup];
@@ -450,6 +452,10 @@ pub fn try_load_fluid_model(fname: &str, a: f64, args: &FluidArgs) -> Result<Loa
         "KORAL" | "KORALNTH" => LoadedFluid {
             name: fname.to_owned(),
             state: ModelState::Koral(Arc::new(koral::Series::load(args, a, fname == "KORALNTH")?)),
+        },
+        "MB09" => LoadedFluid {
+            name: fname.into(),
+            state: ModelState::Mb09(Arc::new(mb09::Series::load(args, a)?)),
         },
         "IHARM" => LoadedFluid {
             name: fname.into(),
@@ -617,6 +623,7 @@ pub fn get_fluid_vars(
             powerlaw::get_powerlaw_fluidvars(state, x, a as f32, f);
         }
         (ModelState::HarmSeries(window), model::HARM) => window.fluid_vars(x, a as f32, f),
+        (ModelState::Mb09(window), _) => window.fluid_vars(x, a as f32, f),
         (ModelState::Iharm(window), _) => window.fluid_vars(x, a as f32, f),
         (ModelState::Koral(window), _) => window.fluid_vars(x, a as f32, f),
         (ModelState::Harm3dSeries(window), model::HARM3D) => window.fluid_vars(x, a as f32, f),
@@ -702,6 +709,7 @@ pub fn convert_fluid_vars(
         | model::KORAL3D_DISK
         | model::KORAL3D_TOPJET
         | model::KORAL3D_BOTJET => koral::convert(f, sp),
+        model::MB09 => mb09::convert(f, sp),
         model::HARM3D | model::IHARM => harm3d::convert(f, sp),
         model::HARM => {
             // convert_fluidvars_harm: scale_sim_units + monika_e with

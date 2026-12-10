@@ -29,6 +29,10 @@ def verify_case(d: Path, failures: list[str]) -> None:
         failures.append(f"{d.name}: missing manifest.json")
         return
     m = json.loads(mfile.read_text())
+    if d.name == "fortran":
+        for path in sorted(d.glob("*.txt")):
+            if path.name not in m["files"]:
+                failures.append(f"fortran/{path.name}: missing checksum")
     for fn, meta in m["files"].items():
         p = d / fn
         if not p.exists():

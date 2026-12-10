@@ -79,7 +79,8 @@ Documented upstream quirks reproduced or resolved:
 | `KORAL`, `KORALNTH` | `physics::models::koral` | tested on generated data | Single and rolling axisymmetric snapshots with stored electron temperature. [Format and comparison](#axisymmetric-koral) |
 | `KORAL3D`, `KORAL3D_DISK`, `KORAL3D_TOPJET`, `KORAL3D_BOTJET` | `physics::models::koral` | tested on generated short-format volumes | [Comparisons and original-code conventions](#three-dimensional-koral) |
 | `IHARM` | `physics::models::iharm` | tested on generated flat exports | MKS/MMKS, electron entropy and a moving snapshot window. [Reference conventions](#iharm-flat-exports) |
-| `HARMPI`, `MB09`, `THICKDISK` | — | outstanding | Readers and reference cases are needed. |
+| `MB09` | `physics::models::mb09` | tested on generated snapshots | [Camera, moving snapshots, jet and wind power](#mb09-snapshots-and-power-profiles) |
+| `HARMPI`, `THICKDISK` | — | outstanding | Readers and reference cases are needed. |
 
 ## Transfer
 
@@ -204,3 +205,13 @@ The format consumed by c76cb11 has a formatted header and little-endian float32 
 The [grid generator and camera regression](../tests/python/test_iharm.py) use 12×16×32 spatial cells, a 4×4 camera, and 230 GHz. Against the original executable the normalized density-emission errors were below 2.0e-8. The largest per-Stokes errors for thermal synchrotron were 8.5e-8 on MKS and 7.3e-7 on MMKS. A separate three-frame MMKS test with moving plasma and entropy-derived temperatures gave a maximum Stokes error of 9.6e-7 against the patched reference.
 
 Each binary dump omits its timestamp. Upstream reads a single header for all dumps and otherwise derives a zero time interval. Rust uses the original nominal cadence of 20 simulation time units and a bounded snapshot window. The [series reference patch](../reference/upstream/iharm-series.patch) applies the same cadence, corrects the rolling copy length and velocity history, removes unused out-of-range coordinate reads, and bounds radial cell access. For regeneration, apply it with `patch -p1` before building Fortran. Start from `reference/fixtures/harm/inputs.in` and use the grid, camera, emission, and source settings from the Python regression. A different physical dump cadence and production simulation data remain unverified.
+
+### MB09 snapshots and power profiles
+
+Set `fname="MB09"`, `fgfile` to the grid filename, and `fdfile` to the dump prefix. At `findf=40` the reader opens `<fdfile>0040.bin`. Both files use four-byte Fortran sequential record markers. The grid stores three integer dimensions and three float64 coordinate arrays. Each dump has a field count followed by nine float32 fields, with radius varying fastest. Rust reads both byte orders. Rays use trilinear interpolation in polar angle, radius and periodic azimuth. Outside the radial grid Rust uses the inner-boundary vacuum convention, where upstream can read beyond the outer array.
+
+Upstream sets the cadence to two simulation time units. The reference sequence starts at dump 40 with a two-dump window and advances twice by three units to test a fractional step and its carry. Compared with Fortran, the largest normalized per-frame, per-Stokes difference was 1.15×10⁻⁷ for a single snapshot and 1.11×10⁻⁷ for the sequence. Each error sums the absolute pixel differences and divides by the sum of the absolute reference pixels in that component. The sequence uses [a reference patch](../reference/upstream/mb09-series.patch) to fix the rolling slice length, shift the time component of the velocity with its snapshot, and wrap an azimuth subscript before reading it. The single-frame reference uses the original executable.
+
+The wheel function `grtrans_python.mb09_jet_wind_power(grid, dump_prefix, index, spin)` returns two radial profiles in simulation units. The reference loads upstream's raw velocity columns for this diagnostic. The tests compare the two profiles at all 14 radii, including shells with both jet and wind cells, against the [Fortran driver](../reference/upstream/mb09_power.f90). The tests use generated grids. The total absolute profile error divided by the total absolute reference power was below 7.1×10⁻¹⁶ for each profile on Linux. Published MB09 data remain unverified.
+
+To reproduce these fixtures, build two copies of c76cb11, applying `mb09-series.patch` to the second before building. Compile `reference/upstream/mb09_power.f90` against the first copy's GRTRANS library and module files. With NumPy and Astropy installed, run `python reference/upstream/regenerate_mb09.py ORIGINAL_GRTRANS PATCHED_GRTRANS POWER_DRIVER --out /tmp/mb09-reference`. The [wheel tests](../tests/python/test_mb09.py) also cover big-endian records and a truncated dump.

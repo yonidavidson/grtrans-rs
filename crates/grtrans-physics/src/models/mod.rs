@@ -6,6 +6,7 @@ pub mod harm3d;
 pub mod hotspot;
 pub mod iharm;
 pub mod koral;
+pub mod mb09;
 pub mod numdisk;
 pub mod phatdisk;
 pub mod powerlaw;
@@ -15,4 +16,5 @@ pub mod sphacc;
 pub mod thindisk;
 pub mod toy;
 
+mod records;
 mod snapshot_window;

@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 pub(super) trait TimedSnapshot {
     const MODEL: &'static str;
+    const DEFAULT_STEP: f32 = 20.0;
     fn time(&self) -> Option<f64>;
     fn same_grid(&self, other: &Self) -> bool;
 }
@@ -36,7 +37,7 @@ impl<T: TimedSnapshot> SnapshotWindow<T> {
             }
             frames.push(Arc::new(frame));
         }
-        let step = Self::spacing(&frames, 20.0, frames.len())?;
+        let step = Self::spacing(&frames, T::DEFAULT_STEP, frames.len())?;
         Ok(Self {
             frames,
             index,

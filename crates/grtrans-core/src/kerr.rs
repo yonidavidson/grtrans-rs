@@ -759,6 +759,17 @@ pub fn rms_vel(a: f64, th: f64, r: f64) -> FourVector {
     fu
 }
 
+// Upstream uses the previous polar cell width at each point and copies the
+// final width to the first point, independently for each azimuth.
+fn angular_weight(r: f64, th: &[f64], a: f64, dph: f64, pos: usize, shape: (usize, usize)) -> f64 {
+    let (ny, nz) = shape;
+    let j = pos / nz % ny;
+    let last = if j == 0 { pos + (ny - 1) * nz } else { pos };
+    let dth = th[last] - th[last - nz];
+    let theta = th[pos];
+    (r * r + a * a * theta.cos().powi(2)) * theta.sin() * dth * dph
+}
+
 /// Radial surface integral of a 3-D field, assuming uniform phi
 /// (upstream `surf_integral`).
 ///
@@ -780,18 +791,9 @@ pub fn surf_integral(
     for i in 0..nx1 {
         let mut acc = 0.0f64;
         for j in 0..nx2 {
-            // upstream: dth(:,2:nx2,:) = forward differences;
-            // dth(:,1,:) = dth(:,nx2,:) (wraparound of the last difference)
-            let dth = if j + 1 < nx2 {
-                th[idx(i, j + 1, 0)] - th[idx(i, j, 0)]
-            } else {
-                th[idx(i, nx2 - 1, 0)] - th[idx(i, nx2 - 2, 0)]
-            };
             for k in 0..nx3 {
-                let rr = r[idx(i, j, k)];
-                let tt = th[idx(i, j, k)];
-                let gdet = (rr * rr + a * a * tt.cos() * tt.cos()) * tt.sin();
-                acc += x[idx(i, j, k)] * gdet * dth * dph;
+                let pos = idx(i, j, k);
+                acc += x[pos] * angular_weight(r[pos], th, a, dph, pos, (nx2, nx3));
             }
         }
         s[i] = acc;
@@ -817,15 +819,8 @@ pub fn th_integral(
         for k in 0..nx3 {
             let mut acc = 0.0f64;
             for j in 0..nx2 {
-                let dth = if j + 1 < nx2 {
-                    th[idx(i, j + 1, 0)] - th[idx(i, j, 0)]
-                } else {
-                    th[idx(i, nx2 - 1, 0)] - th[idx(i, nx2 - 2, 0)]
-                };
-                let rr = r[idx(i, j, k)];
-                let tt = th[idx(i, j, k)];
-                let gdet = (rr * rr + a * a * tt.cos() * tt.cos()) * tt.sin();
-                acc += x[idx(i, j, k)] * gdet * dth * dph;
+                let pos = idx(i, j, k);
+                acc += x[pos] * angular_weight(r[pos], th, a, dph, pos, (nx2, nx3));
             }
             s[i * nx3 + k] = acc * nx3 as f64;
         }
@@ -833,9 +828,71 @@ pub fn th_integral(
     (s, nx1, nx3)
 }
 
+/// Azimuth-integrated flux at each radius and polar angle (upstream `ph_integral`).
+pub fn ph_integral(
+    x: &[f64],
+    r: &[f64],
+    th: &[f64],
+    ph: &[f64],
+    a: f64,
+    dims: (usize, usize, usize),
+) -> (Vec<f64>, usize, usize) {
+    let (nx, ny, nz) = dims;
+    let dph = ph[1] - ph[0];
+    let mut sums = vec![0.; nx * ny];
+    for (ij, sum) in sums.iter_mut().enumerate() {
+        for k in 0..nz {
+            let pos = ij * nz + k;
+            *sum += x[pos] * angular_weight(r[pos], th, a, dph, pos, (ny, nz));
+        }
+        *sum *= ny as f64;
+    }
+    (sums, nx, ny)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn angular_integrals_match_fortran_on_an_azimuth_dependent_grid() {
+        let reference: Vec<f64> =
+            include_str!("../../../reference/fixtures/fortran/test_angular_integrals.txt")
+                .split_whitespace()
+                .map(|s| s.parse().unwrap())
+                .collect();
+        let (mut r, mut th, mut ph, mut x) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for i in 1..=2 {
+            for j in 1..=3 {
+                for k in 1..=2 {
+                    r.push(f64::from(3 + i));
+                    th.push(0.12 * f64::from(j * j) + 0.02 * f64::from(k * j));
+                    ph.push(0.35 * f64::from(k));
+                    x.push(f64::from(i - j + 2 * k));
+                }
+            }
+        }
+        let dims = (2, 3, 2);
+        let surface = surf_integral(&x, &r, &th, &ph, 0.7, dims);
+        let (polar, _, _) = th_integral(&x, &r, &th, &ph, 0.7, dims);
+        let (azimuth, _, _) = ph_integral(&x, &r, &th, &ph, 0.7, dims);
+        // Format the arrays with the radius varying fastest, as in Fortran.
+        let mut values = surface;
+        for k in 0..2 {
+            for i in 0..2 {
+                values.push(polar[i * 2 + k]);
+            }
+        }
+        for j in 0..3 {
+            for i in 0..2 {
+                values.push(azimuth[i * 3 + j]);
+            }
+        }
+        assert_eq!(values.len(), reference.len());
+        for (value, expected) in values.iter().zip(reference) {
+            assert!((value - expected).abs() < 1e-12);
+        }
+    }
 
     #[test]
     fn flat_space_limit() {

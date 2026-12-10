@@ -1,4 +1,5 @@
 //! Tabulated disk in the upstream NUMDISK unformatted record layout.
+use super::records::{invalid, Records};
 use super::thindisk::orbital_frequency;
 use crate::fluid::Fluid;
 use grtrans_core::four_vector::FourVector;
@@ -14,40 +15,16 @@ pub struct Numdisk {
     temperatures: Vec<f32>,
 }
 
-fn invalid(message: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, message)
-}
-
 impl Numdisk {
     pub fn read(path: &Path, temperature_scale: f32, radius_scale: f32) -> io::Result<Self> {
         let bytes = fs::read(path)?;
-        let decode = match bytes.get(..4) {
-            Some([4, 0, 0, 0]) => u32::from_le_bytes,
-            Some([0, 0, 0, 4]) => u32::from_be_bytes,
-            _ => return Err(invalid("expected a four-byte dimension record")),
+        let mut records = Records::new(&bytes, 4)?;
+        let mut dimension = || -> io::Result<usize> {
+            let word = records.record(4)?.try_into().unwrap();
+            Ok(records.u32(word) as usize)
         };
-        let mut remaining = bytes.as_slice();
-        let mut record = |size: usize| -> io::Result<&[u8]> {
-            let Some((marker, tail)) = remaining.split_first_chunk::<4>() else {
-                return Err(invalid("missing record marker"));
-            };
-            if decode(*marker) as usize != size {
-                return Err(invalid("unexpected record length"));
-            }
-            let (payload, tail) = tail
-                .split_at_checked(size)
-                .ok_or_else(|| invalid("truncated record"))?;
-            let (end, rest) = tail
-                .split_first_chunk::<4>()
-                .ok_or_else(|| invalid("missing final record marker"))?;
-            if end != marker {
-                return Err(invalid("record markers disagree"));
-            }
-            remaining = rest;
-            Ok(payload)
-        };
-        let nr = decode(record(4)?.try_into().unwrap()) as usize;
-        let nphi = decode(record(4)?.try_into().unwrap()) as usize;
+        let nr = dimension()?;
+        let nphi = dimension()?;
         if nr < 2 || nphi < 2 {
             return Err(invalid("NUMDISK needs at least two radii and azimuths"));
         }
@@ -57,10 +34,10 @@ impl Numdisk {
         let size = cells
             .checked_mul(12)
             .ok_or_else(|| invalid("grid too large"))?;
-        let data = record(size)?.as_chunks::<4>().0;
+        let data = records.record(size)?.as_chunks::<4>().0;
         let (radii, rest) = data.split_at(cells);
         let (azimuths, temps) = rest.split_at(cells);
-        let value = |word| f32::from_bits(decode(word));
+        let value = |word| f32::from_bits(records.u32(word));
         let log_r_bounds = [radii[0], radii[nr - 1]].map(|w| (value(w) * radius_scale).ln());
         let phi_bounds = [azimuths[0], azimuths[(nphi - 1) * nr]].map(value);
         for bounds in [log_r_bounds, phi_bounds] {
