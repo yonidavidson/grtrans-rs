@@ -4,6 +4,9 @@
     "brems_gray.txt": {
       "sha256": "fd988351e4f436f2461e3bdce4f58be35f13062e7c203a5eef95c05fd7ca3ddf"
     },
+    "chandra_camera.txt": {
+      "sha256": "cc7034d73acffe18b1fa4aa8c7be14a55772fb55a7cbc9895c49a6870d9f612f"
+    },
     "diagnostics_sariaf.txt": {
       "sha256": "932edaacc9e41f8c58cb171ada7fc40fd1401330c292623e8bbc1f89bebdec4d"
     },

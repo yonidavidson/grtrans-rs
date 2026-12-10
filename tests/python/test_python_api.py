@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 import grtrans_python as gt
+from test_chandra_table import check_chandra_table
 from test_harm3d import check_harm3d
 from test_electron_modules import check_electron_modules
 from test_geokerr_api import check_geokerr_api
@@ -118,6 +119,7 @@ def main() -> int:
     camera = dict(fname="THINDISK", ename="BBPOL", nvals=4, nfreq=1, fmin=2.41e16,
                   standard=2, spin=0.9, mumin=0.26, mumax=0.26, uout=0.01,
                   gridvals=[6, 10, 6, 10], mbh=10)
+    check_chandra_table(root, camera)
     check_numdisk(camera)
     check_geodebug(camera)
     check_harm_time_window(root)

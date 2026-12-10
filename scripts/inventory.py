@@ -26,7 +26,7 @@ META = {
     "class_four_vector.f90": ("Four-vector algebra with stored metric", "10-component symmetric metric storage; raise/lower; inner products", "grtrans-core::four_vector", "-"),
     "kerr.f90": ("Kerr metric, frames, geodesic constants, polarization transport", "BL covariant/contravariant metric, KS metric, LNRF transforms, uks2ubl, bl2ks, calcg, calc_nullp, Walker-Penrose transport, comoving orthonormal frame, Maxwell-Juttner utilities", "grtrans-core::kerr", "class_four_vector, math, phys_constants"),
     "bessel.f90": ("Incomplete modified Bessel functions", "Series/continued-fraction evaluation (NR style)", "grtrans-core::bessel", "-"),
-    "chandra_tab24.f90": ("Chandrasekhar (1960) table 24 polarization loading/interpolation", "Table interpolation of degree of polarization vs viewing angle", "grtrans-core::chandra_tab24", "ch24_vals.txt"),
+    "chandra_tab24.f90": ("Chandrasekhar (1960) table 24 polarization loading/interpolation", "Table interpolation of degree of polarization vs viewing angle", "grtrans-core::chandra", "ch24_vals.txt"),
     "calcgmin.f90": ("Minimum Lorentz factor and normalization for thermal electron tails", "Parametric fit", "grtrans-physics::fluid and Python calcgmin.calc_gmin", "-"),
     "calc_maxjutt.f90": ("Weighted Maxwellian synchrotron coefficients", "Normalized mixture on a geometric temperature ladder", "grtrans-physics::maxwell and Python calc_maxjutt", "polsynchemis"),
     "calc_maxcomp.f90": ("Maxwellian component emission", "Select one component while retaining total absorption and rotation", "grtrans-physics::maxwell and Python calc_maxcomp", "polsynchemis"),
@@ -136,6 +136,7 @@ def read_sources(up: Path, commit: str) -> dict[str, str]:
 # These names have individual comparisons against the original procedures.
 # Add entries with their evidence when an individual check is reconciled.
 DIRECT_CHECKS = {
+    "chandra_tab24.f90": [("load_chandra_tab24 interp_chandra_tab24 del_chandra_tab24", "tests/python/test_chandra_table.py")],
     "test_kerr.f90": [("test_kerr", "crates/grtrans/examples/kerr_diagnostic.rs")],
     "test_hotspot.f90": [("testhotspot", "crates/grtrans/examples/fluid_plane.rs")],
     "fluid_model_hotspot.f90": [("init_hotspot advance_hotspot_timestep hotspot_vals", "crates/grtrans-physics/tests/hotspot_signed.rs")],

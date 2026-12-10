@@ -9,7 +9,7 @@ use crate::maxwell::{calc_maxcomp, calc_maxjutt};
 use crate::polsynch::{
     bnu, brememis_heroic, polsynchpl, polsynchth, sympolemisth, synchemis, synchpl,
 };
-use grtrans_core::chandra::interp_chandra_tab24_f32;
+use grtrans_core::chandra::{interp_chandra_tab24_f32, ChandraTableF32};
 
 /// Upstream emissivity type constants (`emis.f90` lines 10-17).
 pub mod etype {
@@ -290,6 +290,16 @@ impl Emis {
 
     /// Upstream coefindx order: alpha I/Q/U/V, then rho Q/U/V.
     pub fn calc_emissivity_selected(&mut self, nu: &[f64], selected: &[bool; 7]) {
+        self.calc_emissivity_with_table(nu, selected, None)
+    }
+
+    /// Calculate coefficients with a caller-supplied BBPOL atmosphere table.
+    pub fn calc_emissivity_with_table(
+        &mut self,
+        nu: &[f64],
+        selected: &[bool; 7],
+        atmosphere: Option<&ChandraTableF32>,
+    ) {
         let npts = self.npts;
         // K buffer with the upstream 11-column convention:
         // [jI, jQ, jU, jV, alphaI, alphaQ, alphaU, alphaV, rhoQ, rhoU, rhoV]
@@ -311,7 +321,11 @@ impl Emis {
                 let f = 1.8f64;
                 for i in 0..npts {
                     let mut v = f.powf(-4.0) * bnu(&[self.tcgs[i] * f], nu[i])[0];
-                    let (interp_i, interp_del) = interp_chandra_tab24_f32(self.cosne[i] as f32);
+                    let cosine = self.cosne[i] as f32;
+                    let (interp_i, interp_del) = atmosphere.map_or_else(
+                        || interp_chandra_tab24_f32(cosine),
+                        |table| table.interpolate(cosine),
+                    );
                     v *= interp_i as f64;
                     kb[i * 11] = v;
                     kb[i * 11 + 1] = v * interp_del as f64;
