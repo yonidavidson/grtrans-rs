@@ -165,10 +165,12 @@ DIRECT_CHECKS = {
         ("read_harmpi_grid_file", "crates/grtrans-physics/tests/harmpi_grid.rs"),
     ],
     "fluid_model_koral.f90": [
+        ("transformbl2mksh3 transformmksh32bl", "crates/grtrans-physics/tests/koral_coordinates.rs"),
         ("read_koral_data_header", "crates/grtrans-physics/tests/koral_headers.rs"),
         ("read_koral_data_file", "crates/grtrans-physics/tests/koral_dumps.rs"),
     ],
     "fluid_model_koral3d.f90": [
+        ("transformbl2mksh3 transformmksh32bl", "crates/grtrans-physics/tests/koral_coordinates.rs"),
         ("read_koral3d_data_header", "crates/grtrans-physics/tests/koral_headers.rs"),
         ("read_koral3d_data_file", "crates/grtrans-physics/tests/koral_dumps.rs"),
         ("initialize_koral3d_model koral3d_vals", "crates/grtrans-physics/tests/koral_volume_electrons.rs"),
