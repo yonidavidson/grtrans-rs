@@ -457,6 +457,9 @@
     "odepack_blas.txt": {
       "sha256": "66b6cd43c93e47ba268d61412b708c0c2bd224149dbf5aba62de3903120e2b39"
     },
+    "odepack_history.txt": {
+      "sha256": "f423bde77cf9a11c52a2831865e9588351420ab8e848d60145dfc418ad7c6cf2"
+    },
     "odepack_linpack.txt": {
       "sha256": "f0afb328afe8c132b84e9c910ce92b2eb120e4e53ff027bc9b83bff512c6156d"
     },

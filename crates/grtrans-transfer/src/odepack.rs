@@ -8,6 +8,8 @@ use std::sync::OnceLock;
 mod band;
 pub mod blas;
 mod block;
+mod history;
+pub use history::{HistoryError, HistoryStep};
 mod implicit;
 mod krylov;
 pub mod linpack;
@@ -107,6 +109,18 @@ impl Method {
             Self::Bdf => 5,
         }
     }
+    /// Write the DCFODE coefficient and error-test tables in native column
+    /// order. `elco[q-1][j]` is the coefficient of x^j for order q.
+    /// Rows above the method order and unused polynomial entries retain
+    /// their previous values when the caller switches methods.
+    pub fn write_coefficients(self, elco: &mut [[f64; 13]; 12], tesco: &mut [[f64; 3]; 12]) {
+        let table = self.table();
+        for q in 1..=self.max_order() {
+            elco[q - 1][..=q].copy_from_slice(&table.el[q][..=q]);
+            tesco[q - 1] = table.test[q];
+        }
+    }
+
     fn table(self) -> &'static Coefficients {
         static TABLE: OnceLock<[Coefficients; 2]> = OnceLock::new();
         &TABLE.get_or_init(coefficient_tables)[usize::from(self == Self::Bdf)]
@@ -949,17 +963,6 @@ impl<const N: usize> Stepper<N> {
                 self.set_order(1);
             }
         }
-    }
-
-    fn interpolate(&self, t: f64) -> [f64; N] {
-        let s = (t - self.time) / self.h;
-        let mut y = self.history[self.order];
-        for j in (0..self.order).rev() {
-            for i in 0..N {
-                y[i] = self.history[j][i] + s * y[i];
-            }
-        }
-        y
     }
 }
 
