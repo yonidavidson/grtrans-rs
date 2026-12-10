@@ -260,6 +260,21 @@ A ray with no emission returns zeros. For an emitting ray, a zero weight denomin
 
 The reference CLI cases use the shipped THINDISK deck (2×2 single-point rays, two frequencies) and SARIAF deck (3×3 rays, 200 steps, four Stokes values and DELO). The largest normalized absolute error across the extra channels was 2.8e-8 and 4.2e-8 respectively. Each channel is compared across all pixels in [the regression test](../crates/grtrans/tests/ray_diagnostics.rs).
 
+### Public Kerr ray diagnostic
+
+The original public suite checks the geometry and polarization at pixel 6258 of its 100×100 thin-disk camera. From the repository root, run:
+
+```sh
+mkdir -p kerr-results
+cargo run --release -p grtrans --example kerr_diagnostic -- reference/fixtures/thindisk/inputs.in kerr-results
+```
+
+`test_kerr.out` contains the seven header values and 36 records covering position, turning counts, photon momentum, fluid velocity, magnetic field, redshift, polarization angles and comoving-frame vectors. `unit_test_kerr.out` gives the maximum absolute difference between two polarization prescriptions, the deviation of the squared double-angle components from unity, the photon null-norm residual, the spatial polarization–momentum inner product and the imaginary Walker–Penrose constant residual.
+
+On Linux, all 48 values in the two files for the public surface case agreed with Fortran within 8.3×10⁻¹⁴ using `abs(Rust − Fortran) / max(1, abs(Fortran))`. Both implementations gave 0.003675 for the first residual (upstream limit 0.01) and less than 10⁻⁶ for each of the other four. An additional 16-sample volume ray compares 588 values. Its largest scaled difference was 2.15×10⁻⁷. The thin-disk acceptance thresholds apply to the surface case.
+
+To regenerate both fixtures, run `python3 reference/upstream/public_kerr.py --upstream /path/to/built/grtrans`. The [surface caller patch](../reference/upstream/test-kerr-signature.patch) supplies the missing final fluid argument, `sigcut`. The [additional volume patch](../reference/upstream/test-kerr-volume.patch) repeats each ray’s single screen coordinates and Carter constant along its samples. At the pinned revision the original volume expressions combine length-one and length-sixteen arrays, which Fortran requires to have matching shapes. The Rust comparison checks every output record and all five residuals. [Example and regression](../crates/grtrans/examples/kerr_diagnostic.rs) · [Fixture generator](../reference/upstream/public_kerr.py)
+
 ### Public fluid plane diagnostics
 
 The `fluid_plane` example reproduces the HARM and FFJET programs called by the upstream `unit_tests_public.py`. Build with `cargo build --release -p grtrans --example fluid_plane`. In the directory containing the simulation dump and its model namelist, run the built `fluid_plane harm` or `fluid_plane ffjet`. Optional second and third arguments select the namelist and an existing output directory. A HARM namelist for the distributed dump is `&harm dfile='dump', hfile='dump040', indf=40, nt=1 /`. The FFJET namelist is `&ffjet dfile='m87bl09rfp10xi5a998fluidvars.bin' /`.

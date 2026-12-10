@@ -107,6 +107,14 @@ pub fn thindisk_vals(
     (t, omega)
 }
 
+/// Circular four-velocity with the native mixed-precision normalization.
+pub(super) fn disk_velocity(metric: grtrans_core::four_vector::Metric, omega: f32) -> FourVector {
+    let m = metric.0;
+    let azimuthal = m[9] as f32 * omega * omega;
+    let ut = (-1.0 / (m[0] + 2.0 * m[3] * f64::from(omega) + f64::from(azimuthal))).sqrt();
+    FourVector::new([ut, 0.0, 0.0, f64::from(omega) * ut], metric)
+}
+
 /// Upstream `get_thindisk_fluidvars`.
 pub fn get_thindisk_fluidvars(
     state: &mut ThindiskState,
@@ -121,19 +129,8 @@ pub fn get_thindisk_fluidvars(
     let (t, omega) = thindisk_vals(state, &r32, &th32, a);
     f.rho = t;
     for i in 0..n {
-        f.u[i].data[1] = 0.0;
-        f.u[i].data[2] = 0.0;
-        for c in 0..4 {
-            f.b[i].data[c] = 0.0;
-        }
         let metric = blmetric_cov_f32(r32[i], th32[i], a);
-        let m = metric.0;
-        f.u[i].assign_metric(metric);
-        f.b[i].assign_metric(metric);
-        let om = omega[i] as f64;
-        let u1 = (-1.0 / (m[0] + 2.0 * m[3] * om + m[9] * om * om)).sqrt();
-        f.u[i].data[0] = u1;
-        f.u[i].data[3] = om * u1;
+        f.u[i] = disk_velocity(metric, omega[i]);
         // magnetic field proxy: polarization vector with psi = pi/2
         f.b[i] = calc_polvec(
             x0[i].data[1],

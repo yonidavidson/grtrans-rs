@@ -80,7 +80,7 @@ META = {
     "fits_prealwin_07102014.f90": ("Historical FITS module (outside the upstream build)", "40-character filenames and the earlier keyword interface; native three-image file matches the active module", "grtrans-io::fits", "cfitsio"),
     "emis_old.f90": ("Historical emissivity module outside the build", "12 selectors, temperature ratio, full opacity assignment, redshift and optical depth", "grtrans-physics::emissivity and polsynch", "math, polsynchemis, chandra_tab24"),
     # ---- tests (Fortran) -----------------------------------------------------
-    "test_kerr.f90": ("Kerr-metric unit checks", "prints metric values along rays", "grtrans-core tests (fixtures)", "-"),
+    "test_kerr.f90": ("Public Kerr ray diagnostic", "single-ray polarization and frame residuals", "grtrans example kerr_diagnostic", "geodesics, fluid, kerr"),
     "test_harm.f90": ("HARM reader check", "prints fluid values", "grtrans-physics tests (fixtures)", "fluid_model_harm"),
     "test_ffjet.f90": ("FFJET reader check", "prints fluid values", "grtrans-physics tests (fixtures)", "fluid_model_ffjet"),
     "test_hotspot.f90": ("Hotspot model check", "prints fluid values", "grtrans-physics tests (fixtures)", "fluid_model_hotspot"),
@@ -136,6 +136,7 @@ def read_sources(up: Path, commit: str) -> dict[str, str]:
 # These names have individual comparisons against the original procedures.
 # Add entries with their evidence when an individual check is reconciled.
 DIRECT_CHECKS = {
+    "test_kerr.f90": [("test_kerr", "crates/grtrans/examples/kerr_diagnostic.rs")],
     "test_hotspot.f90": [("testhotspot", "crates/grtrans/examples/fluid_plane.rs")],
     "fluid_model_hotspot.f90": [("init_hotspot advance_hotspot_timestep hotspot_vals", "crates/grtrans-physics/tests/hotspot_signed.rs")],
     "test_ffjet.f90": [("testffjet", "crates/grtrans/examples/fluid_plane.rs")],

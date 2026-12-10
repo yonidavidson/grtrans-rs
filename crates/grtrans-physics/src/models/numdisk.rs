@@ -1,6 +1,6 @@
 //! Tabulated disk in the upstream NUMDISK unformatted record layout.
 use super::records::{invalid, Records};
-use super::thindisk::orbital_frequency;
+use super::thindisk::{disk_velocity, orbital_frequency};
 use crate::fluid::Fluid;
 use grtrans_core::four_vector::FourVector;
 use grtrans_core::kerr::{blmetric_cov_f32, calc_polvec, calc_rms};
@@ -82,12 +82,7 @@ impl Numdisk {
             f.rho[i] = self.temperature(r, x.data[3] as f32);
             let omega = orbital_frequency(r, std::f32::consts::FRAC_PI_2, a, rms);
             let metric = blmetric_cov_f32(r, x.data[2] as f32, a);
-            let m = metric.0;
-            let ut = (-1.0
-                / (m[0] + 2.0 * m[3] * f64::from(omega) + f64::from(m[9] as f32 * omega * omega)))
-            .sqrt();
-            f.u[i].assign_metric(metric);
-            f.u[i].data = [ut, 0.0, 0.0, f64::from(omega) * ut];
+            f.u[i] = disk_velocity(metric, omega);
             f.b[i] = calc_polvec(x.data[1], x.data[2].cos(), k, f64::from(a), 0.0);
         }
     }
