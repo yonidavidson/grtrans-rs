@@ -525,6 +525,15 @@ legend,.band {
   border-top:1px solid var(--line);
 }
 
+.run-camera {
+  font: .85rem/1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: .8rem 1rem;
+  border-left: 2px solid var(--gold);
+  background: var(--panel);
+}
+
 .resource-results h3 {
   margin:0 0 .75rem;
   font-size:1.45rem;

@@ -21,7 +21,7 @@
     <div class="intro">
       <p class="overline"><span class="dash"></span> General relativistic radiative transfer</p>
       <h1 id="title">A black hole in<br><em>polarized light.</em></h1>
-      <p class="lede">GRTRANS traces light through curved spacetime to calculate what a distant observer sees. Reproduce Jason Dexter’s thin-disk camera with a single Rust executable, then change the viewing angle to see how the polarization changes.</p>
+      <p class="lede">Explore how light bends around a spinning black hole, then run the camera yourself. On one Linux core, Rust rendered the 100 × 100 thin-disk benchmark in 71 milliseconds. The original Fortran took 149.</p>
       <div class="actions"><a class="button" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/THINDISK_LAB.md">Run the student lab <span aria-hidden="true">&#8599;&#65038;</span></a><a class="textlink" href="#why-rust">Why use Rust? <span aria-hidden="true">↓</span></a></div>
     </div>
     <figure class="instrument" id="camera" aria-labelledby="camera-title">
@@ -64,13 +64,15 @@
   <section class="wrap section port-benefits" id="why-rust" aria-labelledby="benefits-heading">
     <div class="explain">
       <h2 id="benefits-heading">Why use the Rust port?</h2>
-      <p>Students can run the thin-disk lab with Cargo and write a FITS image without building the original Fortran toolchain. If you already have a GRTRANS input deck, the Rust CLI reads the original namelist format. Python users can keep the familiar <code>pgrtrans</code> camera interface.</p>
-      <p>This port is an experiment in AI-assisted migration of scientific software. For a research run, you can trace your fluid model from its Fortran routine to its Rust comparison, see the measured error, and check whether the test used simulation data or a generated snapshot.</p>
-      <a class="textlink" href="https://github.com/yonidavidson/grtrans-rs#fortran-feature-parity">Check your model’s coverage <span aria-hidden="true">↗</span></a>
+      <p><strong>Shorter camera runs.</strong> The thin-disk model rendered all 25 frequencies in 53% less time. The accretion-flow model saved 1.61 seconds per image. Both comparisons used one CPU core.</p>
+      <p><strong>Less memory per process.</strong> The largest saving was on the accretion-flow model (SARIAF), where peak memory fell from 10.3 to 4.5 MiB. The thin-disk model used 25% less.</p>
+      <p><strong>One command to a FITS image.</strong> With Rust and a system linker installed, run this from the repository root. Cargo builds the CLI and writes <code>thindisk.fits</code> with all four Stokes components at 25 frequencies. The default build needs neither a Fortran compiler nor CFITSIO.</p>
+      <pre class="run-camera"><code>cargo run --release --locked -p grtrans -- examples/thindisk/files.in</code></pre>
+      <a class="textlink" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/THINDISK_LAB.md">Change the viewing angle in the student lab <span aria-hidden="true">↗</span></a>
     </div>
     <div class="resource-results">
       <h3>What does a camera run cost?</h3>
-      <p>On one Linux CPU core, the Rust thin-disk camera ran in about half the time and used 25% less peak memory. The accretion-flow camera used 57% less peak memory and finished 15% sooner. The table gives medians from six runs of each executable.</p>
+      <p>Median wall time and peak resident memory from six runs of each executable on the same Linux host, including FITS output. Each program used one worker.</p>
       <div class="bench-table"><table>
         <caption class="sr">Single-thread camera runtime in seconds and peak process memory in MiB</caption>
         <thead><tr><th scope="col">Camera</th><th scope="col">Build</th><th scope="col">Time</th><th scope="col">Peak RAM</th></tr></thead>

@@ -1,0 +1,4 @@
+&files
+ ifile='reference/fixtures/thindisk/inputs.in',
+ ofile='thindisk.fits',
+/

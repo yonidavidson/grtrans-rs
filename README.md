@@ -9,9 +9,15 @@ Explore the simulated disk at three inclinations, switch between total intensity
 
 ## Why use the Rust port?
 
-Students can build the camera with Cargo, run the thin-disk lab and write FITS images without compiling Fortran. Existing GRTRANS users can reuse their namelist input decks and the original Python camera interface. For researchers assessing the AI-assisted port, the feature tables identify the original routine, its reference checks and any input or numerical limitations. [Student lab](docs/THINDISK_LAB.md) · [Feature parity](#fortran-feature-parity)
+- **Spend less time on a camera run.** On one Linux core, the 100 × 100 THINDISK camera took 0.071 s in Rust and 0.149 s in Fortran for all 25 frequencies. The SARIAF intensity image took 8.99 s and 10.60 s respectively.
+- **Use less peak memory.** THINDISK used 17.1 MiB in Rust versus 22.7 MiB in Fortran. SARIAF used 4.5 MiB versus 10.3 MiB. These are medians from six timed runs per executable on each input. Multi-core runs and production simulation dumps need their own measurements. [Benchmark method and individual runs](docs/CAMERA_PERFORMANCE.md)
+- **Go from a checkout to a FITS image in one command.** With Rust and a system linker installed, run the command below from the repository root. Cargo builds the CLI and uses the bundled thin-disk deck. The default CLI writes FITS directly, so the lab needs neither a Fortran compiler nor a CFITSIO installation.
 
-On one Linux CPU core, the 100 × 100 THINDISK camera took 0.071 s in Rust and 0.149 s in Fortran, with peak memory of 17.1 and 22.7 MiB respectively. The 100 × 100 SARIAF camera took 8.99 and 10.60 s, using 4.5 and 10.3 MiB. These are medians from six timed runs per executable on each input. Multi-core runs and production simulation dumps need their own measurements. [Benchmark method and individual runs](docs/CAMERA_PERFORMANCE.md) · [Project site](https://yonidavidson.github.io/grtrans-rs/#why-rust)
+```sh
+cargo run --release --locked -p grtrans -- examples/thindisk/files.in
+```
+
+Open `thindisk.fits` to inspect the four Stokes components at each of 25 frequencies. To keep an earlier run, rename the file before running the example again. [Student lab](docs/THINDISK_LAB.md) · [Explore the camera online](https://yonidavidson.github.io/grtrans-rs/#why-rust)
 
 ## Fortran feature parity
 
