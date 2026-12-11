@@ -11,7 +11,7 @@ pub mod block;
 pub mod checkpoint;
 pub mod controls;
 mod grid;
-pub use grid::{lsoda_basic, lsoda_message, GridControls, GridReport};
+pub use grid::{lsoda_basic, lsoda_message, GridControls, GridReport, LsodaWrapper};
 pub mod hessenberg;
 mod history;
 pub use history::{HistoryError, HistoryStep};

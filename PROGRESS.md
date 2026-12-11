@@ -1,6 +1,6 @@
 # Progress log and handoff notes
 
-These notes record earlier development milestones. For current support by model, input format and solver, see the [README feature tables](README.md#fortran-feature-parity), [open parity work](README.md#remaining-parity-work) and [camera measurements](README.md#validation).
+These notes record earlier development milestones. For current support by model, input format and solver, see the [README feature tables](README.md#fortran-feature-parity), [validation limits](README.md#validation-limits) and [camera measurements](README.md#validation).
 
 ## Coverage summary (2026-10-31)
 

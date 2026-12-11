@@ -38,11 +38,11 @@ META = {
     # ---- radiative transfer --------------------------------------------------
     "rad_trans.f90": ("Radiation-transfer object and integrator dispatch", "iname -> iflag mapping", "grtrans-transfer::rad_trans", "grtrans_inputs"),
     "radtrans_integrate.f90": ("Polarized transfer equation integration", "Del Zanna & Bucciantini (2002) scheme; formal solution; RHS/Jacobian for LSODA; optical-depth quadrature; 4x4 matrix inversion", "grtrans-transfer and Python radtrans_integrate.radtrans_integrate", "odepack, interpolate, math"),
-    "odepack.f90": ("LSODA wrapper", "calls ODEPACK LSODA (F77)", "grtrans-transfer::lsoda", "opkda1.f, opkda2.f, opkdmain.f"),
+    "odepack.f90": ("LSODA wrapper", "calls ODEPACK LSODA (F77)", "grtrans-transfer::odepack::LsodaWrapper and lsoda_basic", "opkda1.f, opkda2.f, opkdmain.f"),
     "odepack_aux.f": ("LSODA auxiliary glue (F77)", "legacy interface", "grtrans-transfer::lsoda", "-"),
-    "opkda1.f": ("ODEPACK driver/stepper (F77)", "ODEPACK step, Jacobian, interpolation, linear algebra and sparse-solver support", "grtrans-transfer::odepack (DSTODE, DSTODA, DSTODI, DAINVG, DPREPJI, DAIGBT, DPJIBT, DDECBT, DSOLBT, DINTDY, DRCHEK, DROOTS, DSTODPK and preconditioned Krylov solvers, implicit sparse preprocessing and Jacobians, sparse grouping, minimum-degree ordering and LDU subset)", "-"),
+    "opkda1.f": ("ODEPACK driver/stepper (F77)", "ODEPACK step, Jacobian, interpolation, linear algebra and sparse-solver support", "grtrans-transfer::odepack (DSTODE, DSTODA, DSTODI, DAINVG, DPREPJI, DAIGBT, DPJIBT, DDECBT, DSOLBT, DINTDY, DRCHEK, DROOTS, DSTODPK and preconditioned Krylov solvers, implicit sparse preprocessing and Jacobians, sparse grouping, minimum-degree ordering and sparse LDU factors)", "-"),
     "opkda2.f": ("ODEPACK linear solvers (F77)", "LINPACK and BLAS dense/banded routines", "grtrans-transfer::odepack (dense and banded solves used by DLSODA)", "-"),
-    "opkdmain.f": ("ODEPACK core solver (F77)", "Nine public ODEPACK drivers including DLSODA", "grtrans-transfer::odepack (DLSODE, DLSODA, DLSODAR, DLSODI, DLSOIBT, DLSODES, DLSODIS, DLSODPK and DLSODKR; additional optional controls outstanding)", "-"),
+    "opkdmain.f": ("ODEPACK core solver (F77)", "Nine public ODEPACK drivers including DLSODA", "grtrans-transfer::odepack (DLSODE, DLSODA, DLSODAR, DLSODI, DLSOIBT, DLSODES, DLSODIS, DLSODPK and DLSODKR)", "-"),
     # ---- emissivity ----------------------------------------------------------
     "emis.f90": ("Emissivity dispatch and blackbody/table models", "BB/FBB, INTERP, RHO, hybrid composition; relativistic invariants; Faraday rotation of coefficients", "grtrans-physics::emissivity", "polsynchemis, math, chandra_tab24, calc_maxjutt, calc_maxcomp"),
     "polsynchemis.f90": ("Polarized synchrotron emission/absorption", "Melrose (1983)/Dexter (2011) coefficients; thermal (Maxwell-Juttner) and power-law distributions; background subtraction (MAXCOMP/MAXJUTT)", "grtrans-physics::polsynch and Python polsynchemis.polsynchemis", "phys_constants, bessel"),
@@ -197,7 +197,8 @@ DIRECT_CHECKS = {
         ("get_weight dget_weight get_weight_indx get_weight_arr bilininterp dbilininterp "
          "trilininterp dtrilininterp quadlininterp dquadlininterp", "crates/grtrans-core/tests/interpolation_kernels.rs"),
     ],
-    "odepack.f90": [("lsoda_basic lsoda_err", "crates/grtrans-transfer/tests/lsoda_time_grid.rs")],
+    "odepack.f90": [("lsoda_basic lsoda_err", "crates/grtrans-transfer/tests/lsoda_time_grid.rs"),
+                    ("lsoda_init lsoda_wrapper lsoda_destroy", "crates/grtrans-transfer/tests/lsoda_wrapper.rs")],
     "opkda2.f": [
         ("xerrwd xsetf xsetun ixsav iumach", "crates/grtrans-transfer/tests/odepack_controls.rs"),
         ("dgefa dgesl dgbfa dgbsl", "crates/grtrans-transfer/tests/odepack_linpack.rs"),
@@ -557,11 +558,10 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
         raise ValueError(f"sources missing from checkout: {sorted(missing)}")
     lines.extend([f"The inventory links individual reference checks for {reconciled} of {count} definitions. "
                   "The README lists scientific feature coverage.", ""])
-    lines.extend(["## Definitions awaiting individual checks", "",
-                  "A camera comparison can exercise several of these routines together. "
-                  "This list tracks which routines still need their own comparison with the original. "
-                  "Each name opens its definition in the pinned Fortran source.", ""])
-    if not pending_files:
+    if pending_files:
+        lines.extend(["## Definitions awaiting individual checks", "",
+                      "Each name opens its definition in the pinned Fortran source.", ""])
+    else:
         lines.extend(["Every definition with a defined upstream result has an individual reference check.", ""])
     for area in coverage:
         if area in pending_files:
@@ -570,8 +570,9 @@ def procedure_inventory(sources: dict[str, str], commit: str) -> tuple[list[str]
                           *pending_files[area], ""])
     summary = (f"The source audit covers {count} definitions in {len(routines)} Fortran files. "
                f"{reconciled} have individual reference checks linked in the inventory. "
-               f"{undefined_count} {'has' if undefined_count == 1 else 'have'} no defined upstream result. "
-               f"{count-reconciled-undefined_count} still need individual checks.")
+               f"{undefined_count} {'has' if undefined_count == 1 else 'have'} no defined upstream result.")
+    if pending_files:
+        summary += f" {count-reconciled-undefined_count} still need individual checks."
     table = ["| Source area | Definitions | Individually checked | Upstream result undefined | Still to check |",
              "| --- | ---: | ---: | ---: | ---: |"]
     for area, (total, covered, undefined) in coverage.items():

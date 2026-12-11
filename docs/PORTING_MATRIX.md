@@ -1,8 +1,6 @@
 # Porting matrix
 
-Status legend: **done** = ported and fixture-validated; **ported** = code
-complete, validation pending; **partial** = subset implemented (details);
-**blocked** = documented reason; **n/a** = intentionally not ported.
+The tables identify the upstream feature, its Rust entry point and the inputs used to test it. Each reference section describes how to reproduce the comparison.
 
 The [source inventory](SOURCE_INVENTORY.md#fortran-procedure-inventory) lists definitions and direct comparisons by Fortran file. Validation evidence is in
 `docs/VALIDATION_PLAN.md` and `docs/REFERENCE_RESULTS.md`.
@@ -208,7 +206,7 @@ The [camera validation table](../README.md#validation) gives the measured end-to
 | `TOY` | `physics::models::toy` | done (documented aleph/bb choices) | toy_vals 1.6e-17, four-velocity 6.7e-17; upstream aleph/bb garbage (VALIDATION_PLAN §3.6), self-consistency end-to-end |
 | `NUMDISK` | `physics::models::numdisk` | tested on the distributed and generated tables | Four-byte Fortran records, f32 scales, lower-cell temperature lookup and zero-angle polarization. The Rust reader extends the upstream inner temperature floor outside the radial grid where upstream subscripts are undefined. An 8×8 table produced an identical 4×4 FITS image on Linux. The 136×136 table shipped upstream also has a [two-inclination reference case](#numdisk-distributed-temperature-table). |
 | `HARM` | `physics::models::harm` | done | formatted dump reader, MKS→KS→BL transforms, LNRF velocities, 2D interpolation and rolling snapshot selection; fluid fixture 7.6e-6; 150×150 Stokes I image (VALIDATION_PLAN §3.1) |
-| `HARM3D` | `physics::models::harm3d` | partial | Single and rolling Chris White snapshots. Outer-grid samples use the last radius where upstream can index beyond the grid. [File format and test case](#harm3d-snapshot) |
+| `HARM3D` | `physics::models::harm3d` | tested on generated formatted and binary snapshots | Single and rolling Chris White snapshots. Outer-grid samples use the last radius where upstream can index beyond the grid. [File format and test case](#harm3d-snapshot) |
 | `KORAL`, `KORALNTH` | `physics::models::koral` | tested on generated data | Single and rolling axisymmetric snapshots with stored electron temperature. [Format and comparison](#axisymmetric-koral) |
 | `KORAL3D`, `KORAL3D_DISK`, `KORAL3D_TOPJET`, `KORAL3D_BOTJET` | `physics::models::koral` | tested on generated 23- and 38-column volumes | [Comparisons and original-code conventions](#three-dimensional-koral) |
 | `IHARM` | `physics::models::iharm` | tested on generated flat exports | MKS/MMKS, electron entropy and a moving snapshot window. [Reference conventions](#iharm-flat-exports) |
@@ -508,13 +506,13 @@ The reference integrates a two-component relaxation problem whose stiffness drop
 
 | Upstream | Rust item | Status | Notes |
 | --- | --- | --- | --- |
-| `grtrans_driver.f90` | `grtrans::driver` | partial | Single-point and integrated paths include the seven and nineteen optional camera channels, respectively. The formatted [geodesic debug dump](#geodesic-debug-dump) includes 64 records for a valid ray. |
-| `pgrtrans.f90` time loop and `initialize_geo_tabs` | `grtrans::run` | partial | `nt`, `dt` and `nload` tested on both analytic hotspots. HARM, HARM3D, 2D KORAL, KORAL3D, IHARM, MB09, HARMPI and THICKDISK roll a snapshot window and select a past dump for each ray sample. |
+| `grtrans_driver.f90` | `grtrans::driver` | tested on single-point and integrated rays | Single-point and integrated paths include the seven and nineteen optional camera channels, respectively. The formatted [geodesic debug dump](#geodesic-debug-dump) includes 64 records for a valid ray. |
+| `pgrtrans.f90` time loop and `initialize_geo_tabs` | `grtrans::run` | tested on analytic and file-backed time series | `nt`, `dt` and `nload` tested on both analytic hotspots. HARM, HARM3D, 2D KORAL, KORAL3D, IHARM, MB09, HARMPI and THICKDISK roll a snapshot window and select a past dump for each ray sample. |
 | `read_inputs.f90` | `grtrans::inputs` | tested | All 84 fields in the six groups, including numeric sections and character substrings. [Comparison](#fortran-input-decks) |
 | FITS output (`camera.f90` `kwrite_raytrace_camera`, cflag=1) | `grtrans::fits::write_fits` | done | dependency-free writer (2880-byte blocks, big-endian f32); primary + one IMAGE extension per frequency, NX/NY/NU at positional cards 6/7/8 as the upstream Python reader assumes. Validated with astropy + the upstream reader logic on THINDISK (1.14e-7, ab exact) and a structural round-trip test |
 | plain binary output | `grtrans::run::write_binary` | tested | Four-byte little-endian record markers. The CLI writes NX, NY and observing frequency as three single-precision key records per camera. The THINDISK regression reads all 25 frequencies. |
-| `grtrans.f90`/`grtrans_program.f90` | `grtrans` CLI | partial | tested `files.in` entry, FITS and binary output |
-| `pgrtrans.f90` | `grtrans-python` | partial | PyO3 image and single-ray functions plus the original pgrtrans camera signature. File-backed models have the limits listed above. [Reference case](#python-camera-entry-points) |
+| `grtrans.f90`/`grtrans_program.f90` | `grtrans` CLI | tested | `files.in` entry, FITS and binary output |
+| `pgrtrans.f90` | `grtrans-python` | tested | PyO3 image and single-ray functions plus the original pgrtrans camera signature. File-backed models have the limits listed above. [Reference case](#python-camera-entry-points) |
 
 ## Intentional omissions (n/a)
 
@@ -830,7 +828,7 @@ Across the recorded inputs every declared field matched, including single-precis
 
 The wheel supports the upstream import `from pgrtrans import pgrtrans`. Call `pgrtrans.grtrans_main(...)` with the original positional sequence or named arguments. It populates `ab[coordinate,pixel]`, `ivals[channel,pixel,camera]`, and `freqs[frequency]` as float64 arrays. Positions are taken from the first camera. Copy arrays you want to retain and call `del_pgrtrans_data()` before starting another run. A nonempty `outfile` uses the same FITS or binary writer as the CLI.
 
-The direct `grtrans_python.run_image(**kwargs)` interface returns positions as `[pixel,coordinate]`, values as `[pixel,channel,camera]` and one frequency per camera. Both interfaces pass the seven coefficient flags and the supplied `epotherargs` to the Rust solver. For MAXCOMP these arguments are the temperature spacing, component selector and weights. Options for outstanding fluid readers have the limitations listed in the model table.
+The direct `grtrans_python.run_image(**kwargs)` interface returns positions as `[pixel,coordinate]`, values as `[pixel,channel,camera]` and one frequency per camera. Both interfaces pass the seven coefficient flags and the supplied `epotherargs` to the Rust solver. For MAXCOMP these arguments are the temperature spacing, component selector and weights. The fluid-model table identifies the input formats used for each reader.
 
 The [reference driver](../reference/fortran/test_pgrtrans_api.f90) calls the original Fortran module and writes its arrays directly. The 3×3 SARIAF case uses MAXCOMP, two inclinations, two frequencies and weights 0.23 and 0.77. The largest normalized per-camera Stokes errors were 6.98e-8 (I), 2.94e-7 (Q), 3.21e-7 (U) and 3.60e-8 (V). The original `grtrans_batch.grtrans.run_pgrtrans` also ran unchanged against the installed wheel and copied and released these arrays. CI tests the import, both calling conventions, cleanup, camera axes, and both file formats.
 
@@ -1486,6 +1484,12 @@ gfortran -fcheck=all -fopenmp -I"$upstream" "$repo/reference/upstream/tabulated_
 ./samples
 (cd "$repo" && cargo test --release -p grtrans-physics --test tabulated_fluid_samples -- --nocapture)
 ```
+
+## Incremental GRTRANS LSODA wrapper
+
+`LsodaWrapper<N>::new` stores the start time and tolerances without reading the state or calling the derivative. Pass the active equations to `advance`. The wrapper stores the requested time even when one internal step returns a state at a different time, and releases its solver history on drop. GRTRANS uses the same interface to integrate a whole output grid.
+
+The native driver initializes and destroys the module 12 times. Its 53 calls cover all five output tasks, four Jacobian modes, repeated initial times, backwards integration, the original unset task and a one-step work limit. All state values, saved times, status messages and defined counters matched on Linux. The shortened equation-count cases leave a third caller-owned value untouched. To regenerate, link the driver with the pinned `odepack.o` and `odepack_aux.o` using OpenMP and run it in a writable directory. [Fortran driver](../reference/upstream/lsoda_wrapper.f90) · [Rust comparison](../crates/grtrans-transfer/tests/lsoda_wrapper.rs)
 
 ## GRTRANS LSODA time-grid wrapper
 

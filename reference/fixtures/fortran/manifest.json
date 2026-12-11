@@ -505,6 +505,9 @@
     "lsoda_workspace.txt": {
       "sha256": "641fe949cc9aecea60454b35034603bcec507a37cb3f725aec849696c33b1eb4"
     },
+    "lsoda_wrapper.txt": {
+      "sha256": "7528d7c000cf1f6a61dbacd588a6eca42afcee5adaba21a890702ab9e5aa5c0a"
+    },
     "lsodar_event_changes.txt": {
       "sha256": "c98b1cb8c6be4135cadabc55ccb1201fd676e4a17fb94f27d06c732284266c9c"
     },
