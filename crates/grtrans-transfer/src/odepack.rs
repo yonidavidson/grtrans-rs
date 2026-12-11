@@ -11,7 +11,7 @@ pub mod block;
 pub mod checkpoint;
 pub mod controls;
 mod grid;
-pub use grid::{lsoda_basic, lsoda_message, GridControls, GridReport};
+pub use grid::{lsoda_basic, lsoda_message, GridControls, GridReport, LsodaWrapper};
 pub mod hessenberg;
 mod history;
 pub use history::{HistoryError, HistoryStep};
@@ -242,6 +242,8 @@ impl<const N: usize> Factorization<N> {
             } => {
                 if hl != *previous_hl {
                     let ratio = hl / *previous_hl;
+                    // DSOLSY records the new scale even if a diagonal becomes singular.
+                    *previous_hl = hl;
                     for d in inverse.iter_mut() {
                         let divisor = 1. - ratio * (1. - 1. / *d);
                         if divisor == 0. {
@@ -249,7 +251,6 @@ impl<const N: usize> Factorization<N> {
                         }
                         *d = divisor.recip();
                     }
-                    *previous_hl = hl;
                 }
                 for (x, &d) in b.iter_mut().zip(inverse.iter()) {
                     *x *= d;
@@ -957,3 +958,6 @@ impl<const N: usize> Stepper<N> {
         }
     }
 }
+
+#[cfg(test)]
+mod chord_reference;
