@@ -38,11 +38,9 @@ The resolution sweep keeps the viewing geometry, four Stokes channels and 25 fre
 
 Each new configuration has one untimed warm-up for each executable and four timed runs per executable, with alternating run order. One-worker runs were pinned to CPU 1, two-worker runs to CPUs 1 and 2. The container had a two-CPU quota. The worker count sets Rayon in Rust and OpenMP in Fortran. The previously published one-worker THINDISK and SARIAF medians above use six runs. Time and peak RSS are full-process measures. Speedup is Fortran time divided by Rust time at the same worker count. [Individual samples and image differences](camera-scaling-linux.json)
 
-## Compute cost
+## Allocated CPU time
 
-For a CPU-hour rate in USD, the estimated compute charge is `runs × seconds per run × allocated workers × rate / 3600`. The estimator on the project site uses the unrounded median wall times. Its default rate of $0.10 is illustrative. This experiment measured elapsed time and resident memory. It did not measure cloud invoices, electricity or billing minimums. On a dedicated workstation, the dollar cost of the allocation can stay fixed when a run finishes sooner. Lower memory use would reduce a cloud bill only if it allows a cheaper allocation or improves utilization.
-
-For 1,000 HARM runs at an illustrative $0.10 per allocated core-hour, Rust uses 6.36 core-hours ($0.64) with one worker and 6.65 ($0.67) with two. Fortran uses 7.45 ($0.75) and 7.69 ($0.77), respectively. For Rust, two workers nearly halve the wait for one image, from 22.88 to 11.97 seconds, while slightly increasing the estimated compute charge. [Try another rate or batch size](https://yonidavidson.github.io/grtrans-rs/#batch-cost)
+For 1,000 repetitions of the measured HARM case, median wall time multiplied by allocated workers corresponds to 6.36 core-hours in Rust and 7.45 in Fortran with one worker. With two workers the estimates are 6.65 and 7.69 core-hours, respectively. Both programs finished each image sooner with two workers while using slightly more allocated core time. The experiment measured runtime and peak resident memory. Actual billing and the number of simultaneous jobs a machine can sustain would need separate measurements.
 
 ## Inputs and machine
 

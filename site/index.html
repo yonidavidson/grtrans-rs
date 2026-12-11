@@ -21,8 +21,8 @@
     <div class="intro">
       <p class="overline"><span class="dash"></span> General relativistic radiative transfer</p>
       <h1 id="title">A black hole in<br><em>polarized light.</em></h1>
-      <p class="lede">Explore how light bends around a spinning black hole, then run the camera yourself. On one Linux core, Rust rendered the 100 × 100 thin-disk benchmark in 71 milliseconds. The original Fortran took 149.</p>
-      <div class="actions"><a class="button" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/THINDISK_LAB.md">Run the student lab <span aria-hidden="true">&#8599;&#65038;</span></a><a class="textlink" href="#why-rust">Why use Rust? <span aria-hidden="true">↓</span></a></div>
+      <p class="lede">How does a thin disk look as you turn it edge-on? Switch from 37° to 75° at the same frequency, then compare intensity and polarization. These images come from the Rust port of GRTRANS.</p>
+      <div class="actions"><a class="button" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/THINDISK_LAB.md">Run the student lab <span aria-hidden="true">&#8599;&#65038;</span></a><a class="textlink" href="#performance">Compare Rust and Fortran <span aria-hidden="true">↓</span></a></div>
     </div>
     <figure class="instrument" id="camera" aria-labelledby="camera-title">
       <div class="instrument-title"><h2 id="camera-title"><span class="lamp"></span> Synthetic camera</h2><span class="mono">THINDISK</span></div>
@@ -54,27 +54,24 @@
   <section class="wrap physics section" id="physics" aria-labelledby="physics-heading">
     <div class="ray-plate"><img src="assets/kerr-rays.png" width="864" height="480" loading="lazy" alt="Projected photon paths bending past a rotating black hole. Some spiral toward the horizon and others escape.">
       <div class="ray-key"><span><i></i> Escaping rays</span><span><i></i> Horizon-reaching rays</span></div></div>
-    <div class="explain"><p class="overline"><span class="dash"></span> The physics</p><h2 id="physics-heading">Follow the photons.</h2>
+    <div class="explain"><h2 id="physics-heading">Follow the photons.</h2>
       <p>Each camera pixel follows a light ray backward through the spacetime of a rotating black hole. The curves show 25 such paths projected onto the equatorial plane. The central circle marks the horizon radius.</p>
-      <p>Along each ray, emitting plasma adds light, absorbs it and changes its polarization. GRTRANS records four Stokes components. Switch between <strong>I</strong>, the total intensity, and the fraction of light polarized linearly, √(Q² + U²) / I. Intensity shares one linear scale across all inclinations at each frequency. Polarization shares one percentage scale across all nine views.</p>
+      <p>The camera shows total intensity (Stokes I) or the linearly polarized fraction, √(Q² + U²) / I. At a fixed frequency the intensity scale stays the same as you change viewing angle. All polarization maps share a 0–12% scale.</p>
       <a class="textlink" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/ARCHITECTURE.md">Explore the code <span aria-hidden="true">&#8599;&#65038;</span></a>
     </div>
   </section>
 
   <section class="wrap section port-benefits" id="why-rust" aria-labelledby="benefits-heading">
     <div class="explain">
-      <h2 id="benefits-heading">Why use the Rust port?</h2>
-      <p><strong>Shorter camera runs.</strong> The thin-disk model rendered all 25 frequencies in 53% less time. The accretion-flow model saved 1.61 seconds per image. Both comparisons used one CPU core.</p>
-      <p><strong>Less memory per process.</strong> On the HARM snapshot distributed with GRTRANS, peak memory fell from 41.9 to 9.8 MiB on one core. That saved 32 MiB per camera process.</p>
-      <p><strong>One command to a FITS image.</strong> With Rust and a system linker installed, run this from the repository root. Cargo builds the CLI and writes <code>thindisk.fits</code> with all four Stokes components at 25 frequencies. The default build needs neither a Fortran compiler nor CFITSIO.</p>
+      <h2 id="benefits-heading">Run your first camera.</h2>
+      <p>From a checkout with Rust and a system linker, this command writes <code>thindisk.fits</code> with 100 × 100 pixels, four Stokes components and 25 frequencies. The default build handles FITS directly.</p>
       <pre class="run-camera"><code>cargo run --release --locked -p grtrans -- examples/thindisk/files.in</code></pre>
-      <p><strong>Use another core.</strong> Prefix the command with <code>RAYON_NUM_THREADS=2</code> to trace pixels using two Rust workers. The original Fortran uses OpenMP. The table shows what each gained from its second worker.</p>
-      <a class="textlink" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/THINDISK_LAB.md">Change the viewing angle in the student lab <span aria-hidden="true">↗</span></a>
-      <p><strong>Already running Fortran?</strong> Keep a validated pipeline if it meets your needs. Saving 78 milliseconds on a thin-disk run gives little reason to revalidate an analysis. For a long series of images, time a representative input on your own machine before switching.</p>
+      <p>The student lab shows how to change the inclination and plot two images on the same scale.</p>
+      <a class="textlink" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/THINDISK_LAB.md">Reproduce the viewing-angle experiment <span aria-hidden="true">↗</span></a>
     </div>
-    <div class="resource-results">
-      <h3>What does a camera run cost?</h3>
-      <p>Median runtime and peak resident memory on one Linux host. One or two workers traced the same rays and wrote the same FITS layout in both programs.</p>
+    <div class="resource-results" id="performance">
+      <h3>Runtime and peak memory</h3>
+      <p>On the shipped HARM snapshot, Rust used 32 MiB less memory and finished about four seconds sooner with one worker. Both programs nearly halved the runtime with a second worker.</p>
       <div class="bench-table"><table>
         <caption class="sr">Rust and Fortran runtime in seconds and peak memory in MiB by camera and worker count</caption>
         <thead>
@@ -82,34 +79,21 @@
           <tr><th scope="col">Rust</th><th scope="col">Fortran</th><th scope="col">Rust</th><th scope="col">Fortran</th></tr>
         </thead>
         <tbody>
-          <tr data-camera="thindisk" data-workers="1" data-rust-seconds="0.070604" data-fortran-seconds="0.149138"><th scope="row">THINDISK</th><td>1</td><td>0.071</td><td>0.149</td><td>17.1</td><td>22.7</td></tr>
-          <tr data-camera="thindisk" data-workers="2" data-rust-seconds="0.040199" data-fortran-seconds="0.087409"><th scope="row">THINDISK</th><td>2</td><td>0.040</td><td>0.087</td><td>17.0</td><td>22.5</td></tr>
-          <tr data-camera="sariaf" data-workers="1" data-rust-seconds="8.985399" data-fortran-seconds="10.600465"><th scope="row">SARIAF</th><td>1</td><td>8.99</td><td>10.60</td><td>4.5</td><td>10.3</td></tr>
-          <tr data-camera="sariaf" data-workers="2" data-rust-seconds="4.806500" data-fortran-seconds="9.502624"><th scope="row">SARIAF</th><td>2</td><td>4.81</td><td>9.50</td><td>5.0</td><td>10.7</td></tr>
-          <tr data-camera="harm" data-workers="1" data-rust-seconds="22.882814" data-fortran-seconds="26.834638"><th scope="row">HARM</th><td>1</td><td>22.88</td><td>26.83</td><td>9.8</td><td>41.9</td></tr>
-          <tr data-camera="harm" data-workers="2" data-rust-seconds="11.970005" data-fortran-seconds="13.848125"><th scope="row">HARM</th><td>2</td><td>11.97</td><td>13.85</td><td>10.3</td><td>41.8</td></tr>
+          <tr><th scope="row">THINDISK</th><td>1</td><td>0.071</td><td>0.149</td><td>17.1</td><td>22.7</td></tr>
+          <tr><th scope="row">THINDISK</th><td>2</td><td>0.040</td><td>0.087</td><td>17.0</td><td>22.5</td></tr>
+          <tr><th scope="row">SARIAF</th><td>1</td><td>8.99</td><td>10.60</td><td>4.5</td><td>10.3</td></tr>
+          <tr><th scope="row">SARIAF</th><td>2</td><td>4.81</td><td>9.50</td><td>5.0</td><td>10.7</td></tr>
+          <tr><th scope="row">HARM</th><td>1</td><td>22.88</td><td>26.83</td><td>9.8</td><td>41.9</td></tr>
+          <tr><th scope="row">HARM</th><td>2</td><td>11.97</td><td>13.85</td><td>10.3</td><td>41.8</td></tr>
         </tbody>
       </table></div>
-      <p>THINDISK and SARIAF are 100 × 100 analytic cameras. HARM traces 150 × 150 pixels through the 256 × 256 simulation snapshot distributed with GRTRANS. Its timing includes reading the 62 MB file. Each median comes from four to six timed runs after a warm-up.</p>
-      <p>On SARIAF, the second worker brought Rust from 8.99 s to 4.81 s and Fortran from 10.60 s to 9.50 s. On HARM both scaled similarly. Rust’s clearest advantage there was peak memory.</p>
+      <p>Four to six timed runs per executable on one Linux host, after a warm-up. THINDISK and SARIAF use 100 × 100 pixels. HARM uses 150 × 150 and includes reading a 62 MB snapshot. For a working Fortran pipeline, time a representative input before taking on revalidation.</p>
       <a class="textlink" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/CAMERA_PERFORMANCE.md">Inputs, timings and reproduction <span aria-hidden="true">↗</span></a>
-    </div>
-    <div class="batch-cost" id="batch-cost">
-      <h3>What would a batch cost?</h3>
-      <p>Use your own price per allocated CPU core-hour. The estimate multiplies the measured camera time by the number of runs, workers and hourly rate. It assumes each run gets the same resources as the benchmark. Storage, setup and idle time would be extra. On a fixed-price workstation, finishing sooner saves time while the bill stays the same.</p>
-      <form id="batch-estimator" hidden>
-        <label>Camera <select name="camera"><option value="harm">HARM</option><option value="sariaf">SARIAF</option><option value="thindisk">THINDISK</option></select></label>
-        <label>Workers <select name="workers"><option>1</option><option>2</option></select></label>
-        <label>Camera runs <input name="runs" type="number" min="1" step="1" value="1000" required></label>
-        <label>USD per core-hour <input name="rate" type="number" min="0" step="any" value="0.10" required></label>
-      </form>
-      <p id="batch-result" aria-live="polite">At an illustrative $0.10 per core-hour, 1,000 one-worker HARM runs would cost about $0.64 in Rust and $0.75 in Fortran.</p>
     </div>
   </section>
 
   <section class="bench section" id="benchmarks" aria-labelledby="bench-heading"><div class="wrap">
-    <p class="overline"><span class="dash"></span> Numerical validation</p>
-    <div class="bench-intro"><h2 id="bench-heading">Against the original.</h2><p>Each case compares a Rust camera output on x86-64 Linux with the published Fortran reference fixture. Smaller errors mean closer agreement.</p></div>
+    <div class="bench-intro"><h2 id="bench-heading">Agreement with Fortran.</h2><p>Each row links to the test that compares Rust output with the original Fortran fixture on x86-64 Linux.</p></div>
     <div class="filterbuttons" aria-label="Filter benchmarks" hidden><button type="button" data-filter="all" aria-pressed="true">All cases</button><button type="button" data-filter="image" aria-pressed="false">Images</button><button type="button" data-filter="profile" aria-pressed="false">Profile &amp; spectrum</button></div>
     <div class="bench-table"><table><caption class="sr">Camera accuracy benchmarks against GRTRANS revision c76cb11</caption>
       <thead><tr><th scope="col">Camera case</th><th scope="col">Samples compared</th><th scope="col">Measured error</th><th scope="col">Test limit</th></tr></thead>
