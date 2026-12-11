@@ -5,7 +5,7 @@ transfer code by [Jason Dexter](https://github.com/jadexter/grtrans)
 ([Dexter 2016](https://ui.adsabs.harvard.edu/abs/2016MNRAS.462..115D),
 [Dexter & Agol 2009](https://ui.adsabs.harvard.edu/abs/2009ApJ...696.1616D)).
 
-Explore the simulated disk at three inclinations, switch between total intensity and linear polarization, and follow the links to the camera benchmarks. [Run the interactive project site](docs/PROJECT_SITE.md)
+Explore the simulated disk at three inclinations, switch between total intensity and linear polarization, and follow the links to the camera benchmarks. [Open the camera explorer](https://yonidavidson.github.io/grtrans-rs/) · [Reproduce the site images](docs/PROJECT_SITE.md)
 
 ## Fortran feature parity
 
