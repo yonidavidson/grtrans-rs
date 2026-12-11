@@ -888,6 +888,14 @@ Compared by [ode_krylov_operators.rs](../crates/grtrans-transfer/tests/ode_krylo
 
 [`dpkset`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L5689), [`dsetpk`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L8235), [`dsolpk`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L5751), [`dspiom`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L5912), [`dspigmr`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L6338), [`dpcg`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L6575), [`dpcgs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L6720), [`dusol`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L6937), [`datv`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L6128), [`datp`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L6870)
 
+Compared by [chord_reference.rs](../crates/grtrans-transfer/src/odepack/chord_reference.rs)
+
+[`dprepj`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L282), [`dprja`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L4439), [`dsolsy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L476)
+
+Compared by [matrix_reference.rs](../crates/grtrans-transfer/src/odepack/implicit/sparse/matrix_reference.rs)
+
+[`dprjs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L1665), [`dsolss`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L1866), [`dprepji`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L8893), [`dpjibt`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L9111), [`dainvgs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L9911), [`dprjis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L10002)
+
 Compared by [ode_initial_step.rs](../crates/grtrans-transfer/tests/ode_initial_step.rs)
 
 [`dlhin`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L7548)
@@ -955,8 +963,6 @@ Compared by [sparse_symbolic.rs](../crates/grtrans-transfer/tests/sparse_symboli
 Compared by [sparse_permutations.rs](../crates/grtrans-transfer/tests/sparse_permutations.rs)
 
 [`nroc`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L2985)
-
-[9 definitions awaiting individual checks](#radiative-transfer-awaiting-checks)
 
 </details>
 
@@ -1120,7 +1126,7 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 714 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 723 of 727 definitions. The README lists scientific feature coverage.
 
 ## Definitions awaiting individual checks
 
@@ -1131,5 +1137,4 @@ A camera comparison can exercise several of these routines together. This list t
 | Source file | Still to check | Original routines |
 | --- | ---: | --- |
 | `odepack.f90` | 3 | [`lsoda_wrapper`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/odepack.f90#L110), [`lsoda_init`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/odepack.f90#L128), [`lsoda_destroy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/odepack.f90#L221) |
-| `opkda1.f` | 9 | [`dprepj`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L282), [`dsolsy`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L476), [`dprjs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L1665), [`dsolss`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L1866), [`dprja`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L4439), [`dprepji`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L8893), [`dpjibt`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L9111), [`dainvgs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L9911), [`dprjis`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/opkda1.f#L10002) |
 

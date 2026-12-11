@@ -276,6 +276,8 @@ DIRECT_CHECKS = {
         ("droots", "crates/grtrans-transfer/tests/ode_root_brackets.rs"),
         ("drchek", "crates/grtrans-transfer/tests/ode_event_checks.rs"),
         ("dpkset dsetpk dsolpk dspiom dspigmr dpcg dpcgs dusol datv datp", "crates/grtrans-transfer/tests/ode_krylov_operators.rs"),
+        ("dprepj dprja dsolsy", "crates/grtrans-transfer/src/odepack/chord_reference.rs"),
+        ("dprjs dsolss dprepji dpjibt dainvgs dprjis", "crates/grtrans-transfer/src/odepack/implicit/sparse/matrix_reference.rs"),
         ("dlhin", "crates/grtrans-transfer/tests/ode_initial_step.rs"),
         ("dumach dumsum", "crates/grtrans-transfer/tests/odepack_controls.rs"),
         ("dhefa dhesl dheqr dhels dorthog", "crates/grtrans-transfer/tests/hessenberg.rs"),

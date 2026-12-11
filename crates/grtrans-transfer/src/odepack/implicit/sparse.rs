@@ -451,3 +451,6 @@ impl<'a, const N: usize> Lsodi<'a, N> {
         })
     }
 }
+
+#[cfg(test)]
+mod matrix_reference;

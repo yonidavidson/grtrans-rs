@@ -574,6 +574,9 @@
     "ode_checkpoint_switches.txt": {
       "sha256": "978a6037fb396b64d23301e1cd4221a322d4d1631161e5a9e362066d51ded909"
     },
+    "ode_chord_matrices.txt": {
+      "sha256": "0c839053b691ad0d317eca1adbe67be4f418b28ccaf883e38f728f69c59a80b0"
+    },
     "ode_common_blocks.txt": {
       "sha256": "69e05f098bf46df2c0cff6f3650b94a3d934283636673971067e37517ed39f34"
     },
@@ -591,6 +594,9 @@
     },
     "ode_local_error.txt": {
       "sha256": "46c0f3c56c6b5cbca5b566cf9c55ee41e953d6dc608c215a2254fb0ea75aca6b"
+    },
+    "ode_matrix_preparation.txt": {
+      "sha256": "89bedd23d6c02da8f95f62429e68ff622c5827b879677ff929a8555f263d295c"
     },
     "ode_root_brackets.txt": {
       "sha256": "95fce3bc5f80721d29a8c47f0dbbac53abc14d4678b91fc02ef025438a07e8b4"

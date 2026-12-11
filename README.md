@@ -18,14 +18,14 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 ### Source coverage
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 714 have individual reference checks linked in the inventory. 1 has no defined upstream result. 12 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 723 have individual reference checks linked in the inventory. 1 has no defined upstream result. 3 still need individual checks.
 
 | Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
 | --- | ---: | ---: | ---: | ---: |
 | Core infrastructure | 142 | 142 | 0 | 0 |
 | Geodesics | 52 | 52 | 0 | 0 |
 | Emissivity | 83 | 83 | 0 | 0 |
-| Radiative transfer | 133 | 121 | 0 | [12](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
+| Radiative transfer | 133 | 130 | 0 | [3](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
 | Fluid models | 266 | 265 | 1 | 0 |
 | Driver, IO, program | 47 | 47 | 0 | 0 |
 | Fortran tests | 4 | 4 | 0 | 0 |
@@ -157,6 +157,7 @@ HARM3D, IHARM, MB09 and THICKDISK now have direct comparisons at the points wher
 | DLSODAR | Event detection and continuation, including simultaneous events | 204 returns with event flags and evaluation counts. A separate trace checks all three event-checking modes and every trial in 20 standalone root searches. [Event comparisons](docs/PORTING_MATRIX.md#event-detection-with-dlsodar). DLSODAR and DLSODKR can also change the number of monitored events after a root or disable detection. [Event changes and limits](docs/PORTING_MATRIX.md#changing-event-functions-after-a-root) The workspace calculation includes storage for each event function. |
 | DLSODI | Dense and banded linearly implicit systems, including a singular mass matrix | 160 returns plus 72 continuation returns, including a reduction from eight active equations to four with simultaneous method and layout changes. [Continuation comparison](docs/PORTING_MATRIX.md#implicit-method-and-layout-changes) · [80 workspace returns](docs/PORTING_MATRIX.md#implicit-workspace-limits) |
 | DLSOIBT | Block-tridiagonal implicit systems with both boundary couplings | The block solver reads Fortran factors and has 14 direct reference cases. [Factor and solve checks](docs/PORTING_MATRIX.md#block-tridiagonal-systems-with-dlsoibt). 144 returns across three block sizes plus 72 continuation returns that change block size or reduce the active equation count from eight to four. [Continuation comparison](docs/PORTING_MATRIX.md#implicit-method-and-layout-changes) · [40 workspace returns](docs/PORTING_MATRIX.md#implicit-workspace-limits) |
+| Solver Jacobians and linear solves | Dense, diagonal, banded, block and sparse preparations compared | Two 36-case references check 189 direct solves and 240 inverse columns, including singular matrices, Jacobian reuse and residual errors. [Native matrix comparisons](docs/PORTING_MATRIX.md#odepack-jacobian-preparation-and-linear-solves) |
 | Standalone Krylov operations | Five iterative and user solve modes, scaled and unscaled products, and preconditioner setup checked | In 152 native comparisons Rust reproduced completion flags, callback sides and counts, and the 104 usable corrections. [Krylov comparisons](docs/PORTING_MATRIX.md#preconditioned-krylov-integration-with-dlsodpk) |
 | Solver checkpoints | All six Fortran COMMON save/restore layouts compared | Across 78 returns, cloned Rust sessions reproduced interleaved Fortran integrations. The raw DLSODKR format overlaps two integer fields. [Checkpoint formats and affected counters](docs/PORTING_MATRIX.md#saving-and-restoring-odepack-sessions) |
 | Sparse ordering and workspace | Minimum-degree graph ordering and the equal-word-size workspace adjustment checked | Across 12 graphs Rust reproduced both permutations, every elimination stage and 725 workspace flags. On 33 factorizations it matched the extra integer storage reported by Fortran. [Sparse solver comparisons](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
@@ -195,7 +196,7 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 
 ### Remaining parity work
 
-The remaining individual comparisons are in the GRTRANS LSODA wrapper and ODEPACK. They cover the wrapper lifecycle, dense and sparse Jacobian preparation and solves, and the initialization and block Jacobian routines for implicit systems. The inventory lists each outstanding routine with a link to its Fortran definition. Driver-level comparisons already cover all nine ODEPACK drivers. [Outstanding transfer routines](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) · [Standalone driver coverage](#standalone-odepack-drivers)
+The remaining individual comparisons cover initialization, single-target advancement and teardown in the GRTRANS LSODA wrapper. The inventory lists each outstanding routine with a link to its Fortran definition. Driver-level comparisons already cover all nine ODEPACK drivers. [Outstanding transfer routines](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) · [Standalone driver coverage](#standalone-odepack-drivers)
 
 All defined fluid and emissivity routines have individual comparisons. Several snapshot readers were tested on generated data, and independent comparisons on production exports remain open for those readers. Each model row identifies its test data and measured accuracy. [Fluid models and snapshots](#fluid-models-and-snapshots) · [Emission and transfer](#emission-and-transfer)
 
