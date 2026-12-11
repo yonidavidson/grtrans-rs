@@ -538,6 +538,9 @@
     "mckinney_grid.txt": {
       "sha256": "f9ae3d2a68617d4490ae5919c05db64ac783f754641a4ca745ac21bcfeda64c5"
     },
+    "minimum_degree.txt": {
+      "sha256": "a8105022e24ad40d36501534b8f0be1f000b20765fb6800e8199863d8c95787e"
+    },
     "model_inputs.txt": {
       "sha256": "f1909e04a10c1a15dfa8e7bd8dd4ac4338dc494ea7adc904e49bb861abd63b3f"
     },
@@ -683,7 +686,7 @@
       "sha256": "083d4f383cc2a6b9d34f8f2aa8f954c5fa5eb2e4f4323576634081f77e39a434"
     },
     "sparse_symbolic.txt": {
-      "sha256": "3563e2ef5de0e649f2a4956bfec4c5fba5a2dd149d6ef49d7b1e9dabb9c90ff8"
+      "sha256": "2421227952ae9e7c5fc6db48c7ec62167cc5c973cdcd380856f38f8053001f67"
     },
     "sparse_work.txt": {
       "sha256": "1bc46f5c65aa9f8193030a5916bf365ed78df936fc1e3bb8017228cb6dd5af81"

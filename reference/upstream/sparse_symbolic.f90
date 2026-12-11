@@ -4,7 +4,7 @@ program sparse_symbolic
   integer,parameter :: mx=14, cap=mx*mx
   integer :: n,ia(mx+1),ja(cap),r(mx),ic(mx),col(mx),rp,cp
   integer :: il(mx+1),ijl(mx),jl(cap),iu(mx+1),iju(mx),ju(cap)
-  integer :: seed,k,j,i,nz,flag,jlmax,jumax,limit,unit
+  integer :: seed,k,j,i,nz,flag,jlmax,jumax,limit,unit,ldif
   open(newunit=unit,file='sparse_symbolic.txt',status='replace')
   do seed=0,35
     n=3+mod(seed,10)
@@ -48,6 +48,8 @@ program sparse_symbolic
     call row('iu',iu(:n+1))
     call row('ju',ju(:iju(n)))
     call row('iju',iju(:n))
+    call adjlr(n,[il(:n+1),ijl(:n),iu(:n+1),iju(:n)],ldif)
+    call row('adjlr',[ldif])
     limit=max(ijl(n),iju(n))
     do j=0,limit
       jlmax=j

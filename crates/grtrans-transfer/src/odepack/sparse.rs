@@ -18,7 +18,7 @@ mod workspace;
 pub use input::SparseInputError;
 pub use preprocess::SparsePreprocessStorage;
 pub use symbolic::{nsfc, YaleIndices};
-pub use workspace::{SparseStructure, SparseWorkspace};
+pub use workspace::{adjlr, SparseStructure, SparseWorkspace};
 
 /// Zero-based rows per Jacobian column. The constructor inserts any missing
 /// diagonal, as required by ODEPACK, and preserves supplied entry order.

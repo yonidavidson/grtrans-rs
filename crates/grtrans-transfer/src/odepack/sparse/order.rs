@@ -66,6 +66,28 @@ impl Graph {
             self.last[next] = v as isize;
         }
     }
+    fn select_minimum(
+        &mut self,
+        minimum: &mut usize,
+        number: &mut usize,
+        tag: &mut isize,
+    ) -> usize {
+        while self.head[*minimum] == 0 {
+            *minimum += 1;
+        }
+        let element = self.head[*minimum];
+        let new_head = self.next[element] as usize;
+        self.head[*minimum] = new_head;
+        if new_head != 0 {
+            self.last[new_head] = -(*minimum as isize);
+        }
+        *number += 1;
+        self.next[element] = -(*number as isize);
+        self.last[element] = *minimum as isize - 1;
+        *tag += self.last[element];
+        self.mark[element] = *tag;
+        element
+    }
     // MDM. Expand eliminated elements into this element's boundary list.
     fn boundary(&mut self, element: usize) -> usize {
         let tag = self.mark[element];
@@ -98,7 +120,7 @@ impl Graph {
         tail
     }
     // MDP. Eliminate interior vertices and move prototypes to the tail.
-    fn purge(&mut self, element: usize, mut tail: usize, number: &mut usize) {
+    fn purge(&mut self, element: usize, mut tail: usize, number: &mut usize) -> usize {
         let tag = self.mark[element];
         let mut cursor = element;
         for _ in 0..self.last[element] {
@@ -159,6 +181,7 @@ impl Graph {
             self.link[v] = free;
         }
         self.link[tail] = 0;
+        tail
     }
     // MDU. Merge overlapping active elements to update exterior degrees.
     fn update_degrees(&mut self, element: usize, minimum: &mut usize) {
@@ -225,20 +248,7 @@ fn minimum_degree_with_limit(columns: &[Vec<usize>], max: usize) -> Result<Vec<u
     let mut number = 0;
     let mut tag = 0;
     while number < n {
-        while g.head[minimum] == 0 {
-            minimum += 1;
-        }
-        let element = g.head[minimum];
-        let new_head = g.next[element] as usize;
-        g.head[minimum] = new_head;
-        if new_head != 0 {
-            g.last[new_head] = -(minimum as isize);
-        }
-        number += 1;
-        g.next[element] = -(number as isize);
-        g.last[element] = minimum as isize - 1;
-        tag += g.last[element];
-        g.mark[element] = tag;
+        let element = g.select_minimum(&mut minimum, &mut number, &mut tag);
         let tail = g.boundary(element);
         g.purge(element, tail, &mut number);
         g.update_degrees(element, &mut minimum);
@@ -368,3 +378,6 @@ pub fn nroc(rows: &mut [Vec<(usize, f64)>], inverse: &[usize]) -> Result<(), Ord
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
