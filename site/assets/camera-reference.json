@@ -1,0 +1,65 @@
+[
+  {
+    "inclination_degrees": 37,
+    "frequency_hz": 2.41e+16,
+    "stokes_samples": 589824,
+    "exact_samples": 589824,
+    "normalized_absolute_error": 0.0
+  },
+  {
+    "inclination_degrees": 37,
+    "frequency_hz": 9.64e+16,
+    "stokes_samples": 589824,
+    "exact_samples": 589824,
+    "normalized_absolute_error": 0.0
+  },
+  {
+    "inclination_degrees": 37,
+    "frequency_hz": 3.856e+17,
+    "stokes_samples": 589824,
+    "exact_samples": 589824,
+    "normalized_absolute_error": 0.0
+  },
+  {
+    "inclination_degrees": 60,
+    "frequency_hz": 2.41e+16,
+    "stokes_samples": 589824,
+    "exact_samples": 589824,
+    "normalized_absolute_error": 0.0
+  },
+  {
+    "inclination_degrees": 60,
+    "frequency_hz": 9.64e+16,
+    "stokes_samples": 589824,
+    "exact_samples": 589824,
+    "normalized_absolute_error": 0.0
+  },
+  {
+    "inclination_degrees": 60,
+    "frequency_hz": 3.856e+17,
+    "stokes_samples": 589824,
+    "exact_samples": 589824,
+    "normalized_absolute_error": 0.0
+  },
+  {
+    "inclination_degrees": 75,
+    "frequency_hz": 2.41e+16,
+    "stokes_samples": 589824,
+    "exact_samples": 589824,
+    "normalized_absolute_error": 0.0
+  },
+  {
+    "inclination_degrees": 75,
+    "frequency_hz": 9.64e+16,
+    "stokes_samples": 589824,
+    "exact_samples": 589824,
+    "normalized_absolute_error": 0.0
+  },
+  {
+    "inclination_degrees": 75,
+    "frequency_hz": 3.856e+17,
+    "stokes_samples": 589824,
+    "exact_samples": 589823,
+    "normalized_absolute_error": 2.684441992961377e-15
+  }
+]

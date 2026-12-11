@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090e12">
+  <meta name="description" content="Explore a simulated black hole in the GRTRANS Rust port, trace photon paths and inspect numerical comparisons with the original Fortran.">
+  <title>GRTRANS-RS · A black hole in polarized light</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="camera.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap mast">
+  <a class="brand" href="#main"><span class="orbit" aria-hidden="true"></span>GRTRANS<span class="rs">/ RS</span></a>
+  <nav aria-label="Main navigation"><a href="#camera">Camera</a><a href="#physics">Physics</a><a href="#benchmarks">Benchmarks</a></nav>
+  <a class="repo" href="https://github.com/yonidavidson/grtrans-rs">GitHub <span aria-hidden="true">&#8599;&#65038;</span></a>
+</div></header>
+<main id="main">
+  <section class="hero" aria-labelledby="title"><div class="stars" aria-hidden="true"></div><div class="wrap hero-inner">
+    <div class="intro">
+      <p class="overline"><span class="dash"></span> General relativistic radiative transfer</p>
+      <h1 id="title">A black hole in<br><em>polarized light.</em></h1>
+      <p class="lede">GRTRANS traces light through curved spacetime to calculate what a distant observer sees. Explore a simulated accretion disk with the Rust port of Jason Dexter’s Fortran code.</p>
+      <div class="actions"><a class="button" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/THINDISK_LAB.md">Run the student lab <span aria-hidden="true">&#8599;&#65038;</span></a><a class="textlink" href="#benchmarks">See benchmarks <span aria-hidden="true">↓</span></a></div>
+    </div>
+    <figure class="instrument" id="camera" aria-labelledby="camera-title">
+      <div class="instrument-title"><h2 id="camera-title"><span class="lamp"></span> Synthetic camera</h2><span class="mono">THINDISK</span></div>
+      <fieldset class="modes" id="modes" disabled>
+        <legend class="sr">Camera quantity</legend><div class="switch">
+          <label><input type="radio" name="quantity" value="disk" checked><span>Total intensity</span></label>
+          <label><input type="radio" name="quantity" value="pol"><span>Linear polarization</span></label>
+        </div>
+      </fieldset>
+      <div class="sensor">
+        <img id="disk" src="assets/disk-75-1.png" width="384" height="384" alt="Simulated thin disk at 75 degrees and 9.64 × 10¹⁶ Hz. A bright crescent borders a dark center.">
+        <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+        <span class="frame-note mono">KERR &nbsp; a = 0.9</span>
+        <div class="scale mono"><i></i>10 GM/c²</div>
+      </div>
+      <div class="controls">
+        <fieldset id="angles" disabled><legend>Viewing angle</legend><div class="switch">
+          <label><input type="radio" name="angle" value="37"><span>37°</span></label>
+          <label><input type="radio" name="angle" value="60"><span>60°</span></label>
+          <label><input type="radio" name="angle" value="75" checked><span>75°</span></label>
+        </div></fieldset>
+        <label class="band">Frequency <select id="band" disabled><option value="0">2.41 × 10¹⁶ Hz</option><option value="1" selected>9.64 × 10¹⁶ Hz</option><option value="2">3.856 × 10¹⁷ Hz</option></select></label>
+      </div>
+      <figcaption><span id="reading" aria-live="polite">384 × 384 rays · peak I = 2,195.55</span><span class="colorkey"><span id="low">Low</span><i id="key"></i><span id="high">High</span></span></figcaption>
+      <noscript><p class="note">Enable JavaScript to switch views and polarization maps.</p></noscript>
+    </figure>
+  </div></section>
+
+  <section class="wrap physics section" id="physics" aria-labelledby="physics-heading">
+    <div class="ray-plate"><img src="assets/kerr-rays.png" width="864" height="480" loading="lazy" alt="Projected photon paths bending past a rotating black hole. Some spiral toward the horizon and others escape.">
+      <div class="ray-key"><span><i></i> Escaping rays</span><span><i></i> Horizon-reaching rays</span></div></div>
+    <div class="explain"><p class="overline"><span class="dash"></span> The physics</p><h2 id="physics-heading">Follow the photons.</h2>
+      <p>Each camera pixel follows a light ray backward through the spacetime of a rotating black hole. The curves show 25 such paths projected onto the equatorial plane. The central circle marks the horizon radius.</p>
+      <p>Along each ray, emitting plasma adds light, absorbs it and changes its polarization. GRTRANS records four Stokes components. Switch between <strong>I</strong>, the total intensity, and the fraction of light polarized linearly, √(Q² + U²) / I. Intensity shares one linear scale across all inclinations at each frequency. Polarization shares one percentage scale across all nine views.</p>
+      <a class="textlink" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/ARCHITECTURE.md">Explore the code <span aria-hidden="true">&#8599;&#65038;</span></a>
+    </div>
+  </section>
+
+  <section class="bench section" id="benchmarks" aria-labelledby="bench-heading"><div class="wrap">
+    <p class="overline"><span class="dash"></span> Numerical validation</p>
+    <div class="bench-intro"><h2 id="bench-heading">Against the original.</h2><p>Each case compares a Rust camera output on x86-64 Linux with the published Fortran reference fixture. Smaller errors mean closer agreement.</p></div>
+    <div class="filterbuttons" aria-label="Filter benchmarks" hidden><button type="button" data-filter="all" aria-pressed="true">All cases</button><button type="button" data-filter="image" aria-pressed="false">Images</button><button type="button" data-filter="profile" aria-pressed="false">Profile &amp; spectrum</button></div>
+    <div class="bench-table"><table><caption class="sr">Camera accuracy benchmarks against GRTRANS revision c76cb11</caption>
+      <thead><tr><th scope="col">Camera case</th><th scope="col">Samples compared</th><th scope="col">Measured error</th><th scope="col">Test limit</th></tr></thead>
+      <tbody>
+<!-- benchmarks:start -->
+        <tr data-group="image"><th scope="row"><a href="https://github.com/yonidavidson/grtrans-rs/blob/main/crates/grtrans/tests/reference_thindisk.rs">THINDISK ↗</a></th><td>100×100 pixels, four Stokes components, 25 frequencies</td><td>1.14e-7</td><td>1e-2</td></tr>
+        <tr data-group="image"><th scope="row"><a href="https://github.com/yonidavidson/grtrans-rs/blob/main/crates/grtrans/tests/reference_ffjet.rs">FFJET ↗</a></th><td>100×100 pixels, four Stokes components</td><td>3.70e-5</td><td>1e-2</td></tr>
+        <tr data-group="image"><th scope="row"><a href="https://github.com/yonidavidson/grtrans-rs/blob/main/crates/grtrans/tests/reference_sphacc.rs">SPHACC image ↗</a></th><td>10,000 radial rays, Stokes I, 25 frequencies</td><td>1.51e-4</td><td>1e-1</td></tr>
+        <tr data-group="profile"><th scope="row"><a href="https://github.com/yonidavidson/grtrans-rs/blob/main/crates/grtrans/tests/reference_sphacc.rs">SPHACC radial profile ↗</a></th><td>10,000 radial rays, Stokes I at frequency 15 of 25</td><td>9.76e-5</td><td>1e-1</td></tr>
+        <tr data-group="profile"><th scope="row"><a href="https://github.com/yonidavidson/grtrans-rs/blob/main/crates/grtrans/tests/reference_sphacc.rs">SPHACC spectrum ↗</a></th><td>25 flux densities integrated over the radial camera</td><td>5.14e-4</td><td>1e-1</td></tr>
+        <tr data-group="image"><th scope="row"><a href="https://github.com/yonidavidson/grtrans-rs/blob/main/crates/grtrans/tests/reference_powerlaw.rs">POWERLAW ↗</a></th><td>200×200 circular camera, four Stokes components</td><td>2.06e-7</td><td>2e-2</td></tr>
+        <tr data-group="image"><th scope="row"><a href="https://github.com/yonidavidson/grtrans-rs/blob/main/crates/grtrans/tests/reference_harm.rs">HARM ↗</a></th><td>150×150 pixels, Stokes I</td><td>5.51e-4</td><td>1e-2</td></tr>
+        <tr data-group="image"><th scope="row"><a href="https://github.com/yonidavidson/grtrans-rs/blob/main/crates/grtrans/tests/reference_sariaf.rs">SARIAF ↗</a></th><td>100×100 pixels, Stokes I</td><td>2.35e-6</td><td>1e-2</td></tr>
+<!-- benchmarks:end -->
+      </tbody></table></div>
+    <p class="notes">Error is the sum of absolute Rust–Fortran differences divided by the sum of absolute Fortran values. The interactive camera uses a denser grid than the THINDISK benchmark. Across its nine frames, 5,308,415 of 5,308,416 Stokes values matched the original executable exactly on Linux. <a href="assets/camera-reference.json">Per-frame results</a>.</p>
+    <div class="sources"><a href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/REFERENCE_RESULTS.md">Fixture provenance &#8599;&#65038;</a><a href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/VALIDATION_PLAN.md">Reproduce the comparisons &#8599;&#65038;</a><a href="https://github.com/yonidavidson/grtrans-rs#fortran-feature-parity">Current feature parity &#8599;&#65038;</a></div>
+  </div></section>
+</main>
+<footer><div class="wrap"><div><strong>GRTRANS / RS</strong><p>An experiment in AI-assisted migration of scientific Fortran to Rust.</p></div>
+  <div><strong>Original methods</strong><p><a href="https://github.com/jadexter/grtrans">Dexter’s GRTRANS</a> · <a href="https://doi.org/10.1093/mnras/stw1526">Dexter (2016)</a> · <a href="https://doi.org/10.1088/0004-637X/696/2/1616">Dexter &amp; Agol (2009)</a></p></div></div></footer>
+</body>
+</html>
