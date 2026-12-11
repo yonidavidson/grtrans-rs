@@ -7,6 +7,12 @@ transfer code by [Jason Dexter](https://github.com/jadexter/grtrans)
 
 Explore the simulated disk at three inclinations, switch between total intensity and linear polarization, and follow the links to the camera benchmarks. [Open the camera explorer](https://yonidavidson.github.io/grtrans-rs/) · [Reproduce the site images](docs/PROJECT_SITE.md)
 
+## Why use the Rust port?
+
+Students can build the camera with Cargo, run the thin-disk lab and write FITS images without compiling Fortran. Existing GRTRANS users can reuse their namelist input decks and the original Python camera interface. For researchers assessing the AI-assisted port, the feature tables identify the original routine, its reference checks and any input or numerical limitations. [Student lab](docs/THINDISK_LAB.md) · [Feature parity](#fortran-feature-parity)
+
+On one Linux CPU core, the 100 × 100 THINDISK camera took 0.071 s in Rust and 0.149 s in Fortran, with peak memory of 17.1 and 22.7 MiB respectively. The 100 × 100 SARIAF camera took 8.99 and 10.60 s, using 4.5 and 10.3 MiB. These are medians from six timed runs per executable on each input. Multi-core runs and production simulation dumps need their own measurements. [Benchmark method and individual runs](docs/CAMERA_PERFORMANCE.md) · [Project site](https://yonidavidson.github.io/grtrans-rs/#why-rust)
+
 ## Fortran feature parity
 
 **All 726 Fortran definitions with a defined upstream result have a Rust reference check.** The comparison targets Jason Dexter’s GRTRANS at `c76cb11`. Use the tables below to check whether your model, input format and solver have been compared with Fortran. Rows identify the data used and the agreement measured. [Upstream revision](https://github.com/jadexter/grtrans/tree/c76cb11) · [Detailed porting matrix](docs/PORTING_MATRIX.md)

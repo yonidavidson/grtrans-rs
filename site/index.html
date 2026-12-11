@@ -21,8 +21,8 @@
     <div class="intro">
       <p class="overline"><span class="dash"></span> General relativistic radiative transfer</p>
       <h1 id="title">A black hole in<br><em>polarized light.</em></h1>
-      <p class="lede">GRTRANS traces light through curved spacetime to calculate what a distant observer sees. Explore a simulated accretion disk with the Rust port of Jason Dexter’s Fortran code.</p>
-      <div class="actions"><a class="button" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/THINDISK_LAB.md">Run the student lab <span aria-hidden="true">&#8599;&#65038;</span></a><a class="textlink" href="#benchmarks">See benchmarks <span aria-hidden="true">↓</span></a></div>
+      <p class="lede">GRTRANS traces light through curved spacetime to calculate what a distant observer sees. Reproduce Jason Dexter’s thin-disk camera with a single Rust executable, then change the viewing angle to see how the polarization changes.</p>
+      <div class="actions"><a class="button" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/THINDISK_LAB.md">Run the student lab <span aria-hidden="true">&#8599;&#65038;</span></a><a class="textlink" href="#why-rust">Why use Rust? <span aria-hidden="true">↓</span></a></div>
     </div>
     <figure class="instrument" id="camera" aria-labelledby="camera-title">
       <div class="instrument-title"><h2 id="camera-title"><span class="lamp"></span> Synthetic camera</h2><span class="mono">THINDISK</span></div>
@@ -58,6 +58,31 @@
       <p>Each camera pixel follows a light ray backward through the spacetime of a rotating black hole. The curves show 25 such paths projected onto the equatorial plane. The central circle marks the horizon radius.</p>
       <p>Along each ray, emitting plasma adds light, absorbs it and changes its polarization. GRTRANS records four Stokes components. Switch between <strong>I</strong>, the total intensity, and the fraction of light polarized linearly, √(Q² + U²) / I. Intensity shares one linear scale across all inclinations at each frequency. Polarization shares one percentage scale across all nine views.</p>
       <a class="textlink" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/ARCHITECTURE.md">Explore the code <span aria-hidden="true">&#8599;&#65038;</span></a>
+    </div>
+  </section>
+
+  <section class="wrap section port-benefits" id="why-rust" aria-labelledby="benefits-heading">
+    <div class="explain">
+      <h2 id="benefits-heading">Why use the Rust port?</h2>
+      <p>Students can run the thin-disk lab with Cargo and write a FITS image without building the original Fortran toolchain. If you already have a GRTRANS input deck, the Rust CLI reads the original namelist format. Python users can keep the familiar <code>pgrtrans</code> camera interface.</p>
+      <p>This port is an experiment in AI-assisted migration of scientific software. For a research run, you can trace your fluid model from its Fortran routine to its Rust comparison, see the measured error, and check whether the test used simulation data or a generated snapshot.</p>
+      <a class="textlink" href="https://github.com/yonidavidson/grtrans-rs#fortran-feature-parity">Check your model’s coverage <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="resource-results">
+      <h3>What does a camera run cost?</h3>
+      <p>On one Linux CPU core, the Rust thin-disk camera ran in about half the time and used 25% less peak memory. The accretion-flow camera used 57% less peak memory and finished 15% sooner. The table gives medians from six runs of each executable.</p>
+      <div class="bench-table"><table>
+        <caption class="sr">Single-thread camera runtime in seconds and peak process memory in MiB</caption>
+        <thead><tr><th scope="col">Camera</th><th scope="col">Build</th><th scope="col">Time</th><th scope="col">Peak RAM</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">THINDISK</th><td>Rust</td><td>0.071 s</td><td>17.1 MiB</td></tr>
+          <tr><th scope="row">THINDISK</th><td>Fortran</td><td>0.149 s</td><td>22.7 MiB</td></tr>
+          <tr><th scope="row">SARIAF</th><td>Rust</td><td>8.99 s</td><td>4.5 MiB</td></tr>
+          <tr><th scope="row">SARIAF</th><td>Fortran</td><td>10.60 s</td><td>10.3 MiB</td></tr>
+        </tbody>
+      </table></div>
+      <p>THINDISK renders four Stokes channels at 25 frequencies. SARIAF requests 400 samples per ray to integrate intensity at one frequency. Both cameras are 100 × 100 pixels. Larger simulations and parallel runs may give different results.</p>
+      <a class="textlink" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/CAMERA_PERFORMANCE.md">Inputs, timings and reproduction <span aria-hidden="true">↗</span></a>
     </div>
   </section>
 

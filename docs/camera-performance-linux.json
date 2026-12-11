@@ -1,0 +1,136 @@
+{
+  "thindisk": {
+    "samples": {
+      "rust": [
+        {
+          "seconds": 0.073689,
+          "peak_rss_kib": 17536
+        },
+        {
+          "seconds": 0.070553,
+          "peak_rss_kib": 17400
+        },
+        {
+          "seconds": 0.070202,
+          "peak_rss_kib": 17608
+        },
+        {
+          "seconds": 0.070614,
+          "peak_rss_kib": 17528
+        },
+        {
+          "seconds": 0.070594,
+          "peak_rss_kib": 17528
+        },
+        {
+          "seconds": 0.070853,
+          "peak_rss_kib": 17400
+        }
+      ],
+      "fortran": [
+        {
+          "seconds": 0.181751,
+          "peak_rss_kib": 23272
+        },
+        {
+          "seconds": 0.148868,
+          "peak_rss_kib": 23008
+        },
+        {
+          "seconds": 0.149408,
+          "peak_rss_kib": 23200
+        },
+        {
+          "seconds": 0.1485,
+          "peak_rss_kib": 23304
+        },
+        {
+          "seconds": 0.168147,
+          "peak_rss_kib": 23144
+        },
+        {
+          "seconds": 0.14723,
+          "peak_rss_kib": 23272
+        }
+      ]
+    },
+    "medians": {
+      "rust": {
+        "seconds": 0.070604,
+        "peak_rss_kib": 17528.0
+      },
+      "fortran": {
+        "seconds": 0.149138,
+        "peak_rss_kib": 23236.0
+      }
+    },
+    "last_image_normalized_error": 0.0
+  },
+  "sariaf": {
+    "samples": {
+      "rust": [
+        {
+          "seconds": 9.050187,
+          "peak_rss_kib": 4568
+        },
+        {
+          "seconds": 8.964112,
+          "peak_rss_kib": 4624
+        },
+        {
+          "seconds": 9.006686,
+          "peak_rss_kib": 4572
+        },
+        {
+          "seconds": 9.014539,
+          "peak_rss_kib": 4564
+        },
+        {
+          "seconds": 8.737255,
+          "peak_rss_kib": 4564
+        },
+        {
+          "seconds": 8.667963,
+          "peak_rss_kib": 4600
+        }
+      ],
+      "fortran": [
+        {
+          "seconds": 10.437674,
+          "peak_rss_kib": 10540
+        },
+        {
+          "seconds": 10.763955,
+          "peak_rss_kib": 10352
+        },
+        {
+          "seconds": 10.757996,
+          "peak_rss_kib": 10488
+        },
+        {
+          "seconds": 10.563552,
+          "peak_rss_kib": 10552
+        },
+        {
+          "seconds": 10.637377,
+          "peak_rss_kib": 10360
+        },
+        {
+          "seconds": 10.522929,
+          "peak_rss_kib": 10544
+        }
+      ]
+    },
+    "medians": {
+      "rust": {
+        "seconds": 8.985399000000001,
+        "peak_rss_kib": 4570.0
+      },
+      "fortran": {
+        "seconds": 10.600464500000001,
+        "peak_rss_kib": 10514.0
+      }
+    },
+    "last_image_normalized_error": 3.652680145311818e-06
+  }
+}

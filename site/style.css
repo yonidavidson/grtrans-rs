@@ -518,6 +518,34 @@ legend,.band {
   margin:.5rem 0 .8rem;
 }
 
+.port-benefits {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:6%;
+  border-top:1px solid var(--line);
+}
+
+.resource-results h3 {
+  margin:0 0 .75rem;
+  font-size:1.45rem;
+}
+
+.resource-results p {
+  color:var(--muted);
+  line-height:1.6;
+}
+
+.resource-results td {
+  font-variant-numeric:tabular-nums;
+}
+
+@media(max-width:800px) {
+  .port-benefits {
+    grid-template-columns:1fr;
+    gap:2rem;
+  }
+}
+
 .bench {
   border-block:1px solid var(--line);
   background:#10161a;

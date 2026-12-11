@@ -67,7 +67,7 @@ async function setupCamera() {
 function setupFilters() {
   const controls = document.querySelector(".filterbuttons");
   const buttons = [...controls.querySelectorAll("button")];
-  const rows = document.querySelectorAll("tbody tr");
+  const rows = document.querySelectorAll("#benchmarks tbody tr");
   controls.hidden = false;
   for (const button of buttons) {
     button.addEventListener("click", () => {
