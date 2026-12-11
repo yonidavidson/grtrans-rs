@@ -1,6 +1,7 @@
 #![allow(clippy::needless_range_loop)]
 //! HARM fluid model validated against the Fortran fixture.
 use grtrans_core::four_vector::FourVector;
+use grtrans_physics::fluid::{get_fluid_vars, initialize_fluid_model, LoadedFluid, ModelState};
 use grtrans_physics::models::harm::{harm_vals, initialize_harm_model};
 
 const FIXTURE: &str = concat!(
@@ -40,7 +41,7 @@ fn harm_fluid_matches_fortran() {
             rows.push(a);
         }
     }
-    assert!(rows.len() >= 100, "only {} rows", rows.len());
+    assert_eq!(rows.len(), 12 * 12);
     let nr = 12usize;
     let nth = 12usize;
     let mut rgrid = [0.0f64; 12];
@@ -59,12 +60,17 @@ fn harm_fluid_matches_fortran() {
         }
     }
     let (rho, p, bmag, u, b) = harm_vals(&data, &pts, 0.9375);
-    for n in [76usize, 77, 78, 79, 80, 90] {
-        println!(
-            "row {n}: r={:.3} th={:.3} | rho {:.6e}/{:.6e} p {:.6e}/{:.6e} bmag {:.6e}/{:.6e}",
-            rows[n][12], rows[n][13], rho[n], rows[n][0], p[n], rows[n][1], bmag[n], rows[n][2]
-        );
-    }
+    let mut loaded = LoadedFluid {
+        name: "HARM".to_owned(),
+        state: ModelState::Harm(data.into()),
+    };
+    let mut fluid = initialize_fluid_model(&loaded, pts.len());
+    get_fluid_vars(&mut loaded, &pts, &[], 0.9375, &mut fluid);
+    assert_eq!(fluid.rho, rho);
+    assert_eq!(fluid.p, p);
+    assert_eq!(fluid.bmag, bmag);
+    assert_eq!(fluid.u, u);
+    assert_eq!(fluid.b, b);
     let mut worst = 0.0f64;
     let mut desc = String::new();
     for (n, row) in rows.iter().enumerate() {
@@ -83,6 +89,10 @@ fn harm_fluid_matches_fortran() {
             ("b3", b[n].data[3], row[11]),
         ];
         for (name, a, bb) in checks {
+            assert!(
+                a.is_finite() && bb.is_finite(),
+                "row {n} {name}: {a} vs {bb}"
+            );
             let scale = row[0].abs().max(1.0);
             let e = (a - bb).abs() / scale;
             if e > worst {

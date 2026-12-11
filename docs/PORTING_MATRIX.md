@@ -232,6 +232,14 @@ On the distributed 256×256 dump, all ten grid and time values and all 168 store
 
 Run the moving-velocity camera generator with `--packed` to write a separate grid header and wrap each polar column after every 61 fields. Each dump's header contains only its timestamp and 25 zeros. The corrected Fortran executable produced the same 192 Stokes values as the ordinary three-frame fixture. The wheel tests also compare packed and ordinary inputs directly for single dumps and sequences. [Reference generator](../reference/upstream/regenerate_harm_moving.py) · [Camera regression](../tests/python/test_harm_moving.py)
 
+### HARM and HARMPI fluid sampling
+
+The HARM sampler was exercised at 144 radius and polar-angle combinations in the distributed `dump040`. The native camera-facing wrapper produced identical output to the direct sampler. The Rust comparison checks density, pressure, magnetic-field magnitude, magnetic norm and all components of the velocity and magnetic four-vectors. The maximum absolute difference divided by `max(1, abs(reference density))` was 7.63×10⁻⁶ on Linux. It occurred in the time component of the velocity at the innermost sampled radius. [Fortran driver](../reference/fortran/test_harm_fluid.f90) · [Rust reference test](../crates/grtrans-physics/tests/harm_fixture.rs)
+
+The HARMPI comparison uses the public sampling and time-advance wrappers together with the documented correction to the native snapshot window. It covers generated compact dumps with and without electron heating, including four entropy channels. The direct and wrapper drivers produced byte-identical records, and all 2,208 sampled values matched Rust on Linux. [Native setup and correction](#advancing-a-loaded-fluid-model) · [Rust reference test](../crates/grtrans-physics/tests/harmpi_window.rs)
+
+To reproduce, compile each driver against the pinned upstream archive. Link the corrected HARMPI object first for that model. For HARM, put the distributed `dump040` in the working directory and compare stdout from the executable run first with no argument and then with `dispatch`. For HARMPI, run the same two modes in an empty directory and compare their `window.txt` files.
+
 ### HARM moving-velocity reference
 
 The three-frame 230 GHz comparison uses a 32×32 subsample of the public HARM dump. A boost along the magnetic field in each fluid cell changes the velocity and field together while preserving four-velocity normalization, fluid–field orthogonality and magnetic field strength. Two stored snapshots supply each frame, with light-travel-time look-back enabled. On the 4×4 DELO camera, the largest normalized pixel errors across frames were 2.87×10⁻⁷ (I), 4.92×10⁻⁵ (Q), 1.99×10⁻⁶ (U) and 1.08×10⁻⁵ (V). Each denominator is the sum of absolute reference pixels for that frame and Stokes component.

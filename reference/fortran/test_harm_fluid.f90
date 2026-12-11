@@ -1,5 +1,6 @@
 program test_harm_fluid
 ! Dump HARM fluid variables (interpolated) for validation.
+   use fluid_model, only: fluid,initialize_fluid_model,get_harm_fluidvars,del_fluid_model
    use class_four_vector
    use fluid_model_harm, only: initialize_harm_model, harm_vals, del_harm_data
    implicit none
@@ -11,6 +12,10 @@ program test_harm_fluid
    real :: a
    character(len=20) :: ifile
    character(len=40) :: df, hf
+   character(len=20),parameter :: name='HARM'
+   character(len=12) :: mode
+   type(fluid) :: sampled
+   call get_command_argument(1,mode)
 
    a = 0.9375
    ifile = 'harm_test.in'
@@ -43,7 +48,14 @@ program test_harm_fluid
          x0(n)%data(4) = 0.d0
       end do
    end do
-   call harm_vals(x0, a, rho, p, b, u, bmag)
+   if(mode=='dispatch')then
+      call initialize_fluid_model(sampled,name,dble(a),n)
+      call get_harm_fluidvars(x0,a,sampled)
+      rho=sampled%rho; p=sampled%p; b=sampled%b; u=sampled%u; bmag=sampled%bmag
+      call del_fluid_model(sampled)
+   else
+      call harm_vals(x0, a, rho, p, b, u, bmag)
+   endif
    write(6, '(A)') '# rho p bmag bb u0 u1 u2 u3 b0 b1 b2 b3 r th'
    do n = 1, nr * nth
       write(6, '(14(ES24.16E3,1X))') rho(n), p(n), bmag(n), b(n) * b(n), &
