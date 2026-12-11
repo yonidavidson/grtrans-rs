@@ -1,0 +1,13 @@
+switch 96 0
+switch 96 0
+switch 173 0
+switch 150 0
+switch 178 0
+switch 181 0
+switch 181 0
+switch 173 0
+switch 200 1
+switch 181 0
+switch 200 1
+switch 200 1
+switch 200 1

@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 mod band;
 pub mod blas;
 pub mod block;
+pub mod checkpoint;
 pub mod controls;
 mod grid;
 pub use grid::{lsoda_basic, lsoda_message, GridControls, GridReport};

@@ -1,0 +1,20 @@
+--- a/opkda1.f
++++ b/opkda1.f
+@@ -8336,7 +8336,7 @@
+       ISAV(LENILS+2) = ILS2(2)
+       ISAV(LENILS+3) = ILS2(3)
+       ISAV(LENILS+4) = ILS2(4)
+-      IOFF = LENILS + 2
++      IOFF = LENILS + 4
+       DO 30 I = 1,LENILR
+  30     ISAV(IOFF+I) = ILSR(I)
+       IOFF = IOFF + LENILR
+@@ -8355,7 +8355,7 @@
+       ILS2(2) = ISAV(LENILS+2)
+       ILS2(3) = ISAV(LENILS+3)
+       ILS2(4) = ISAV(LENILS+4)
+-      IOFF = LENILS + 2
++      IOFF = LENILS + 4
+       DO 130 I = 1,LENILR
+  130    ILSR(I) = ISAV(IOFF+I)
+       IOFF = IOFF + LENILR
