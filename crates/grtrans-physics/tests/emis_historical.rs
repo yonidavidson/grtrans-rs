@@ -56,11 +56,7 @@ fn matches_historical_emission_and_frame_changes() {
             spectral_flux: table.clone(),
             ..Default::default()
         });
-        match name {
-            "POLSYNCHTH" => e.apply_historical_temperature_ratio(&[0.3, 0.6, 0.8]),
-            "POLSYNCHPL" | "SYNCHPL" => e.set_synchpl_model(3., &[3., 4., 5.], 1e5),
-            _ => {}
-        }
+        e.configure_historical_model(3., &[3., 4., 5.], 1e5, &[0.3, 0.6, 0.8]);
         e.calc_emissivity(&nu);
         for i in 0..3 {
             let mut row = e.j[i * e.neq..(i + 1) * e.neq].to_vec();

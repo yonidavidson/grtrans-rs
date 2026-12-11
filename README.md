@@ -16,13 +16,13 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 ### Source coverage
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 623 have individual reference checks linked in the inventory. 1 has no defined upstream result. 103 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 634 have individual reference checks linked in the inventory. 1 has no defined upstream result. 92 still need individual checks.
 
 | Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
 | --- | ---: | ---: | ---: | ---: |
 | Core infrastructure | 142 | 142 | 0 | 0 |
 | Geodesics | 52 | 52 | 0 | 0 |
-| Emissivity | 83 | 72 | 0 | [11](docs/SOURCE_INVENTORY.md#emissivity-awaiting-checks) |
+| Emissivity | 83 | 83 | 0 | 0 |
 | Radiative transfer | 133 | 93 | 0 | [40](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
 | Fluid models | 266 | 213 | 1 | [52](docs/SOURCE_INVENTORY.md#fluid-models-awaiting-checks) |
 | Driver, IO, program | 47 | 47 | 0 | 0 |
@@ -113,6 +113,7 @@ A camera test exercises several routines together. The table counts individual c
 | Transfer solvers | Partial | DELO, formal and quadrature paths are implemented. With polarized emissivity, `nvals=1` solves the intensity equation and `nvals=4` solves the coupled Stokes equations. Native Rust LSODA switches between Adams and BDF and is checked against original scalar and polarized histories. The experimental `lsodasph` mode is available. On a 3×3 SARIAF camera the intensity error was below 0.001% for both modes, while relative errors in faint Q or U reached 8.7%. [Solver validation](docs/VALIDATION_PLAN.md#native-lsoda-validation) |
 | Emission-model selection and coefficient updates | All 22 named configurations exercised | Checks three frequency and coefficient-mask combinations per model, including reused buffers and per-call Maxwellian decompositions. Across the dispatcher and two standalone helpers, the largest relative difference on 1,680 defined coefficients was 1.90×10⁻¹⁵ on Linux. [Model coverage and exceptions](docs/PORTING_MATRIX.md#emission-model-dispatch) |
 | Polarization frame, redshift and optical depth | Scalar and polarized histories compared | Rotation mixes Q and U emission, absorption and Faraday coefficients. Redshift scaling and optical depth were checked across all seven transfer columns, including repeated path coordinates. [Reference values and limits](docs/PORTING_MATRIX.md#emission-frame-and-optical-depth) |
+| Emission model setup and ray storage | All 22 active and 12 historical selectors compared | Checked which arrays each model allocates and retains for zero-, one- and three-point rays. Across repeated model setup, all 1,684 sampled values matched Fortran on Linux. [Distributions, array sizes and limits](docs/PORTING_MATRIX.md#emission-model-configuration-and-ray-storage) |
 | Per-ray polarization transfer switches | All 128 active masks compared | Each mask updated the same opacity and Faraday columns as Fortran. The comparison also covers zero-length rays, release, reuse and the historical seven-column behavior. [Ray parameters and column selection](docs/PORTING_MATRIX.md#per-ray-emissivity-parameters) |
 | Assign plasma to an emission model | All 22 active and 12 historical model names compared | Two successive assignments matched every sampled Fortran field, including nonthermal densities in the historical thermal models, electron bins and spectral tables. [Compared fields and reproduction](docs/PORTING_MATRIX.md#plasma-assignment-for-emission-models) |
 | Historical emissivity and standalone helpers | Tested against both source variants | All 12 historical model names have three-point comparisons. Tests cover the GRay and HEROIC free-free prescriptions, the historical synchrotron wrapper, and tabulated emission with and without absorption. All 59 electron-bin centers and widths matched the original on Linux. [Defined outputs and reproduction](docs/PORTING_MATRIX.md#historical-emissivity-and-standalone-helpers) |
@@ -189,7 +190,7 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 | --- | --- |
 | Solver diagnostics and work arrays | Compare the remaining high-level solver diagnostics, including combinations of invalid initialization inputs and failures after an accepted step. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | Simulation inputs | Compare the remaining standalone reader routines. For readers tested on generated snapshots, independent comparisons on production exports are still open. Each model row identifies its data source. [Fluid models and snapshots](#fluid-models-and-snapshots) |
-| Analytic plasma and emission | Several simulation-to-plasma conversions and emissivity routines still need individual checks. Direct comparisons cover five analytic fluid samplers, synchrotron fits at their branch boundaries, and constant and thermal-tail source assignment. [Fluid model coverage](#fluid-models-and-snapshots) · [Emissivity coverage](docs/PORTING_MATRIX.md#emissivity) |
+| Analytic plasma and emission | Several simulation-to-plasma conversions still need individual checks. All 83 definitions in the emissivity source area have linked reference cases. Direct comparisons cover five analytic fluid samplers, synchrotron fits at their branch boundaries, and constant and thermal-tail source assignment. [Fluid model coverage](#fluid-models-and-snapshots) · [Emissivity coverage](docs/PORTING_MATRIX.md#emissivity) |
 | Camera and program interfaces | All driver and I/O definitions have linked checks. The per-ray comparison covers polarized POWERLAW through LSODA at two frequencies and two cutoffs. Other model and solver combinations have the coverage listed in their own feature rows. [Per-ray transfer](docs/PORTING_MATRIX.md#per-ray-transfer-and-source-conversion) |
 | Original source coverage | Review the remaining definitions file by file. Link a reproducible comparison for each newly verified behavior and record any input or numerical limit in its workflow row. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) |
 

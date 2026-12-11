@@ -91,6 +91,8 @@ pub struct Emis {
     pub neq: usize,
     pub nk: usize,
     pub npts: usize,
+    /// Frequency count supplied when preparing the ray.
+    pub nfreq: usize,
     /// emission coefficients (npts x neq): jI, jQ, jU, jV
     pub j: Vec<f64>,
     /// transfer coefficients (npts x nk): alphaI,Q,U,V and Faraday terms
@@ -124,6 +126,7 @@ impl Emis {
             neq: 0,
             nk: 0,
             npts: 0,
+            nfreq: 0,
             j: Vec::new(),
             kcoef: Vec::new(),
             rshift: Vec::new(),
@@ -188,60 +191,136 @@ impl Emis {
         e
     }
 
-    /// Upstream `initialize_emissivity` (allocation and stored frame data).
+    /// Initialize a ray without supplying table dimensions. This convenience
+    /// form also provides zeroed thermal buffers for manually populated models.
     pub fn initialize(&mut self, npts: usize, rshift: &[f64], ang: &[f64], cosne: &[f64]) {
+        self.initialize_frame(npts, rshift, ang, cosne);
+        if matches!(self.type_, etype::EPOLSYNCHSYMTH | etype::EBINS) {
+            self.ncgs = vec![0.0; npts];
+            self.tcgs = vec![0.0; npts];
+            if self.type_ == etype::EPOLSYNCHSYMTH {
+                self.bcgs = vec![0.0; npts];
+            }
+        }
+    }
+
+    /// Initialize the arrays for the selected model with explicit table dimensions.
+    /// Frequency is the fastest axis of a spectrum and bin is the fastest axis
+    /// of an electron density table. Supply a Lorentz-factor grid for binned models.
+    pub fn initialize_with_tables(
+        &mut self,
+        rshift: &[f64],
+        ang: &[f64],
+        cosne: &[f64],
+        nfreq: usize,
+        electron_grid: Option<crate::binned::GammaBins>,
+    ) -> Result<(), &'static str> {
+        let points = rshift.len();
+        if ang.len() != points || cosne.len() != points {
+            return Err("redshifts, angles and emission cosines must have the same length");
+        }
+        let binned = matches!(self.type_, etype::EBINS | etype::EHYBRIDTHBINS);
+        let columns = if binned {
+            electron_grid
+                .as_ref()
+                .map(|grid| grid.len())
+                .filter(|&n| n > 0)
+                .ok_or("binned emission requires a nonempty electron grid")?
+        } else if self.type_ == etype::EINTERP {
+            nfreq
+        } else {
+            0
+        };
+        let size = points
+            .checked_mul(columns)
+            .ok_or("emission table size overflow")?;
+        self.initialize_frame(points, rshift, ang, cosne);
+        self.nfreq = nfreq;
+        if binned {
+            self.electron_bins = electron_grid;
+            self.bin_density = vec![0.0; size];
+        } else if self.type_ == etype::EINTERP {
+            self.fnu = vec![0.0; size];
+            self.freqarr = vec![0.0; nfreq];
+        }
+        Ok(())
+    }
+
+    fn initialize_frame(&mut self, npts: usize, rshift: &[f64], ang: &[f64], cosne: &[f64]) {
         self.npts = npts;
+        self.nfreq = 0;
         self.j = vec![0.0; npts * self.neq];
         self.kcoef = vec![0.0; npts * self.nk];
         self.rshift = rshift.to_vec();
         self.incang = ang.to_vec();
         self.cosne = cosne.to_vec();
         self.gmin = vec![0.0; npts];
+        if self.type_ == etype::EBBPOL {
+            self.incang.fill(0.0);
+        }
+        self.reset_plasma_arrays(npts);
+    }
+
+    fn reset_plasma_arrays(&mut self, points: usize) {
         match self.type_ {
-            etype::EBBPOL => {
-                self.incang.fill(0.0);
-                self.tcgs = vec![0.0; npts];
-            }
-            etype::EBB | etype::EFBB => {
-                self.tcgs = vec![0.0; npts];
-            }
-            etype::EPOLSYNCHPL | etype::ESYNCHPL => {
-                self.ncgsnth = vec![0.0; npts];
-                self.bcgs = vec![0.0; npts];
-                self.p = vec![0.0; npts];
-            }
-            etype::EBINS
-            | etype::EHYBRIDTHBINS
-            | etype::EPOLSYNCHTH
-            | etype::EPOLSYNCHSYMTH
-            | etype::ESYNCHTHAV => {
-                self.ncgs = vec![0.0; npts];
-                self.tcgs = vec![0.0; npts];
-                self.bcgs = vec![0.0; npts];
-            }
-            etype::ESYNCHTHBREMS | etype::ESYNCHTHAVNOABS => {
-                self.ncgs = vec![0.0; npts];
-                self.tcgs = vec![0.0; npts];
-                self.bcgs = vec![0.0; npts];
-            }
-            etype::ERHO => self.ncgs = vec![0.0; npts],
+            etype::EBBPOL | etype::EBB | etype::EFBB => self.tcgs = vec![0.0; points],
+            etype::EBINS => self.bcgs = vec![0.0; points],
+            etype::ERHO => self.ncgs = vec![0.0; points],
             etype::EBREMS => {
-                self.ncgs = vec![0.0; npts];
-                self.tcgs = vec![0.0; npts];
+                self.ncgs = vec![0.0; points];
+                self.tcgs = vec![0.0; points];
             }
-            etype::EMAXJUTT | etype::EMAXCOMP => {
-                self.ncgs = vec![0.0; npts];
-                self.tcgs = vec![0.0; npts];
-                self.bcgs = vec![0.0; npts];
+            etype::EHYBRIDTHBINS
+            | etype::EPOLSYNCHTH
+            | etype::ESYNCHTHAV
+            | etype::ESYNCHTHBREMS
+            | etype::ESYNCHTHAVNOABS
+            | etype::EMAXJUTT
+            | etype::EMAXCOMP => {
+                self.ncgs = vec![0.0; points];
+                self.tcgs = vec![0.0; points];
+                self.bcgs = vec![0.0; points];
             }
-            etype::EHYBRIDTHPL | etype::EHYBRIDTH | etype::EHYBRIDPL => {
-                self.ncgs = vec![0.0; npts];
-                self.tcgs = vec![0.0; npts];
-                self.bcgs = vec![0.0; npts];
-                self.ncgsnth = vec![0.0; npts];
-                self.p = vec![0.0; npts];
+            etype::EPOLSYNCHPL
+            | etype::ESYNCHPL
+            | etype::EHYBRIDTHPL
+            | etype::EHYBRIDTH
+            | etype::EHYBRIDPL => {
+                self.ncgs = vec![0.0; points];
+                self.tcgs = vec![0.0; points];
+                self.bcgs = vec![0.0; points];
+                self.ncgsnth = vec![0.0; points];
+                self.p = vec![0.0; points];
             }
             _ => {}
+        }
+    }
+
+    /// Release the arrays freed by Fortran's `del_emissivity`. The tabulated
+    /// frequency grid, the binned Lorentz factors, and selected angle or density
+    /// arrays survive where the original module retains them.
+    pub fn release(&mut self) {
+        self.npts = 0;
+        self.j = Vec::new();
+        self.kcoef = Vec::new();
+        self.rshift = Vec::new();
+        self.gmin = Vec::new();
+        self.cosne = Vec::new();
+        self.reset_plasma_arrays(0);
+        match self.type_ {
+            etype::ELAMBDA | etype::EBREMS => {}
+            etype::EINTERP => self.fnu = Vec::new(),
+            etype::EBINS | etype::EHYBRIDTHBINS => {
+                self.incang = Vec::new();
+                self.bin_density = Vec::new();
+            }
+            etype::EPOLSYNCHSYMTH => {
+                self.incang = Vec::new();
+                self.ncgs = Vec::new();
+                self.bcgs = Vec::new();
+                self.tcgs = Vec::new();
+            }
+            _ => self.incang = Vec::new(),
         }
     }
 
@@ -326,6 +405,67 @@ impl Emis {
                 self.ncgsnth = ncgsnth.to_vec();
                 self.bcgs = bcgs.to_vec();
                 self.tcgs = tcgs.to_vec();
+            }
+            _ => {}
+        }
+    }
+
+    /// Configure the active electron distribution. Binned models take a new grid
+    /// or reuse the one installed by fluid conversion. Temperatures are already
+    /// in electron units when the active Fortran dispatcher receives them.
+    pub fn configure_model(
+        &mut self,
+        power_law_index: f64,
+        minimum_lorentz_factors: &[f64],
+        maximum_lorentz_factor: f64,
+        electron_grid: Option<crate::binned::GammaBins>,
+    ) -> Result<(), &'static str> {
+        match self.type_ {
+            etype::ESYNCHPL
+            | etype::EPOLSYNCHPL
+            | etype::EHYBRIDTHPL
+            | etype::EHYBRIDTH
+            | etype::EHYBRIDPL => {
+                self.set_synchpl_model(
+                    power_law_index,
+                    minimum_lorentz_factors,
+                    maximum_lorentz_factor,
+                );
+            }
+            etype::EBINS | etype::EHYBRIDTHBINS => {
+                if electron_grid
+                    .as_ref()
+                    .or(self.electron_bins.as_ref())
+                    .is_none_or(|g| g.len() == 0)
+                {
+                    return Err("binned emission requires a nonempty electron Lorentz-factor grid");
+                }
+                if let Some(grid) = electron_grid {
+                    self.electron_bins = Some(grid);
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Configure a distribution as in the historical Fortran dispatcher.
+    /// Its polarized thermal branch applies the supplied temperature ratios on each call.
+    pub fn configure_historical_model(
+        &mut self,
+        power_law_index: f64,
+        minimum_lorentz_factors: &[f64],
+        maximum_lorentz_factor: f64,
+        temperature_ratios: &[f32],
+    ) {
+        match self.type_ {
+            etype::EPOLSYNCHTH => self.apply_historical_temperature_ratio(temperature_ratios),
+            etype::EPOLSYNCHPL | etype::ESYNCHPL => {
+                self.set_synchpl_model(
+                    power_law_index,
+                    minimum_lorentz_factors,
+                    maximum_lorentz_factor,
+                );
             }
             _ => {}
         }

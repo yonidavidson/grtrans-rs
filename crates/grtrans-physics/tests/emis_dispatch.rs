@@ -30,7 +30,6 @@ fn all_named_emission_models() {
         assert!(header.next().is_none());
         e.assign_params(&temp);
         e.assign_synch_params(&density, &density.map(|n| 0.12 * n), &[5., 20., 40.], &temp);
-        e.set_synchpl_model(3., &[3., 4., 5.], 1e5);
         if matches!(name, "BINS" | "HYBRIDTHBINS") {
             e.electron_bins = Some(GammaBins::new(1.25, 2048., 4).unwrap());
             e.bin_density = density
@@ -44,6 +43,7 @@ fn all_named_emission_models() {
                 .collect();
             e.freqarr = vec![1e10, 1e11, 1e12];
         }
+        e.configure_model(3., &[3., 4., 5.], 1e5, None).unwrap();
         e.kcoef.fill(-31.);
         let mut compare = |label: &str, e: &Emis| {
             for (j, kcoef) in e.j.chunks_exact(e.neq).zip(e.kcoef.chunks_exact(e.nk)) {

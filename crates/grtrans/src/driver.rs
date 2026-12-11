@@ -98,6 +98,7 @@ pub fn convert_model(f: &Fluid, sp: &mut SourceParams, e: &mut Emis) -> Result<(
         // PHATDISK supplies the per-point flux table and frequency grid
         (inputs.spectral_flux, inputs.frequencies) = f.phatdisk_spectrum();
     }
+    e.nfreq = f.nfreq;
     e.assign_plasma(inputs);
     Ok(())
 }
@@ -253,21 +254,14 @@ pub(crate) fn trace_ray_with_diagnostics(
     e.initialize(npts, &rshift, &ang, &cosne);
     let mut per_ray_source = sp.clone();
     convert_model(&f, &mut per_ray_source, &mut e).expect("validated fluid conversion");
-    // emis_model for the power-law synchrotron
-    if e.type_ == grtrans_physics::emissivity::etype::EPOLSYNCHPL
-        || e.type_ == grtrans_physics::emissivity::etype::ESYNCHPL
-        || e.type_ == grtrans_physics::emissivity::etype::EHYBRIDTHPL
-        || e.type_ == grtrans_physics::emissivity::etype::EHYBRIDTH
-        || e.type_ == grtrans_physics::emissivity::etype::EHYBRIDPL
-    {
-        let gmin = if sp.type_ != grtrans_physics::fluid::TAIL_SOURCE && sp.gmin.len() >= npts {
-            // Explicit per-point cutoffs from Rust library callers take precedence.
-            &sp.gmin[..npts]
-        } else {
-            &per_ray_source.gmin
-        };
-        e.set_synchpl_model(sp.p1, gmin, sp.gmax);
-    }
+    let gmin = if sp.type_ != grtrans_physics::fluid::TAIL_SOURCE && sp.gmin.len() >= npts {
+        // Explicit per-point cutoffs from Rust library callers take precedence.
+        &sp.gmin[..npts]
+    } else {
+        &per_ray_source.gmin
+    };
+    e.configure_model(sp.p1, gmin, sp.gmax, None)
+        .expect("validated fluid conversion supplies the electron grid");
     let lbh = G * sp.mbh * MSUN / C2;
     for k in 0..nfreq {
         let nu: Vec<f64> = rshift.iter().map(|g| opts.freqs[k] / g).collect();
