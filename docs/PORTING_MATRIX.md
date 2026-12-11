@@ -246,6 +246,18 @@ The three-frame 230 GHz comparison uses a 32×32 subsample of the public HARM du
 
 The original update copies one fewer cell than its destination and leaves its older time component of velocity in place. The initial frame agrees between the original and corrected builds. For the next two frames the original differs from the corrected reference by up to 1.28 times a component's absolute pixel sum. Rust retains the complete state of each dump. To regenerate the fixture, apply [the HARM series patch](../reference/upstream/harm-series.patch) to c76cb11, rebuild, and run `python reference/upstream/regenerate_harm_moving.py PATH_TO_GRTRANS` with NumPy and Astropy.
 
+### HARM snapshot window
+
+How many dumps a camera keeps and how often it renders a frame are independent settings. The moving-velocity fixture exercises one, two and three stored dumps, with observer intervals of 10.125, 20, 40 and 80 simulation time units. It covers a frame that reuses the same dump, a fractional interval carried into the next frame, partial replacement and a jump beyond the entire window.
+
+The bounds-checked original failed on a 1,024-element density slice whose source contained 1,023 elements. With the documented HARM series correction, every element of the ten stored fluid fields agreed with a fresh load of the same dumps at each of the 13 stages (245,760 comparisons, including matching undefined cells). The native driver also verifies the extents and release of all 15 buffers. The Python binding test compares the Rust movie with fresh Rust cameras at the indices reported by Fortran. All 832 Stokes samples matched exactly on Linux. The separate three-frame test above compares the actual pixel values with Fortran.
+
+To regenerate the index table, compile the [window driver](../reference/upstream/harm_window.f90) against the corrected HARM build described above. In the repository root, create the dumps in an empty directory with the following command, then run the driver from that directory. It writes [harm_window.txt](../reference/fixtures/fortran/harm_window.txt). The [binding regression](../tests/python/test_harm_moving.py) runs in the wheel test suite.
+
+```sh
+PYTHONPATH=tests/python python -c 'from pathlib import Path; from test_harm_moving import write_sequence; write_sequence(Path.cwd(), Path("/path/to/empty/directory"))'
+```
+
 ## Transfer
 
 | Upstream | Rust item | Status | Notes |

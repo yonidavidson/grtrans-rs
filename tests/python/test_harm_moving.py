@@ -131,6 +131,7 @@ def check_moving_harm(root):
         )
         assert np.all(err < [2e-6, 7e-5, 5e-6, 2e-5]), err
         regular = {**opts, "fdfile": str(work / "dump"), "fhfile": str(work / "dump040")}
+        check_harm_window(root, regular)
         _, regular_single, _ = gt.run_image(**{**regular, "nt": 1, "fnt": 1, "nload": 1})
         pack_sequence(work)
         packed = {**opts, "fdfile": str(work / "dump"), "fhfile": str(work / "grid.head")}
@@ -151,3 +152,23 @@ def check_moving_harm(root):
                 assert expected in str(error), str(error)
             else:
                 raise AssertionError(f"accepted invalid HARM input: {expected}")
+
+
+def check_harm_window(root, opts):
+    import grtrans_python as gt
+
+    states = np.loadtxt(root / "reference/fixtures/fortran/harm_window.txt")
+    cold = {}
+    for case in np.unique(states[:, 0]):
+        rows = states[states[:, 0] == case]
+        width, dt = int(rows[0, 1]), rows[0, 2]
+        args = {**opts, "fnt": width, "dt": dt}
+        _, rolling, _ = gt.run_image(**{**args, "nt": len(rows)})
+        for _, _, _, frame, index, _ in rows:
+            key = (width, int(index))
+            if key not in cold:
+                _, image, _ = gt.run_image(**{**args, "nt": 1, "findf": key[1]})
+                cold[key] = image[:, :, 0]
+            np.testing.assert_array_equal(rolling[:, :, int(frame)], cold[key])
+        # Ensure the evolving input makes a wrong frame an observable error.
+        assert not np.array_equal(rolling[:, :, 0], rolling[:, :, -1])

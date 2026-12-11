@@ -241,6 +241,9 @@
     "harm_snapshot.txt": {
       "sha256": "751981b3d0e81a96cad05da8a5a1ff2cb728c6bf098673830e1dc0f18a3bdf26"
     },
+    "harm_window.txt": {
+      "sha256": "acfabbaf39a0df0c9fcb60eb2da7423e3854079060342b01390f20c157a95ce6"
+    },
     "harmpi_bl3_full_density.txt": {
       "sha256": "dd7303dda76e1da3d7d4bc628b4cbfb0974294726aaf4aba2db2dcf34e7b2416"
     },
