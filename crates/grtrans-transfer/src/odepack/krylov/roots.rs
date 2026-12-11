@@ -26,31 +26,59 @@ impl CorrectorSwitch {
 }
 
 /// DLHIN estimates the initial second derivative using forward trial evaluations.
-fn initial_step<const N: usize>(
-    system: &dyn KrylovSystem<N>,
+/// Returns the signed initial step and the number of RHS evaluations. Supply
+/// inverse error weights and either one absolute tolerance or one per equation.
+/// Too-close times (native IER = -1) return InvalidInput before evaluating f.
+pub fn dlhin<const N: usize>(
+    mut f: impl FnMut(f64, &[f64; N]) -> [f64; N],
     start: f64,
     y: &[f64; N],
     rhs: &[f64; N],
     target: f64,
-    atol: &[f64; N],
+    roundoff: f64,
+    atol: &[f64],
     w: &[f64; N],
-) -> (f64, usize) {
+) -> Result<(f64, usize), SolverError> {
     let distance = target - start;
-    let lower = 100. * (f64::EPSILON * start.abs().max(target.abs()));
+    let time_roundoff = roundoff * start.abs().max(target.abs());
+    if N == 0
+        || !start.is_finite()
+        || !distance.is_finite()
+        || distance == 0.
+        || !roundoff.is_finite()
+        || roundoff <= 0.
+        || distance.abs() < 2. * time_roundoff
+        || (atol.len() != 1 && atol.len() != N)
+        || atol.iter().any(|&v| !v.is_finite() || v < 0.)
+        || y.iter().chain(rhs).any(|v| !v.is_finite())
+        || w.iter().any(|&v| !v.is_finite() || v <= 0.)
+    {
+        return Err(SolverError::InvalidInput);
+    }
+    let lower = 100. * time_roundoff;
     let mut upper = 0.1 * distance.abs();
     for i in 0..N {
-        let limit = 0.1 * y[i].abs() + atol[i];
+        let limit = 0.1 * y[i].abs() + if atol.len() == 1 { atol[0] } else { atol[i] };
         if rhs[i].abs() * upper > limit {
             upper = limit / rhs[i].abs();
         }
     }
     let mut guess = (lower * upper).sqrt();
+    if !guess.is_finite() {
+        return Err(SolverError::StepFailed);
+    }
     if upper < lower {
-        return (guess.copysign(distance), 0);
+        return Ok((guess.copysign(distance), 0));
     }
     for iter in 1..=4 {
+        if guess == 0. {
+            return Err(SolverError::StepFailed);
+        }
         let trial = std::array::from_fn(|i| y[i] + guess * rhs[i]);
-        let shifted = system.rhs(start + guess, &trial);
+        let shifted = f(start + guess, &trial);
+        if shifted.iter().any(|v| !v.is_finite()) {
+            return Err(SolverError::StepFailed);
+        }
         let second: [f64; N] = std::array::from_fn(|i| (shifted[i] - rhs[i]) / guess);
         let norm = super::linear::norm(&second, w);
         let mut next = if norm * upper * upper > 2. {
@@ -64,7 +92,7 @@ fn initial_step<const N: usize>(
             if iter < 4 && cancellation {
                 next = guess;
             }
-            return ((0.5 * next).clamp(lower, upper).copysign(distance), iter);
+            return Ok(((0.5 * next).clamp(lower, upper).copysign(distance), iter));
         }
         guess = next;
     }
@@ -98,8 +126,18 @@ impl<'a, const N: usize, const G: usize> Lsodkr<'a, N, G> {
             options: krylov.normalized::<N>()?,
             budget: None,
         };
-        let estimate =
-            |rhs: &[f64; N], w: &[f64; N]| initial_step(system, start, &y, rhs, target, &atol, w);
+        let estimate = |rhs: &[f64; N], w: &[f64; N]| {
+            dlhin(
+                |t, y| system.rhs(t, y),
+                start,
+                &y,
+                rhs,
+                target,
+                f64::EPSILON,
+                &atol,
+                w,
+            )
+        };
         let mut solver = OdeSession::initialize_with_step(
             || Ok(system.rhs(start, &y)),
             start,

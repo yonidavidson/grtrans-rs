@@ -18,14 +18,14 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 ### Source coverage
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 692 have individual reference checks linked in the inventory. 1 has no defined upstream result. 34 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 693 have individual reference checks linked in the inventory. 1 has no defined upstream result. 33 still need individual checks.
 
 | Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
 | --- | ---: | ---: | ---: | ---: |
 | Core infrastructure | 142 | 142 | 0 | 0 |
 | Geodesics | 52 | 52 | 0 | 0 |
 | Emissivity | 83 | 83 | 0 | 0 |
-| Radiative transfer | 133 | 99 | 0 | [34](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
+| Radiative transfer | 133 | 100 | 0 | [33](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
 | Fluid models | 266 | 265 | 1 | 0 |
 | Driver, IO, program | 47 | 47 | 0 | 0 |
 | Fortran tests | 4 | 4 | 0 | 0 |
@@ -161,7 +161,7 @@ HARM3D, IHARM, MB09 and THICKDISK now have direct comparisons at the points wher
 | DLSODES | Sparse explicit systems with supplied or inferred structure | 128 solver returns and 36 matrix comparisons. A further 84 returns cover changing the sparse structure, method and corrector, including reductions from eight equations to five and then three. [Continuation results and evaluation-count differences](docs/PORTING_MATRIX.md#dlsodes-sparse-continuation) All five Yale ordering and factorization paths have tests. On eight matrices, all 2,896 workspace probes returned the same status and excess storage as Fortran. [Ordering and storage](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | DLSODIS | Sparse implicit systems with all five structure modes | 300 returns, including a system with an algebraic constraint. A further 84 returns matched Fortran exactly on Linux as the mass and Jacobian structures changed and the active equations fell from eight to five to three. The linked comparison documents a difference in the derivative passed to structure-discovery callbacks after a reduction. [Results and callback limits](docs/PORTING_MATRIX.md#dlsodis-sparse-continuation) |
 | DLSODPK | Functional, incomplete orthogonalization, GMRES, ordinary and scaled CG, and user-supplied linear solves | 168 returns across Adams and BDF, integration directions and preconditioning sides |
-| DLSODKR | Automatic functional/Newton switching, root finding and Krylov solves | 292 returns across all six correctors, time and state events, and Jacobian reuse. A further 28 returns exercise event-count changes and single-step continuation. |
+| DLSODKR | Automatic functional/Newton switching, root finding and Krylov solves | The initial step estimator has 160 direct Fortran cases. 292 integration returns cover all six correctors, time and state events, and Jacobian reuse. A further 28 returns exercise event-count changes and single-step continuation. |
 
 The GRTRANS copy of ODEPACK suppresses diagnostic text. Ten native subprocess runs checked which severity stops execution. The Rust library returns a stop signal for level 2 so applications can handle it. The standalone controls also reproduced the saved output unit and print flag across 36 updates. [Message handling and machine precision](docs/PORTING_MATRIX.md#odepack-message-controls-and-roundoff)
 
