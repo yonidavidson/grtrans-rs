@@ -10,7 +10,8 @@ Explore the simulated disk at three inclinations, switch between total intensity
 ## Why use the Rust port?
 
 - **Spend less time on a camera run.** On one Linux core, the 100 × 100 THINDISK camera took 0.071 s in Rust and 0.149 s in Fortran for all 25 frequencies. The SARIAF intensity image took 8.99 s and 10.60 s respectively.
-- **Use less peak memory.** THINDISK used 17.1 MiB in Rust versus 22.7 MiB in Fortran. SARIAF used 4.5 MiB versus 10.3 MiB. These are medians from six timed runs per executable on each input. Multi-core runs and production simulation dumps need their own measurements. [Benchmark method and individual runs](docs/CAMERA_PERFORMANCE.md)
+- **Use less peak memory.** THINDISK used 17.1 MiB in Rust versus 22.7 MiB in Fortran. SARIAF used 4.5 MiB versus 10.3 MiB. These are medians from six timed runs per executable on each input. On the HARM snapshot shipped with GRTRANS, the one-worker Rust camera peaked at 9.8 MiB versus 41.9 MiB in Fortran. [Benchmark method and individual runs](docs/CAMERA_PERFORMANCE.md)
+- **Trace pixels in parallel.** Both programs can use multiple cores. At two workers, SARIAF took 4.81 s in Rust and 9.50 s in Fortran. On the 150 × 150 HARM camera both scaled by about 1.9× from one worker to two. Prefix the Rust command below with `RAYON_NUM_THREADS=2` to use two workers. [Worker counts and resolution sweep](docs/CAMERA_PERFORMANCE.md#worker-count-snapshot-io-and-resolution) · [Estimate batch cost](https://yonidavidson.github.io/grtrans-rs/#batch-cost)
 - **Go from a checkout to a FITS image in one command.** With Rust and a system linker installed, run the command below from the repository root. Cargo builds the CLI and uses the bundled thin-disk deck. The default CLI writes FITS directly, so the lab needs neither a Fortran compiler nor a CFITSIO installation.
 
 ```sh
@@ -18,6 +19,8 @@ cargo run --release --locked -p grtrans -- examples/thindisk/files.in
 ```
 
 Open `thindisk.fits` to inspect the four Stokes components at each of 25 frequencies. To keep an earlier run, rename the file before running the example again. [Student lab](docs/THINDISK_LAB.md) · [Explore the camera online](https://yonidavidson.github.io/grtrans-rs/#why-rust)
+
+For a class starting from scratch, the single-command FITS run is a reason to choose Rust. For an established Fortran analysis, weigh the measured saving on your own inputs against the work of validating a change. The thin-disk example saves 78 ms per complete camera run on the benchmark host.
 
 ## Fortran feature parity
 

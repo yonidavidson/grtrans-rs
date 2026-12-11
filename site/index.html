@@ -65,26 +65,45 @@
     <div class="explain">
       <h2 id="benefits-heading">Why use the Rust port?</h2>
       <p><strong>Shorter camera runs.</strong> The thin-disk model rendered all 25 frequencies in 53% less time. The accretion-flow model saved 1.61 seconds per image. Both comparisons used one CPU core.</p>
-      <p><strong>Less memory per process.</strong> The largest saving was on the accretion-flow model (SARIAF), where peak memory fell from 10.3 to 4.5 MiB. The thin-disk model used 25% less.</p>
+      <p><strong>Less memory per process.</strong> On the HARM snapshot distributed with GRTRANS, peak memory fell from 41.9 to 9.8 MiB on one core. That saved 32 MiB per camera process.</p>
       <p><strong>One command to a FITS image.</strong> With Rust and a system linker installed, run this from the repository root. Cargo builds the CLI and writes <code>thindisk.fits</code> with all four Stokes components at 25 frequencies. The default build needs neither a Fortran compiler nor CFITSIO.</p>
       <pre class="run-camera"><code>cargo run --release --locked -p grtrans -- examples/thindisk/files.in</code></pre>
+      <p><strong>Use another core.</strong> Prefix the command with <code>RAYON_NUM_THREADS=2</code> to trace pixels using two Rust workers. The original Fortran uses OpenMP. The table shows what each gained from its second worker.</p>
       <a class="textlink" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/THINDISK_LAB.md">Change the viewing angle in the student lab <span aria-hidden="true">↗</span></a>
+      <p><strong>Already running Fortran?</strong> Keep a validated pipeline if it meets your needs. Saving 78 milliseconds on a thin-disk run gives little reason to revalidate an analysis. For a long series of images, time a representative input on your own machine before switching.</p>
     </div>
     <div class="resource-results">
       <h3>What does a camera run cost?</h3>
-      <p>Median wall time and peak resident memory from six runs of each executable on the same Linux host, including FITS output. Each program used one worker.</p>
+      <p>Median runtime and peak resident memory on one Linux host. One or two workers traced the same rays and wrote the same FITS layout in both programs.</p>
       <div class="bench-table"><table>
-        <caption class="sr">Single-thread camera runtime in seconds and peak process memory in MiB</caption>
-        <thead><tr><th scope="col">Camera</th><th scope="col">Build</th><th scope="col">Time</th><th scope="col">Peak RAM</th></tr></thead>
+        <caption class="sr">Rust and Fortran runtime in seconds and peak memory in MiB by camera and worker count</caption>
+        <thead>
+          <tr><th scope="col" rowspan="2">Camera</th><th scope="col" rowspan="2">Workers</th><th scope="colgroup" colspan="2">Time (s)</th><th scope="colgroup" colspan="2">Peak RAM (MiB)</th></tr>
+          <tr><th scope="col">Rust</th><th scope="col">Fortran</th><th scope="col">Rust</th><th scope="col">Fortran</th></tr>
+        </thead>
         <tbody>
-          <tr><th scope="row">THINDISK</th><td>Rust</td><td>0.071 s</td><td>17.1 MiB</td></tr>
-          <tr><th scope="row">THINDISK</th><td>Fortran</td><td>0.149 s</td><td>22.7 MiB</td></tr>
-          <tr><th scope="row">SARIAF</th><td>Rust</td><td>8.99 s</td><td>4.5 MiB</td></tr>
-          <tr><th scope="row">SARIAF</th><td>Fortran</td><td>10.60 s</td><td>10.3 MiB</td></tr>
+          <tr data-camera="thindisk" data-workers="1" data-rust-seconds="0.070604" data-fortran-seconds="0.149138"><th scope="row">THINDISK</th><td>1</td><td>0.071</td><td>0.149</td><td>17.1</td><td>22.7</td></tr>
+          <tr data-camera="thindisk" data-workers="2" data-rust-seconds="0.040199" data-fortran-seconds="0.087409"><th scope="row">THINDISK</th><td>2</td><td>0.040</td><td>0.087</td><td>17.0</td><td>22.5</td></tr>
+          <tr data-camera="sariaf" data-workers="1" data-rust-seconds="8.985399" data-fortran-seconds="10.600465"><th scope="row">SARIAF</th><td>1</td><td>8.99</td><td>10.60</td><td>4.5</td><td>10.3</td></tr>
+          <tr data-camera="sariaf" data-workers="2" data-rust-seconds="4.806500" data-fortran-seconds="9.502624"><th scope="row">SARIAF</th><td>2</td><td>4.81</td><td>9.50</td><td>5.0</td><td>10.7</td></tr>
+          <tr data-camera="harm" data-workers="1" data-rust-seconds="22.882814" data-fortran-seconds="26.834638"><th scope="row">HARM</th><td>1</td><td>22.88</td><td>26.83</td><td>9.8</td><td>41.9</td></tr>
+          <tr data-camera="harm" data-workers="2" data-rust-seconds="11.970005" data-fortran-seconds="13.848125"><th scope="row">HARM</th><td>2</td><td>11.97</td><td>13.85</td><td>10.3</td><td>41.8</td></tr>
         </tbody>
       </table></div>
-      <p>THINDISK renders four Stokes channels at 25 frequencies. SARIAF requests 400 samples per ray to integrate intensity at one frequency. Both cameras are 100 × 100 pixels. Larger simulations and parallel runs may give different results.</p>
+      <p>THINDISK and SARIAF are 100 × 100 analytic cameras. HARM traces 150 × 150 pixels through the 256 × 256 simulation snapshot distributed with GRTRANS. Its timing includes reading the 62 MB file. Each median comes from four to six timed runs after a warm-up.</p>
+      <p>On SARIAF, the second worker brought Rust from 8.99 s to 4.81 s and Fortran from 10.60 s to 9.50 s. On HARM both scaled similarly. Rust’s clearest advantage there was peak memory.</p>
       <a class="textlink" href="https://github.com/yonidavidson/grtrans-rs/blob/main/docs/CAMERA_PERFORMANCE.md">Inputs, timings and reproduction <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="batch-cost" id="batch-cost">
+      <h3>What would a batch cost?</h3>
+      <p>Use your own price per allocated CPU core-hour. The estimate multiplies the measured camera time by the number of runs, workers and hourly rate. It assumes each run gets the same resources as the benchmark. Storage, setup and idle time would be extra. On a fixed-price workstation, finishing sooner saves time while the bill stays the same.</p>
+      <form id="batch-estimator" hidden>
+        <label>Camera <select name="camera"><option value="harm">HARM</option><option value="sariaf">SARIAF</option><option value="thindisk">THINDISK</option></select></label>
+        <label>Workers <select name="workers"><option>1</option><option>2</option></select></label>
+        <label>Camera runs <input name="runs" type="number" min="1" step="1" value="1000" required></label>
+        <label>USD per core-hour <input name="rate" type="number" min="0" step="any" value="0.10" required></label>
+      </form>
+      <p id="batch-result" aria-live="polite">At an illustrative $0.10 per core-hour, 1,000 one-worker HARM runs would cost about $0.64 in Rust and $0.75 in Fortran.</p>
     </div>
   </section>
 

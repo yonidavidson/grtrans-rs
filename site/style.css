@@ -521,7 +521,8 @@ legend,.band {
 .port-benefits {
   display:grid;
   grid-template-columns:1fr 1fr;
-  gap:6%;
+  column-gap:6%;
+  row-gap:2.5rem;
   border-top:1px solid var(--line);
 }
 
@@ -532,6 +533,24 @@ legend,.band {
   padding: .8rem 1rem;
   border-left: 2px solid var(--gold);
   background: var(--panel);
+}
+
+.batch-cost {
+  grid-column:1 / -1;
+  border-top:1px solid var(--line);
+  padding-top:1.5rem;
+}
+.batch-cost h3 {font-size:1.45rem; margin:0}
+.batch-cost p {color:var(--muted); line-height:1.6; max-width:72ch}
+#batch-estimator:not([hidden]) {display:flex; flex-wrap:wrap; gap:1rem}
+#batch-estimator label {display:grid; gap:.4rem; font-size:.85rem}
+#batch-estimator input,#batch-estimator select {
+  background:var(--panel); color:var(--ink); border:1px solid var(--line);
+  font:inherit; padding:.45rem; border-radius:3px; width:9rem;
+}
+#batch-result {font-variant-numeric:tabular-nums; color:var(--ink)}
+.resource-results {
+  min-width:0;
 }
 
 .resource-results h3 {

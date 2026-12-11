@@ -81,6 +81,39 @@ function setupFilters() {
   }
 }
 
+function setupBatchEstimator() {
+  const form = document.querySelector("#batch-estimator");
+  const result = document.querySelector("#batch-result");
+  const rows = [...document.querySelectorAll("#why-rust tr[data-camera]")];
+  const hours = new Intl.NumberFormat("en-US", {maximumFractionDigits: 2, minimumFractionDigits: 2});
+  const dollars = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
+  const update = () => {
+    const {camera, workers, runs, rate} = form.elements;
+    if (!form.checkValidity() || !Number.isSafeInteger(runs.valueAsNumber)) {
+      result.textContent = "Enter a positive whole number of runs and a nonnegative hourly rate.";
+      return;
+    }
+    const row = rows.find(r => r.dataset.camera === camera.value && r.dataset.workers === workers.value);
+    const coreHoursPerSecond = runs.valueAsNumber * Number(workers.value) / 3600;
+    const describe = (label, seconds) => {
+      const coreHours = Number(seconds) * coreHoursPerSecond;
+      const bill = coreHours * rate.valueAsNumber;
+      if (!Number.isFinite(bill)) return label + " cost exceeds the supported range";
+      const time = coreHours < 0.01 ? "under 0.01" : hours.format(coreHours);
+      const price = bill > 0 && bill < 0.01 ? "under $0.01" : dollars.format(bill);
+      return label + ": " + time + " core-hours (" + price + ")";
+    };
+    result.textContent = describe("Rust", row.dataset.rustSeconds) + " · " +
+      describe("Fortran", row.dataset.fortranSeconds);
+  };
+  form.hidden = false;
+  form.addEventListener("input", update);
+  form.addEventListener("submit", event => event.preventDefault());
+  update();
+}
+
 drawStars();
 setupFilters();
 setupCamera();
+
+setupBatchEstimator();
