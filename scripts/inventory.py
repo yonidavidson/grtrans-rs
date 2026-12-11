@@ -151,6 +151,7 @@ DIRECT_CHECKS = {
     "fluid_model_toy.f90": [("init_toy toy_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid.f90": [
         ("get_harm_fluidvars", "crates/grtrans-physics/tests/harm_fixture.rs"),
+        ("get_iharm_fluidvars get_harm3d_fluidvars get_mb09_fluidvars get_thickdisk_fluidvars", "crates/grtrans-physics/tests/grmhd_window.rs"),
         ("get_koral_fluidvars", "crates/grtrans-physics/tests/koral_window.rs"),
         ("get_koral3d_fluidvars", "crates/grtrans-physics/tests/koral_volume_electrons.rs"),
         ("get_harmpi_fluidvars", "crates/grtrans-physics/tests/harmpi_window.rs"),
@@ -170,6 +171,9 @@ DIRECT_CHECKS = {
          "crates/grtrans-physics/tests/electron_heating.rs"),
     ],
     "fluid_model_iharm.f90": [
+        ("iharm_vals initialize_iharm_model load_iharm_data update_iharm_data init_iharm_data del_iharm_data",
+         "crates/grtrans-physics/tests/grmhd_window.rs"),
+        ("init_iharm_grid_data del_iharm_grid_data", "crates/grtrans-physics/tests/iharm_grid.rs"),
         ("read_iharm_data_header read_iharm_grid_file calcthmmks calcthmksh", "crates/grtrans-physics/tests/iharm_grid.rs"),
         ("read_iharm_data_file", "crates/grtrans-physics/tests/iharm_snapshot.rs"),
         ("findx2iharm_array findx2mksh findx2mmks transformbl2mksh transformbl2mmks umksh2uks ummks2uks", "crates/grtrans-physics/tests/iharm_coordinates.rs"),
@@ -231,6 +235,8 @@ DIRECT_CHECKS = {
          "crates/grtrans-physics/tests/harm_fixture.rs"),
     ],
     "fluid_model_harm3d.f90": [
+        ("harm3d_vals initialize_harm3d_model load_harm3d_data advance_harm3d_timestep update_harm3d_data init_harm3d_data del_harm3d_data",
+         "crates/grtrans-physics/tests/grmhd_window.rs"),
         ("read_harm3d_data read_harm3d_data_file", "crates/grtrans-physics/tests/harm3d_snapshot.rs"),
         ("read_harm3d_data_header read_harm3d_grid_file findx2harm transformbl2mksh umksh2uks",
          "crates/grtrans-physics/tests/harm3d_grid.rs"),
@@ -377,6 +383,10 @@ DIRECT_CHECKS["fluid_model_numdisk.f90"].append(("initialize_numdisk_model numdi
 for module in ("fluid_model_mb09.f90", "fluid_model_thickdisk.f90"):
     DIRECT_CHECKS[module].append(("read_mb09_grid_file", "crates/grtrans-physics/tests/mckinney_grid.rs"))
 DIRECT_CHECKS["fluid_model_mb09.f90"].append((
+    "mb09_vals initialize_mb09_model load_mb09_data update_mb09_data init_mb09_data del_mb09_data",
+    "crates/grtrans-physics/tests/grmhd_window.rs",
+))
+DIRECT_CHECKS["fluid_model_mb09.f90"].append((
     "calcrmks calcrmks_single calcthmks calcthmks_single calcthmks8 calcthmks8_single "
     "calcthmks6 calcthmks6_single calcthmks6_8 calcthmks6_8single "
     "findx1mks findx2mks6 findx2mks transformbl2mks umks2uks", "crates/grtrans-physics/tests/mb09_coordinates.rs",
@@ -384,7 +394,11 @@ DIRECT_CHECKS["fluid_model_mb09.f90"].append((
 DIRECT_CHECKS["fluid_model_mb09.f90"].append(("read_mb09_data", "crates/grtrans-physics/tests/mb09_snapshot.rs"))
 DIRECT_CHECKS["fluid_model_mb09.f90"].append(("calc_mb09_jet_power", "tests/python/test_mb09.py"))
 DIRECT_CHECKS["fluid_model_thickdisk.f90"].append((
-    "calcrmks calcrmks_single calcthmks6 calcthmks6_single calcthmks6_8 calcthmks6_8single "
+    "thickdisk_vals initialize_thickdisk_model load_thickdisk_data update_thickdisk_data init_thickdisk_data del_thickdisk_data",
+    "crates/grtrans-physics/tests/grmhd_window.rs",
+))
+DIRECT_CHECKS["fluid_model_thickdisk.f90"].append((
+    "coord_def calcrmks calcrmks_single calcthmks6 calcthmks6_single calcthmks6_8 calcthmks6_8single "
     "findx1mks findx2mks6 findx2mks transformbl2mks umks2uks",
     "crates/grtrans-physics/tests/thickdisk_coordinates.rs",
 ))

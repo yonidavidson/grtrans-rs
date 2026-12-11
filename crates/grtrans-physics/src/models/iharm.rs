@@ -30,6 +30,39 @@ pub struct Header {
     pub radiation_units: Option<[f64; 2]>,
 }
 
+/// Scratch arrays from the standalone IHARM grid interface. Each packed tensor
+/// has its native component order. Dropping the workspace releases all four arrays.
+#[derive(Debug)]
+pub struct GridWorkspace {
+    pub determinant: Vec<f32>,
+    pub metric_cov: Vec<[f32; 10]>,
+    pub metric_con: Vec<[f32; 10]>,
+    pub drdx: Vec<[f32; 16]>,
+}
+
+impl GridWorkspace {
+    /// Fortran uses the argument NX for determinants and the module's N for tensors.
+    pub fn new(
+        determinants: usize,
+        tensors: usize,
+    ) -> Result<Self, std::collections::TryReserveError> {
+        fn zeros<T: Default + Clone>(
+            count: usize,
+        ) -> Result<Vec<T>, std::collections::TryReserveError> {
+            let mut values = Vec::new();
+            values.try_reserve_exact(count)?;
+            values.resize(count, T::default());
+            Ok(values)
+        }
+        Ok(Self {
+            determinant: zeros(determinants)?,
+            metric_cov: zeros(tensors)?,
+            metric_con: zeros(tensors)?,
+            drdx: zeros(tensors)?,
+        })
+    }
+}
+
 /// One point in the standalone IHARM grid. Azimuth varies fastest.
 #[derive(Clone, Copy, Debug)]
 pub struct GridPoint {

@@ -151,6 +151,30 @@
     "fluid_planes.txt": {
       "sha256": "5723624fc5b729cdc37789ae8bb94352cd1f23874a87a3bba93113b29025bf84"
     },
+    "fluid_window_harm3d.txt": {
+      "sha256": "fd4da5b26ddbdeae0c0b1734f18e3e84c600e23ca1ea11a3057cc7858a859674"
+    },
+    "fluid_window_iharm_mks.txt": {
+      "sha256": "46ebbbc71ea491607f82ac06852d8d1e806d9a6bf72e33a8bfae7b01479225f2"
+    },
+    "fluid_window_iharm_mks_heated.txt": {
+      "sha256": "50179e5d9d8ccef87eb7adef034d2d968824814a445617799873608c95dc9e06"
+    },
+    "fluid_window_iharm_mmks.txt": {
+      "sha256": "e7506a05ee4410f247ee3edce375c1da9ab587b7a8edbbe7d4eb978a4120d8ee"
+    },
+    "fluid_window_iharm_mmks_heated.txt": {
+      "sha256": "b2e2306a69714ba56b66a3c5ad66dadd3ac397346647c4af0339da4b6d402d1d"
+    },
+    "fluid_window_mb09.txt": {
+      "sha256": "8cecc62e4b32dc75832f1cbb1fffafc0d62b0103ba8c4b8c686e8966280a0a6e"
+    },
+    "fluid_window_thickdisk.txt": {
+      "sha256": "77185473ad2079edbd1d4560dbe9d1ab020d9be9e79581a28413d6c86efff599"
+    },
+    "fluid_window_thickdisk_mb09grid.txt": {
+      "sha256": "77185473ad2079edbd1d4560dbe9d1ab020d9be9e79581a28413d6c86efff599"
+    },
     "four_vector_operations.txt": {
       "sha256": "80b5ca4bfda4c89447adf43aae536f1e927bd5ab5c225e2b4a220c39cc06bca8"
     },
@@ -336,6 +360,9 @@
     },
     "iharm_grid.txt": {
       "sha256": "42c0d0e1734135f26d8c3b46cc34e9d4ddb74990dbe68202219705a10b15c1ad"
+    },
+    "iharm_grid_storage.txt": {
+      "sha256": "33425c81d96060e0084d31f9db742f9f56f1132655b9825be57dc81d8e56c3ab"
     },
     "iharm_snapshot.txt": {
       "sha256": "bfb2f2c99460707bf5fab712ac1356e42a9857a4b8a87872617212af63ecaeec"

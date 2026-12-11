@@ -76,3 +76,58 @@ fn absent_radiation_scales_and_undefined_grid_dimensions_are_rejected() {
         assert!(Header::read(&mut Cursor::new(bad)).is_err());
     }
 }
+
+#[test]
+fn standalone_grid_workspace_extents_and_values_match_fortran() {
+    use grtrans_physics::models::iharm::GridWorkspace;
+
+    let mut lines =
+        include_str!("../../../reference/fixtures/fortran/iharm_grid_storage.txt").lines();
+    for (determinants, tensors) in [(0, 0), (4, 4), (7, 2), (2, 5)] {
+        let shape: Vec<usize> = lines
+            .next()
+            .unwrap()
+            .split_whitespace()
+            .map(|v| v.parse().unwrap())
+            .collect();
+        let mut grid = GridWorkspace::new(determinants, tensors).unwrap();
+        assert_eq!(
+            [
+                grid.determinant.len(),
+                10,
+                grid.metric_cov.len(),
+                10,
+                grid.metric_con.len(),
+                16,
+                grid.drdx.len()
+            ],
+            shape.as_slice()
+        );
+        for (i, det) in grid.determinant.iter_mut().enumerate() {
+            *det = (i + 1) as f32 / 8.;
+        }
+        for i in 0..tensors {
+            let cell = (i + 1) as f32;
+            grid.metric_cov[i] = std::array::from_fn(|j| 32. * cell + (j + 1) as f32);
+            grid.metric_con[i] = std::array::from_fn(|j| -16. * cell - (j + 1) as f32 / 2.);
+            grid.drdx[i] = std::array::from_fn(|j| 64. * cell + (j + 1) as f32 / 4.);
+        }
+        let expected: Vec<f32> = lines
+            .next()
+            .unwrap()
+            .split_whitespace()
+            .map(|v| v.parse().unwrap())
+            .collect();
+        assert_eq!(
+            [
+                grid.determinant.iter().sum::<f32>(),
+                grid.metric_cov.iter().flatten().sum(),
+                grid.metric_con.iter().flatten().sum(),
+                grid.drdx.iter().flatten().sum()
+            ],
+            expected.as_slice()
+        );
+    }
+    assert!(lines.next().is_none());
+    assert!(GridWorkspace::new(1, usize::MAX).is_err());
+}

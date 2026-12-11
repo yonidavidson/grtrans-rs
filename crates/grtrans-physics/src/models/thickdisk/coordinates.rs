@@ -3,6 +3,9 @@ use super::super::mckinney_grid::coordinates as shared;
 pub use shared::{radial_residual, radius};
 use std::f64::consts::{PI, TAU};
 
+/// The upstream THICKDISK coordinate setup hook has an empty body.
+pub fn coord_def() {}
+
 /// Modified polar coordinate (upstream calcthmks6_8).
 pub fn theta(y: f64, r: f64) -> f64 {
     let slope = f64::from(0.3_f32) + r / 20.;

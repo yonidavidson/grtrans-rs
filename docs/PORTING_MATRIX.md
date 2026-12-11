@@ -633,6 +633,39 @@ Use `load_koral3d_binned_series` with the original long-format volumes and the e
 
 The reference compares two 4×8×4 snapshots containing three electron bins. Twelve points exercise radial interpolation, multiple azimuth planes, bin scaling, old and new snapshots, both polar cuts and the inner boundary. Across 420 values (fluid quantities, bins, velocity and magnetic four-vectors and their metrics), the largest difference divided by max(1, |Fortran value|) was 1.04×10⁻⁷ on Linux. Bin count and both Lorentz-factor bounds matched exactly. To regenerate, build the library with the same [raw-reader corrections](../reference/upstream/koral-raw.patch) and link the [sampling driver](../reference/upstream/koral_volume_electrons.f90). The reference volume module was also run with array bounds checking. [Rust comparison](../crates/grtrans-physics/tests/koral_volume_electrons.rs)
 
+### Fluid samples across simulation dumps
+
+The camera-facing public sampler and the direct model routines returned identical records from the corrected native executable in all eight cases. Rust reads the same generated input dumps and samples eight spacetime positions at five observer times. The integer snapshot index progresses through 40, 40, 41, 43 and 46 with two resident dumps. The native driver checks field and coordinate extents, allocation of electron entropy when requested, and release after unloading. Cell values change between dumps. These inputs exercise interpolation within the simulated volume. Production datasets remain outside this comparison.
+
+| Input | Variants | Values compared |
+| --- | --- | ---: |
+| HARM3D | Binary evolving snapshots | 840 |
+| MB09 | Sequential-record grid and dumps | 840 |
+| THICKDISK | Native grid and MB09-style coordinate grid | 1,680 |
+| IHARM | MKS and MMKS, each with and without electron heating | 3,600 |
+
+The regression compares density, pressure, field magnitude, four-velocity, magnetic four-vector and ten independent Kerr metric components. IHARM also returns its equation-of-state gamma and, for heated dumps, electron entropy. The largest absolute difference divided by `max(1, abs(reference))` across all 6,960 values was 2.14×10⁻⁷ on x86-64 Linux. The test prints separate maxima for the fluid values and for the combined comparison. [Native sampler](../reference/upstream/grmhd_window.F90) · [Rust regression](../crates/grtrans-physics/tests/grmhd_window.rs) · [Fixture generator](../reference/upstream/grmhd_window.py)
+
+Run `python reference/upstream/grmhd_window.py` with NumPy and Cargo installed to repeat the Rust comparisons. The script also accepts individual case names such as `mb09` or `iharm_mmks_heated`. The Python CI job runs all eight. To regenerate, use the built upstream c76cb11 checkout with the documented HARM3D, IHARM, MB09 and THICKDISK series patches plus the [bounds-checking corrections](../reference/upstream/grmhd-window-bounds.patch). HARM3D's native radial axis slice had only 11 entries for a 12-radius grid. Its periodic azimuth lookup accessed index zero before wrapping, and diagnostic coordinate reads used time-dependent field indices on a single spatial grid. An MB09 diagnostic queried an unallocated array before reading the grid. The patch corrects the HARM3D axis bounds and removes the invalid diagnostic reads.
+
+Set `repo`, `upstream` and `build` to absolute paths. Compile each corrected model module and link its object before the native archive. Run the following from a shell with GNU Fortran and CFITSIO installed.
+
+```sh
+for model in harm3d iharm mb09 thickdisk
+do
+  mkdir -p "$build/$model"
+  (
+    cd "$build/$model" || exit 1
+    gfortran -O2 -fcheck=all -fopenmp -I"$upstream" -c "$upstream/fluid_model_$model.f90" &&
+    gfortran -fcheck=all -fopenmp -I"$upstream" -D"$(echo "$model" | tr '[:lower:]' '[:upper:]')_CASE" \
+      "$repo/reference/upstream/grmhd_window.F90" "fluid_model_$model.o" "$upstream/libgrtrans.a" -lcfitsio -o native
+  ) || exit 1
+done
+python "$repo/reference/upstream/grmhd_window.py" --native-dir "$build"
+```
+
+For standalone IHARM geometry storage, `GridWorkspace::new(determinants, tensors)` accepts the two independent native extents. The covariant and contravariant metrics each store ten components per cell. The coordinate Jacobian stores sixteen. Four allocation and release cycles, including zero and unequal extents, reproduce the native shapes and assigned-value sums. Rust initializes the buffers to zero. The original only allocates them. The exported IHARM camera header sets SDUMP to zero. These scratch buffers are available separately from that camera path. Link the [storage driver](../reference/upstream/iharm_grid_storage.f90) against the original archive to regenerate its fixture. The THICKDISK `coord_def` entry point has an empty body upstream. Calling it at each of five radial breaks reproduced the existing coordinate reference. [IHARM regression](../crates/grtrans-physics/tests/iharm_grid.rs) · [THICKDISK coordinate driver](../reference/upstream/thickdisk_coordinates.f90)
+
 ### Axisymmetric KORAL fluid sampling
 
 The two-dimensional reference follows eight positions through a two-dump window in both KORAL and KORALNTH. The 4×16 grid varies density, temperature, velocity, magnetic field and three electron-bin populations across dumps. Rays include the inner edge and both polar masks. The five stages start at dump 40, accumulate fractional observer times to reach 41, then jump to 43 and 46. Across 1,800 comparisons of fluid quantities, four-vectors, metric components and electron-bin densities, the largest absolute difference divided by `max(1, abs(reference))` was 1.70×10⁻⁷ on x86-64 Linux. The native direct sampler and public wrapper produced identical records. [Native driver](../reference/upstream/koral_window.f90) · [Stored reference](../reference/fixtures/fortran/koral_window.txt) · [Rust test](../crates/grtrans-physics/tests/koral_window.rs)

@@ -71,6 +71,8 @@ jobs:
           pip install dist/*.whl
       - name: Python API test
         run: python tests/python/test_python_api.py
+      - name: Compare fluid samples across simulation dumps
+        run: python reference/upstream/grmhd_window.py
 
   reference-regeneration:
     name: Upstream reference regeneration (manual)

@@ -18,7 +18,7 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 ### Source coverage
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 654 have individual reference checks linked in the inventory. 1 has no defined upstream result. 72 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 686 have individual reference checks linked in the inventory. 1 has no defined upstream result. 40 still need individual checks.
 
 | Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
 | --- | ---: | ---: | ---: | ---: |
@@ -26,7 +26,7 @@ The source audit covers 727 definitions in 59 Fortran files. 654 have individual
 | Geodesics | 52 | 52 | 0 | 0 |
 | Emissivity | 83 | 83 | 0 | 0 |
 | Radiative transfer | 133 | 93 | 0 | [40](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
-| Fluid models | 266 | 233 | 1 | [32](docs/SOURCE_INVENTORY.md#fluid-models-awaiting-checks) |
+| Fluid models | 266 | 265 | 1 | 0 |
 | Driver, IO, program | 47 | 47 | 0 | 0 |
 | Fortran tests | 4 | 4 | 0 | 0 |
 <!-- fortran-inventory:end -->
@@ -55,6 +55,8 @@ A camera test exercises several routines together. The table counts individual c
 | Geodesic debug dump (`debug=1`) | Tested on individual rays | Writes `geodebug.out` for the last selected pixel and frequency. The upstream Python reader opens it. Fortran comparisons cover geodesics, plasma, transfer coefficients, Stokes histories, and frame vectors. [Selection, layout and numerical limits](docs/PORTING_MATRIX.md#geodesic-debug-dump) |
 
 ### Fluid models and snapshots
+
+HARM3D, IHARM, MB09 and THICKDISK now have direct comparisons at the points where the camera samples fluid properties. Across eight generated simulation cases and five observer times, the largest scaled difference for 6,960 quantities was 2.14×10⁻⁷ on Linux. The tests cover both IHARM polar coordinate systems, electron heating and both THICKDISK grid formats. [What was sampled, native corrections and reproduction](docs/PORTING_MATRIX.md#fluid-samples-across-simulation-dumps)
 
 | Feature | Rust status | Evidence or remaining work |
 | --- | --- | --- |

@@ -1,0 +1,17 @@
+--- a/fluid_model_harm3d.f90
++++ b/fluid_model_harm3d.f90
+@@ -138 +138 @@
+-        uniqx1=x1_arr(1:nx3*(nx2-1)*nx1+1:nx3*nx2)
++        uniqx1=x1_arr(1:nx3*nx2*(nx1-1)+1:nx3*nx2)
+@@ -192 +192 @@
+-        minph=uniqph(lx3)
++        minph=uniqph(max(1,lx3))
+@@ -266,3 +265,0 @@
+-        ri=reshape(r_arr(indx),(/npts,2**(ndim+1)/))
+-        thi=reshape(th_arr(indx),(/npts,2**(ndim+1)/))
+-        phii=reshape(ph_arr(indx),(/npts,2**(ndim+1)/))
+--- a/fluid_model_mb09.f90
++++ b/fluid_model_mb09.f90
+@@ -740 +740 @@
+-        write(6,*) 'init: ',allocated(rho_arr),size(rho_arr),n,nt
++        write(6,*) 'init: ',allocated(rho_arr),n,nt
