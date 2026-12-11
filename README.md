@@ -5,6 +5,8 @@ transfer code by [Jason Dexter](https://github.com/jadexter/grtrans)
 ([Dexter 2016](https://ui.adsabs.harvard.edu/abs/2016MNRAS.462..115D),
 [Dexter & Agol 2009](https://ui.adsabs.harvard.edu/abs/2009ApJ...696.1616D)).
 
+Explore the simulated disk at three inclinations, switch between total intensity and linear polarization, and follow the links to the camera benchmarks. [Run the interactive project site](docs/PROJECT_SITE.md)
+
 ## Fortran feature parity
 
 **Full feature parity is still in progress.** The reference is Jason Dexter’s GRTRANS at `c76cb11`. Use the tables below to check whether your model, input format and solver have been compared with Fortran. Rows identify the data used and the agreement measured. [Upstream revision](https://github.com/jadexter/grtrans/tree/c76cb11) · [Detailed porting matrix](docs/PORTING_MATRIX.md)
