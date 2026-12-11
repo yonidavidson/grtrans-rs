@@ -18,14 +18,14 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 ### Source coverage
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 693 have individual reference checks linked in the inventory. 1 has no defined upstream result. 33 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 696 have individual reference checks linked in the inventory. 1 has no defined upstream result. 30 still need individual checks.
 
 | Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
 | --- | ---: | ---: | ---: | ---: |
 | Core infrastructure | 142 | 142 | 0 | 0 |
 | Geodesics | 52 | 52 | 0 | 0 |
 | Emissivity | 83 | 83 | 0 | 0 |
-| Radiative transfer | 133 | 100 | 0 | [33](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
+| Radiative transfer | 133 | 103 | 0 | [30](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
 | Fluid models | 266 | 265 | 1 | 0 |
 | Driver, IO, program | 47 | 47 | 0 | 0 |
 | Fortran tests | 4 | 4 | 0 | 0 |
@@ -156,7 +156,7 @@ HARM3D, IHARM, MB09 and THICKDISK now have direct comparisons at the points wher
 | DLSODE | Fixed Adams/BDF, all 12 method flags | 96 fixed-configuration returns and 108 continuation returns. Another 120 returns cover exact and undersized work arrays for every method flag. [Workspace limits](docs/PORTING_MATRIX.md#fixed-method-workspace-limits) Tests switch methods and Jacobian layouts, change order limits and reduce the number of equations on the same integration history. |
 | DLSODAR | Event detection and continuation, including simultaneous events | 204 returns with event flags and evaluation counts. DLSODAR and DLSODKR can also change the number of monitored events after a root or disable detection. [Event changes and limits](docs/PORTING_MATRIX.md#changing-event-functions-after-a-root) The workspace calculation includes storage for each event function. |
 | DLSODI | Dense and banded linearly implicit systems, including a singular mass matrix | 160 returns plus 72 continuation returns, including a reduction from eight active equations to four with simultaneous method and layout changes. [Continuation comparison](docs/PORTING_MATRIX.md#implicit-method-and-layout-changes) · [80 workspace returns](docs/PORTING_MATRIX.md#implicit-workspace-limits) |
-| DLSOIBT | Block-tridiagonal implicit systems with both boundary couplings | 144 returns across three block sizes plus 72 continuation returns that change block size or reduce the active equation count from eight to four. [Continuation comparison](docs/PORTING_MATRIX.md#implicit-method-and-layout-changes) · [40 workspace returns](docs/PORTING_MATRIX.md#implicit-workspace-limits) |
+| DLSOIBT | Block-tridiagonal implicit systems with both boundary couplings | The block solver reads Fortran factors and has 14 direct reference cases. [Factor and solve checks](docs/PORTING_MATRIX.md#block-tridiagonal-systems-with-dlsoibt). 144 returns across three block sizes plus 72 continuation returns that change block size or reduce the active equation count from eight to four. [Continuation comparison](docs/PORTING_MATRIX.md#implicit-method-and-layout-changes) · [40 workspace returns](docs/PORTING_MATRIX.md#implicit-workspace-limits) |
 | Sparse ordering and workspace | Minimum-degree graph ordering and the equal-word-size workspace adjustment checked | Across 12 graphs Rust reproduced both permutations, every elimination stage and 725 workspace flags. On 33 factorizations it matched the extra integer storage reported by Fortran. [Sparse solver comparisons](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | DLSODES | Sparse explicit systems with supplied or inferred structure | 128 solver returns and 36 matrix comparisons. A further 84 returns cover changing the sparse structure, method and corrector, including reductions from eight equations to five and then three. [Continuation results and evaluation-count differences](docs/PORTING_MATRIX.md#dlsodes-sparse-continuation) All five Yale ordering and factorization paths have tests. On eight matrices, all 2,896 workspace probes returned the same status and excess storage as Fortran. [Ordering and storage](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
 | DLSODIS | Sparse implicit systems with all five structure modes | 300 returns, including a system with an algebraic constraint. A further 84 returns matched Fortran exactly on Linux as the mass and Jacobian structures changed and the active equations fell from eight to five to three. The linked comparison documents a difference in the derivative passed to structure-discovery callbacks after a reduction. [Results and callback limits](docs/PORTING_MATRIX.md#dlsodis-sparse-continuation) |

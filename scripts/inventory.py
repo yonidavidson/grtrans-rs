@@ -277,6 +277,7 @@ DIRECT_CHECKS = {
         ("dhefa dhesl dheqr dhels dorthog", "crates/grtrans-transfer/tests/hessenberg.rs"),
         ("dewset dvnorm dmnorm dfnorm dbnorm", "crates/grtrans-transfer/tests/odepack_norms.rs"),
         ("dcfode dintdy", "crates/grtrans-transfer/tests/odepack_history.rs"),
+        ("ddecbt dsolbt dslsbt", "crates/grtrans-transfer/tests/ode_block_factors.rs"),
         ("dainvg daigbt", "crates/grtrans-transfer/tests/fixed_initial_derivative.rs"),
         ("dstode dstoda dstodpk dstoka dstodi", "crates/grtrans-transfer/tests/ode_local_error.rs"),
         ("diprep dprep", "crates/grtrans-transfer/tests/dlsodes/continuation.rs"),

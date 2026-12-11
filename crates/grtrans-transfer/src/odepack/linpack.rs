@@ -56,7 +56,7 @@ impl Layout {
             offset: 0,
         }
     }
-    fn columns(n: usize, lda: usize) -> Self {
+    pub(super) fn columns(n: usize, lda: usize) -> Self {
         Self {
             row_stride: 1,
             col_stride: lda,

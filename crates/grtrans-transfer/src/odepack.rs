@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 mod band;
 pub mod blas;
-mod block;
+pub mod block;
 pub mod controls;
 mod grid;
 pub use grid::{lsoda_basic, lsoda_message, GridControls, GridReport};
