@@ -272,8 +272,10 @@ DIRECT_CHECKS = {
         ("geokerr", "crates/grtrans-geodesics/tests/geokerr_fixture.rs"),
     ],
     "opkda1.f": [
+        ("dsrcom dsrcms dsrcma dsrcar dsrcpk dsrckr", "crates/grtrans-transfer/tests/ode_common_blocks.rs"),
         ("droots", "crates/grtrans-transfer/tests/ode_root_brackets.rs"),
         ("drchek", "crates/grtrans-transfer/tests/ode_event_checks.rs"),
+        ("dpkset dsetpk dsolpk dspiom dspigmr dpcg dpcgs dusol datv datp", "crates/grtrans-transfer/tests/ode_krylov_operators.rs"),
         ("dlhin", "crates/grtrans-transfer/tests/ode_initial_step.rs"),
         ("dumach dumsum", "crates/grtrans-transfer/tests/odepack_controls.rs"),
         ("dhefa dhesl dheqr dhels dorthog", "crates/grtrans-transfer/tests/hessenberg.rs"),
