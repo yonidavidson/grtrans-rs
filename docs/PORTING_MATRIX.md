@@ -141,6 +141,18 @@ cmp "$work/old.txt" reference/fixtures/fortran/emis_plasma_old.txt
 cargo test --release -p grtrans-physics --test emis_plasma --test emis_historical
 ```
 
+### Emission model configuration and ray storage
+
+The active camera and standalone Rust callers use `Emis::configure_model` to select the electron distribution. Power-law and hybrid models copy the cutoff and slope through single precision. Binned models take a new Lorentz-factor grid or reuse the grid from fluid conversion. Thermal and tabulated model setup leave the electron temperature and frequency table as supplied. In the historical module, each call to the polarized thermal model multiplies the stored temperature by the supplied ratio. `configure_historical_model` applies this rule.
+
+Two successive configurations of every named model were compared with both original dispatchers. The driver also calls the empty interpolation and lambda setup routines and the active thermal setup routine directly on seeded arrays. Across 82 snapshots, all 1,684 sampled values matched on x86-64 Linux. The regression permits a scaled difference of 2×10⁻¹⁴ for floating-point bin arithmetic. [Native configuration driver](../reference/upstream/emis_model_setup.F90) · [Rust configuration comparison](../crates/grtrans-physics/tests/emis_model_setup.rs)
+
+`Emis::initialize_with_tables` prepares scalar or Stokes buffers with the requested spectral and electron-bin dimensions. The original active module zeroes the radiation coefficients. Rust also gives defined initial values to arrays that the historical module leaves unspecified. The standalone interface accepts an already computed electron grid so that its centers and widths are usable before configuration. `release` retains the fields that survive the native cleanup, including the tabulated frequency grid, binned Lorentz factors and historical nonthermal densities where applicable. Dropping the Rust object frees its remaining storage.
+
+The storage comparison uses zero-, one- and three-point rays and unequal spectral and bin dimensions across all 34 active and historical model names. It checks every listed array length after initialization and release, the supplied frame data, and the values of the arrays retained after release. Zero-length native arrays are compared by usable length. [Native storage driver](../reference/upstream/emis_storage.F90) · [Rust storage comparison](../crates/grtrans-physics/tests/emis_storage.rs)
+
+To regenerate the fixtures, use the two builds in [plasma assignment](#plasma-assignment-for-emission-models). Repeat its commands with the drivers `emis_model_setup.F90` and `emis_storage.F90`. Their stdout matches the corresponding `.txt` and `_old.txt` files in `reference/fixtures/fortran`. Run `cargo test --release -p grtrans-physics --test emis_model_setup --test emis_storage`.
+
 ### Per-ray emissivity parameters
 
 `EmisParams::initialize` sizes the minimum electron Lorentz factors and temperature ratios for a ray and copies the seven polarization transfer switches. `release` frees the ray arrays and clears the selection. The frequency table and Maxwellian decomposition arguments survive release. For the historical module, initialize with all seven switches and calculate with `Emis::calc_emissivity`, which writes all seven columns.

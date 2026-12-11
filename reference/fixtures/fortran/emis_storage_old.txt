@@ -1,0 +1,144 @@
+POLSYNCHTH 1 init 3 2 4 7 12 21 3 3 3 3 3 0 3 3 0 0 0
+frame 1 2 3 2 4 6 3 6 9
+POLSYNCHTH 1 released 0 2 4 7 0 0 0 0 0 0 0 3 0 0 0 0 0
+kept 5.0000000000000000 10.000000000000000 15.000000000000000
+POLSYNCHTH 2 init 1 4 4 7 4 7 1 1 1 1 1 0 1 1 0 0 0
+frame 1 2 3
+POLSYNCHTH 2 released 0 4 4 7 0 0 0 0 0 0 0 1 0 0 0 0 0
+kept 5.0000000000000000
+POLSYNCHTH 3 init 0 2 4 7 0 0 0 0 0 0 0 0 0 0 0 0 0
+frame
+POLSYNCHTH 3 released 0 2 4 7 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+SYNCHTHAV 1 init 3 2 1 1 3 3 3 3 3 3 3 0 3 3 0 0 0
+frame 1 2 3 2 4 6 3 6 9
+SYNCHTHAV 1 released 0 2 1 1 0 0 0 0 0 0 0 3 0 0 0 0 0
+kept 5.0000000000000000 10.000000000000000 15.000000000000000
+SYNCHTHAV 2 init 1 4 1 1 1 1 1 1 1 1 1 0 1 1 0 0 0
+frame 1 2 3
+SYNCHTHAV 2 released 0 4 1 1 0 0 0 0 0 0 0 1 0 0 0 0 0
+kept 5.0000000000000000
+SYNCHTHAV 3 init 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+frame
+SYNCHTHAV 3 released 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+SYNCHTHAVNOABS 1 init 3 2 1 1 3 3 3 3 3 3 3 0 3 3 0 0 0
+frame 1 2 3 2 4 6 3 6 9
+SYNCHTHAVNOABS 1 released 0 2 1 1 0 0 0 0 0 0 0 3 0 0 0 0 0
+kept 5.0000000000000000 10.000000000000000 15.000000000000000
+SYNCHTHAVNOABS 2 init 1 4 1 1 1 1 1 1 1 1 1 0 1 1 0 0 0
+frame 1 2 3
+SYNCHTHAVNOABS 2 released 0 4 1 1 0 0 0 0 0 0 0 1 0 0 0 0 0
+kept 5.0000000000000000
+SYNCHTHAVNOABS 3 init 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+frame
+SYNCHTHAVNOABS 3 released 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+POLSYNCHPL 1 init 3 2 4 7 12 21 3 3 3 3 3 3 3 3 3 0 0
+frame 1 2 3 2 4 6 3 6 9
+POLSYNCHPL 1 released 0 2 4 7 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+POLSYNCHPL 2 init 1 4 4 7 4 7 1 1 1 1 1 1 1 1 1 0 0
+frame 1 2 3
+POLSYNCHPL 2 released 0 4 4 7 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+POLSYNCHPL 3 init 0 2 4 7 0 0 0 0 0 0 0 0 0 0 0 0 0
+frame
+POLSYNCHPL 3 released 0 2 4 7 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+SYNCHPL 1 init 3 2 1 1 3 3 3 3 3 3 3 3 3 3 3 0 0
+frame 1 2 3 2 4 6 3 6 9
+SYNCHPL 1 released 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+SYNCHPL 2 init 1 4 1 1 1 1 1 1 1 1 1 1 1 1 1 0 0
+frame 1 2 3
+SYNCHPL 2 released 0 4 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+SYNCHPL 3 init 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+frame
+SYNCHPL 3 released 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+lambda 1 init 3 2 1 1 3 3 3 3 3 3 0 0 0 0 0 0 0
+frame 1 2 3 2 4 6 3 6 9
+lambda 1 released 0 2 1 1 0 0 0 0 3 0 0 0 0 0 0 0 0
+kept 2.0000000000000000 4.0000000000000000 6.0000000000000000
+lambda 2 init 1 4 1 1 1 1 1 1 1 1 0 0 0 0 0 0 0
+frame 1 2 3
+lambda 2 released 0 4 1 1 0 0 0 0 1 0 0 0 0 0 0 0 0
+kept 2.0000000000000000
+lambda 3 init 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+frame
+lambda 3 released 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+BB 1 init 3 2 1 1 3 3 3 3 3 3 0 0 0 3 0 0 0
+frame 1 2 3 2 4 6 3 6 9
+BB 1 released 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+BB 2 init 1 4 1 1 1 1 1 1 1 1 0 0 0 1 0 0 0
+frame 1 2 3
+BB 2 released 0 4 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+BB 3 init 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+frame
+BB 3 released 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+FBB 1 init 3 2 1 1 3 3 3 3 3 3 0 0 0 3 0 0 0
+frame 1 2 3 2 4 6 3 6 9
+FBB 1 released 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+FBB 2 init 1 4 1 1 1 1 1 1 1 1 0 0 0 1 0 0 0
+frame 1 2 3
+FBB 2 released 0 4 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+FBB 3 init 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+frame
+FBB 3 released 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+RHO 1 init 3 2 1 1 3 3 3 3 3 3 3 0 0 0 0 0 0
+frame 1 2 3 2 4 6 3 6 9
+RHO 1 released 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+RHO 2 init 1 4 1 1 1 1 1 1 1 1 1 0 0 0 0 0 0
+frame 1 2 3
+RHO 2 released 0 4 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+RHO 3 init 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+frame
+RHO 3 released 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+BBPOL 1 init 3 2 4 7 12 21 3 3 3 3 0 0 0 3 0 0 0
+frame 1 2 3 0 0 0 3 6 9
+BBPOL 1 released 0 2 4 7 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+BBPOL 2 init 1 4 4 7 4 7 1 1 1 1 0 0 0 1 0 0 0
+frame 1 0 3
+BBPOL 2 released 0 4 4 7 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+BBPOL 3 init 0 2 4 7 0 0 0 0 0 0 0 0 0 0 0 0 0
+frame
+BBPOL 3 released 0 2 4 7 0 0 0 0 0 0 0 0 0 0 0 0 0
+kept
+INTERP 1 init 3 2 1 1 3 3 3 3 3 3 0 0 0 0 0 6 2
+frame 1 2 3 2 4 6 3 6 9
+INTERP 1 released 0 2 1 1 0 0 0 0 3 0 0 0 0 0 0 0 2
+kept 2.0000000000000000 4.0000000000000000 6.0000000000000000 41.000000000000000 42.000000000000000
+INTERP 2 init 1 4 1 1 1 1 1 1 1 1 0 0 0 0 0 4 4
+frame 1 2 3
+INTERP 2 released 0 4 1 1 0 0 0 0 1 0 0 0 0 0 0 0 4
+kept 2.0000000000000000 41.000000000000000 42.000000000000000 43.000000000000000 44.000000000000000
+INTERP 3 init 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 2
+frame
+INTERP 3 released 0 2 1 1 0 0 0 0 0 0 0 0 0 0 0 0 2
+kept 41.000000000000000 42.000000000000000
+INTERPPOL 1 init 3 2 4 7 12 21 3 3 3 3 0 0 0 0 0 6 2
+frame 1 2 3 2 4 6 3 6 9
+INTERPPOL 1 released 0 2 4 7 0 0 0 0 3 0 0 0 0 0 0 0 2
+kept 2.0000000000000000 4.0000000000000000 6.0000000000000000 41.000000000000000 42.000000000000000
+INTERPPOL 2 init 1 4 4 7 4 7 1 1 1 1 0 0 0 0 0 4 4
+frame 1 2 3
+INTERPPOL 2 released 0 4 4 7 0 0 0 0 1 0 0 0 0 0 0 0 4
+kept 2.0000000000000000 41.000000000000000 42.000000000000000 43.000000000000000 44.000000000000000
+INTERPPOL 3 init 0 2 4 7 0 0 0 0 0 0 0 0 0 0 0 0 2
+frame
+INTERPPOL 3 released 0 2 4 7 0 0 0 0 0 0 0 0 0 0 0 0 2
+kept 41.000000000000000 42.000000000000000
