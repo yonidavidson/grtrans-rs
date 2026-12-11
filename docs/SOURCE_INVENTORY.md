@@ -370,6 +370,10 @@ Compared by [ffjet_profiles.rs](../crates/grtrans-physics/tests/ffjet_profiles.r
 
 <details><summary>fluid_model_harm.f90 (13 definitions)</summary>
 
+Compared by [test_harm_moving.py](../tests/python/test_harm_moving.py)
+
+[`advance_harm_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L511), [`update_harm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L524), [`init_harm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L548), [`del_harm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L559)
+
 Compared by [harm_coordinates.rs](../crates/grtrans-physics/tests/harm_coordinates.rs)
 
 [`findx2harm`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L49), [`transformbl2mksh`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L58), [`umksh2uks`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L73)
@@ -381,8 +385,6 @@ Compared by [harm_fixture.rs](../crates/grtrans-physics/tests/harm_fixture.rs)
 Compared by [model_inputs.rs](../crates/grtrans/tests/model_inputs.rs)
 
 [`read_harm_inputs`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L267)
-
-[4 definitions awaiting individual checks](#fluid-models-awaiting-checks)
 
 </details>
 
@@ -1068,7 +1070,7 @@ Compared by [kerr_diagnostic.rs](../crates/grtrans/examples/kerr_diagnostic.rs)
 
 </details>
 
-The inventory links individual reference checks for 636 of 727 definitions. The README lists scientific feature coverage.
+The inventory links individual reference checks for 640 of 727 definitions. The README lists scientific feature coverage.
 
 ## Definitions awaiting individual checks
 
@@ -1086,7 +1088,6 @@ A camera comparison can exercise several of these routines together. This list t
 | Source file | Still to check | Original routines |
 | --- | ---: | --- |
 | `fluid.f90` | 6 | [`get_harm3d_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L699), [`get_iharm_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L718), [`get_thickdisk_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L727), [`get_mb09_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L737), [`get_koral_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L747), [`get_koral3d_fluidvars`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid.f90#L755) |
-| `fluid_model_harm.f90` | 4 | [`advance_harm_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L511), [`update_harm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L524), [`init_harm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L548), [`del_harm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm.f90#L559) |
 | `fluid_model_harm3d.f90` | 7 | [`harm3d_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L107), [`initialize_harm3d_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L586), [`load_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L625), [`advance_harm3d_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L688), [`update_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L701), [`init_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L725), [`del_harm3d_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_harm3d.f90#L737) |
 | `fluid_model_iharm.f90` | 8 | [`iharm_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L222), [`initialize_iharm_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L673), [`load_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L712), [`update_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L811), [`init_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L838), [`del_iharm_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L850), [`init_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L861), [`del_iharm_grid_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_iharm.f90#L867) |
 | `fluid_model_koral.f90` | 7 | [`koral_vals`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral.f90#L84), [`initialize_koral_model`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral.f90#L433), [`load_koral_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral.f90#L484), [`advance_koral_timestep`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral.f90#L550), [`update_koral_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral.f90#L563), [`init_koral_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral.f90#L588), [`del_koral_data`](https://github.com/jadexter/grtrans/blob/c76cb11fa1396516f38ba6f972c68fbb5b5ae984/fluid_model_koral.f90#L608) |
