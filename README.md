@@ -193,13 +193,9 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 
 ### Remaining parity work
 
-| Area | Evidence still needed for parity |
-| --- | --- |
-| Solver diagnostics and work arrays | Compare the remaining high-level solver diagnostics, including combinations of invalid initialization inputs and failures after an accepted step. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
-| Simulation inputs | Compare the remaining standalone reader routines. For readers tested on generated snapshots, independent comparisons on production exports are still open. Each model row identifies its data source. [Fluid models and snapshots](#fluid-models-and-snapshots) |
-| Analytic plasma and emission | Several simulation-to-plasma conversions still need individual checks. All 83 definitions in the emissivity source area have linked reference cases. Direct comparisons cover five analytic fluid samplers, synchrotron fits at their branch boundaries, and constant and thermal-tail source assignment. [Fluid model coverage](#fluid-models-and-snapshots) · [Emissivity coverage](docs/PORTING_MATRIX.md#emissivity) |
-| Camera and program interfaces | All driver and I/O definitions have linked checks. The per-ray comparison covers polarized POWERLAW through LSODA at two frequencies and two cutoffs. Other model and solver combinations have the coverage listed in their own feature rows. [Per-ray transfer](docs/PORTING_MATRIX.md#per-ray-transfer-and-source-conversion) |
-| Original source coverage | Review the remaining definitions file by file. Link a reproducible comparison for each newly verified behavior and record any input or numerical limit in its workflow row. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) |
+The remaining individual comparisons are in the GRTRANS LSODA wrapper and ODEPACK. They cover wrapper initialization and teardown, saving and restoring solver state, Jacobian preparation and linear solves, and preconditioned Krylov operations. The inventory lists each outstanding routine with a link to its Fortran definition. Driver-level comparisons already cover all nine ODEPACK drivers. [Outstanding transfer routines](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) · [Standalone driver coverage](#standalone-odepack-drivers)
+
+All defined fluid and emissivity routines have individual comparisons. Several snapshot readers were tested on generated data, and independent comparisons on production exports remain open for those readers. Each model row identifies its test data and measured accuracy. [Fluid models and snapshots](#fluid-models-and-snapshots) · [Emission and transfer](#emission-and-transfer)
 
 The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
 
