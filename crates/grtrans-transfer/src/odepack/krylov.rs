@@ -7,7 +7,7 @@ mod linear;
 mod roots;
 mod workspace;
 pub(super) use roots::CorrectorSwitch;
-pub use roots::Lsodkr;
+pub use roots::{dlhin, Lsodkr};
 use workspace::WorkBudget;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

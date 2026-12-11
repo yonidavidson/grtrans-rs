@@ -363,6 +363,10 @@ The native comparison covers all eight DLSODI method flags and all four DLSOIBT 
 
 ### Block-tridiagonal systems with DLSOIBT
 
+The standalone `odepack::block` functions accept the original column-major block arrays, including the two extra couplings at the boundaries. `ddecbt` factors in place and reports the first singular block. `dsolbt` reuses the factors for additional right-hand sides. `dslsbt` accepts the packed real and integer work arrays from a Fortran calculation. DLSOIBT uses the same factorization and substitution code.
+
+The reference covers eight nonsingular systems with blocks of order one through four, four systems singular at different block rows, and two invalid dimensions. The regression checks each overwritten or preserved factor entry and every pivot, including partially factored singular matrices. Each solvable system has two right-hand sides, tested with Rust-generated factors and the packed Fortran factors. The regression allows 2×10⁻¹⁴ absolute error for magnitudes up to one and 2×10⁻¹⁴ relative error above one. To regenerate, link the driver against c76cb11’s `odepack_aux.o` with OpenMP and run it in a writable directory. [Native driver](../reference/upstream/ode_block_factors.f90) · [Rust comparison](../crates/grtrans-transfer/tests/ode_block_factors.rs)
+
 Call `grtrans_transfer::odepack::dlsoibt` with the block size and the same residual and mass callbacks as DLSODI. The number of equations must be a multiple of the block size and give at least four blocks. The first and last block rows may couple to their two nearest neighbours. Mass and Jacobian callbacks address all entries using ordinary row and column indices. Numerical differentiation evaluates disjoint columns together; block factorization pivots within each diagonal block.
 
 The [native driver](../reference/upstream/dlsoibt.f90) links with the original `odepack_aux.o` and OpenMP. Its 144 returns cover three block sizes, both endpoint couplings, pivoting, analytic and numerical Jacobians, supplied and computed derivatives, and both time directions for Adams and BDF. States matched exactly on x86-64 Linux. The portable comparison allows 10⁻⁸ absolute state error and requires identical steps, residual evaluations, Jacobian builds and integration orders.
@@ -395,7 +399,11 @@ On three six-row matrices, 1,596 path and workspace combinations matched the pin
 
 Seven independent permutation pairs exercised all five CDRV paths. All 245 solution components, the stored coefficient ordering and the symbolic fill counts matched Fortran on x86-64 Linux. The portable solve tolerance is 3×10⁻¹⁴ absolute. This comparison uses ample CDRV workspace. [Native driver](../reference/upstream/sparse_permutations.f90) · [Rust comparison](../crates/grtrans-transfer/tests/sparse_permutations.rs)
 
+The minimum-degree routines determine which variables to eliminate first. On 12 graphs, Rust reproduced all 725 workspace status flags, the forward and inverse permutations and every one of 17,040 integers recorded in the working arrays. The cases include a diagonal matrix, a one-sided path, a star, a cycle, a dense graph and seven asymmetric patterns. The fixture records the graph after initialization and after each of the three elimination phases across 44 pivots. To regenerate, link the driver against c76cb11’s `odepack_aux.o` with OpenMP and run it in a writable directory. [Native driver](../reference/upstream/minimum_degree.f90) · [Phase comparisons](../crates/grtrans-transfer/src/odepack/sparse/order/tests.rs)
+
 The standalone `nsfc` takes row indices ordered by the inverse column permutation and independent capacities for JL and JU. It returns all six native integer arrays with one-based entries so a caller can examine which columns of L or rows of U share storage. The 36 native cases cover missing rows, structural zero pivots and duplicate entries. All 1,545 stored pointers and indices and 644 additional capacity-dependent return flags matched exactly. To regenerate, link the [Fortran driver](../reference/upstream/sparse_symbolic.f90) with the compiled upstream `odepack_aux.o` and OpenMP, then run it in a writable directory. [Regression](../crates/grtrans-transfer/tests/sparse_symbolic.rs)
+
+The standalone `adjlr(n, isp)` reads the one-based IL, IJL, IU and IJU arrays packed into the original integer workspace. It reports the extra space for symbolic LU when a real word and an integer word have equal size (LRAT = 1). Across the 33 successful native NSFC cases, the required adjustment ranged from zero to 24 words, with 16 zero adjustments. The standard double-precision driver uses two integer words per real word. [Native comparison](../crates/grtrans-transfer/tests/sparse_symbolic.rs)
 
 `YaleDriver::new(row_order, column_order)` creates a row-oriented CDRV session with independent permutations. Call `run` with path 5 for symbolic analysis, path 2 for numeric factorization and solution, or path 1 for both steps. Paths 3 and 4 solve an additional right-hand side or the transposed system using the saved factors. The workspace argument counts double-precision words (two integers per word). `excess()` returns native ESP after each call, including negative values when space is short. A symbolic result can be reused after a numeric zero pivot by correcting the values and calling path 2 again.
 
@@ -456,6 +464,8 @@ Both Krylov drivers expose `work_lengths((lwp, liwp))` for the real and integer 
 Across 192 initial calls, both required sizes, all 96 rejections for one-word-short arrays, times and four-component states matched Fortran on Linux. Cases use Adams and BDF, all six correctors, two Krylov subspace sizes and orthogonalization windows, zero or two events, and zero or nonzero preconditioner storage. A Rust regression also checks recovery when growing an event set exceeds a previously accepted budget. To regenerate, link the reference with `odepack_aux.o` and `-fopenmp` at c76cb11. [Fortran driver](../reference/upstream/krylov_workspace.f90) · [Rust comparisons](../crates/grtrans-transfer/tests/krylov_workspace.rs)
 
 ### Krylov integration with event detection
+
+DLSODKR estimates its first step with `dlhin`. The standalone Rust routine takes a right-hand-side callback, the starting derivative, inverse error weights, scalar or per-equation absolute tolerances, and the caller’s roundoff. It returns the signed step and the number of trial evaluations. The native driver exercises all four Fortran tolerance modes, both time directions and all iteration counts from zero to four. Of 160 cases, 40 reject output times too close to the start and 36 return the geometric mean of the crossed step bounds without evaluating the derivative. The regression compares every trial time, trial state and successful step with relative tolerance 3×10⁻¹³ and checks every return code and call count. To regenerate, link the driver with c76cb11’s `odepack_aux.o` and OpenMP, then run it in a writable directory. [Native driver](../reference/upstream/ode_initial_step.f90) · [Rust test](../crates/grtrans-transfer/tests/ode_initial_step.rs)
 
 `grtrans_transfer::odepack::Lsodkr` starts with functional iteration, switches to Newton iteration when convergence fails, and can switch back when the estimated stiffness falls. Its event interface returns the interpolated state and a flag for each event. The preconditioner setup callback receives the original Jacobian reuse decision.
 
@@ -632,6 +642,39 @@ Apply the raw-reader patch to c76cb11, build the Fortran library and link the dr
 Use `load_koral3d_binned_series` with the original long-format volumes and the electron-bin header, then call `initialize_fluid_model` and `get_fluid_vars`. The fixed 3D camera selectors use thermal volumes. Upstream’s standalone initializer accepts `doingnth=.true.` and stores the scaled bin densities. Its sampler takes the bin values on the lower azimuth plane and interpolates in radius and polar angle. The thermal fields interpolate across azimuth as well. The original lower polar cutoff applies to the bins, while the upper polar cutoff applies only to the thermal fields. At the inner boundary, upstream applies its radial taper after imposing the temperature floor.
 
 The reference compares two 4×8×4 snapshots containing three electron bins. Twelve points exercise radial interpolation, multiple azimuth planes, bin scaling, old and new snapshots, both polar cuts and the inner boundary. Across 420 values (fluid quantities, bins, velocity and magnetic four-vectors and their metrics), the largest difference divided by max(1, |Fortran value|) was 1.04×10⁻⁷ on Linux. Bin count and both Lorentz-factor bounds matched exactly. To regenerate, build the library with the same [raw-reader corrections](../reference/upstream/koral-raw.patch) and link the [sampling driver](../reference/upstream/koral_volume_electrons.f90). The reference volume module was also run with array bounds checking. [Rust comparison](../crates/grtrans-physics/tests/koral_volume_electrons.rs)
+
+### Fluid samples across simulation dumps
+
+The camera-facing public sampler and the direct model routines returned identical records from the corrected native executable in all eight cases. Rust reads the same generated input dumps and samples eight spacetime positions at five observer times. The integer snapshot index progresses through 40, 40, 41, 43 and 46 with two resident dumps. The native driver checks field and coordinate extents, allocation of electron entropy when requested, and release after unloading. Cell values change between dumps. These inputs exercise interpolation within the simulated volume. Production datasets remain outside this comparison.
+
+| Input | Variants | Values compared |
+| --- | --- | ---: |
+| HARM3D | Binary evolving snapshots | 840 |
+| MB09 | Sequential-record grid and dumps | 840 |
+| THICKDISK | Native grid and MB09-style coordinate grid | 1,680 |
+| IHARM | MKS and MMKS, each with and without electron heating | 3,600 |
+
+The regression compares density, pressure, field magnitude, four-velocity, magnetic four-vector and ten independent Kerr metric components. IHARM also returns its equation-of-state gamma and, for heated dumps, electron entropy. The largest absolute difference divided by `max(1, abs(reference))` across all 6,960 values was 2.14×10⁻⁷ on x86-64 Linux. The test prints separate maxima for the fluid values and for the combined comparison. [Native sampler](../reference/upstream/grmhd_window.F90) · [Rust regression](../crates/grtrans-physics/tests/grmhd_window.rs) · [Fixture generator](../reference/upstream/grmhd_window.py)
+
+Run `python reference/upstream/grmhd_window.py` with NumPy and Cargo installed to repeat the Rust comparisons. The script also accepts individual case names such as `mb09` or `iharm_mmks_heated`. The Python CI job runs all eight. To regenerate, use the built upstream c76cb11 checkout with the documented HARM3D, IHARM, MB09 and THICKDISK series patches plus the [bounds-checking corrections](../reference/upstream/grmhd-window-bounds.patch). HARM3D's native radial axis slice had only 11 entries for a 12-radius grid. Its periodic azimuth lookup accessed index zero before wrapping, and diagnostic coordinate reads used time-dependent field indices on a single spatial grid. An MB09 diagnostic queried an unallocated array before reading the grid. The patch corrects the HARM3D axis bounds and removes the invalid diagnostic reads.
+
+Set `repo`, `upstream` and `build` to absolute paths. Compile each corrected model module and link its object before the native archive. Run the following from a shell with GNU Fortran and CFITSIO installed.
+
+```sh
+for model in harm3d iharm mb09 thickdisk
+do
+  mkdir -p "$build/$model"
+  (
+    cd "$build/$model" || exit 1
+    gfortran -O2 -fcheck=all -fopenmp -I"$upstream" -c "$upstream/fluid_model_$model.f90" &&
+    gfortran -fcheck=all -fopenmp -I"$upstream" -D"$(echo "$model" | tr '[:lower:]' '[:upper:]')_CASE" \
+      "$repo/reference/upstream/grmhd_window.F90" "fluid_model_$model.o" "$upstream/libgrtrans.a" -lcfitsio -o native
+  ) || exit 1
+done
+python "$repo/reference/upstream/grmhd_window.py" --native-dir "$build"
+```
+
+For standalone IHARM geometry storage, `GridWorkspace::new(determinants, tensors)` accepts the two independent native extents. The covariant and contravariant metrics each store ten components per cell. The coordinate Jacobian stores sixteen. Four allocation and release cycles, including zero and unequal extents, reproduce the native shapes and assigned-value sums. Rust initializes the buffers to zero. The original only allocates them. The exported IHARM camera header sets SDUMP to zero. These scratch buffers are available separately from that camera path. Link the [storage driver](../reference/upstream/iharm_grid_storage.f90) against the original archive to regenerate its fixture. The THICKDISK `coord_def` entry point has an empty body upstream. Calling it at each of five radial breaks reproduced the existing coordinate reference. [IHARM regression](../crates/grtrans-physics/tests/iharm_grid.rs) · [THICKDISK coordinate driver](../reference/upstream/thickdisk_coordinates.f90)
 
 ### Axisymmetric KORAL fluid sampling
 

@@ -1,6 +1,6 @@
 use grtrans_physics::models::thickdisk::coordinates::{
-    grid_coordinates, grid_vector_to_ks, legacy_polar_residual, polar_residual, radial_residual,
-    radius, theta, theta_f32,
+    coord_def, grid_coordinates, grid_vector_to_ks, legacy_polar_residual, polar_residual,
+    radial_residual, radius, theta, theta_f32,
 };
 
 #[test]
@@ -12,6 +12,7 @@ fn thickdisk_coordinates_match_native_scalar_and_array_routines() {
     {
         let mut values = line.split_whitespace().map(|v| v.parse::<f64>().unwrap());
         let [xbr, x, y, r, source_r, th, ph] = std::array::from_fn(|_| values.next().unwrap());
+        coord_def();
         let mut compare = |k: usize, actual: f64, expected: f64| {
             assert!(actual.is_finite() && expected.is_finite());
             maxima[k] = maxima[k].max((actual - expected).abs() / expected.abs().max(1.));

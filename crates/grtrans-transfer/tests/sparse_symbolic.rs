@@ -1,4 +1,4 @@
-use grtrans_transfer::odepack::{nsfc, OrderingError, YaleIndices};
+use grtrans_transfer::odepack::{adjlr, nsfc, OrderingError, SparseInputError, YaleIndices};
 
 #[test]
 fn compressed_indices_and_storage_flags_match_nsfc() {
@@ -34,9 +34,17 @@ fn compressed_indices_and_storage_flags_match_nsfc() {
             continue;
         }
         let (lower, upper) = result.unwrap();
+        let mut isp = Vec::new();
         for (actual, [ptr, idx, start]) in
             [(lower, ["il", "jl", "ijl"]), (upper, ["iu", "ju", "iju"])]
         {
+            isp.extend(
+                actual
+                    .pointers
+                    .iter()
+                    .chain(&actual.starts)
+                    .map(|&x| x as i32),
+            );
             assert_eq!(
                 actual,
                 YaleIndices {
@@ -47,6 +55,11 @@ fn compressed_indices_and_storage_flags_match_nsfc() {
                 "case {seed}, {ptr}"
             );
         }
+        assert_eq!(
+            adjlr(order.len(), &isp),
+            Ok(read("adjlr")[0]),
+            "case {seed}"
+        );
         for line in lines {
             let (_, values) = line.split_once(' ').unwrap();
             let values: Vec<usize> = values
@@ -63,5 +76,22 @@ fn compressed_indices_and_storage_flags_match_nsfc() {
                 "case {seed}, capacities {l}/{u}"
             );
         }
+    }
+}
+
+#[test]
+fn workspace_adjustment_rejects_incomplete_or_invalid_factors() {
+    assert_eq!(
+        adjlr(2, &[1; 9]),
+        Err(SparseInputError::Short {
+            supplied: 9,
+            required: 10
+        })
+    );
+    for prefix in [[2, 1, 0, 1, 1, 0], [1, 2, -1, 1, 1, 0], [1, 1, 0, 0, 1, 0]] {
+        assert_eq!(adjlr(1, &prefix), Err(SparseInputError::InvalidInput));
+    }
+    for n in [0, usize::MAX] {
+        assert_eq!(adjlr(n, &[]), Err(SparseInputError::InvalidInput));
     }
 }

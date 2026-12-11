@@ -24,6 +24,44 @@ pub struct SparseStructure {
     pub row_indices: Vec<usize>,
 }
 
+/// ADJLR gives the extra integer words needed for symbolic LU when an integer
+/// and a real occupy one word each (LRAT = 1). Supply the native ISP prefix
+/// IL(N+1), IJL(N), IU(N+1), IJU(N), with Fortran's one-based pointers.
+pub fn adjlr(n: usize, isp: &[i32]) -> Result<usize, super::SparseInputError> {
+    use super::SparseInputError::{InvalidInput, Short};
+
+    if n == 0 || n > i32::MAX as usize {
+        return Err(InvalidInput);
+    }
+    let words = n
+        .checked_mul(4)
+        .and_then(|w| w.checked_add(2))
+        .ok_or(InvalidInput)?;
+    if isp.len() < words {
+        return Err(Short {
+            supplied: isp.len(),
+            required: words,
+        });
+    }
+    let ip = 2 * n + 1;
+    let jl = i64::from(isp[ip - 1]);
+    let ju = i64::from(isp[words - 1]);
+    let lower = &isp[..=n];
+    let upper = &isp[ip..=ip + n];
+    if jl < 0
+        || ju < 0
+        || [lower, upper]
+            .iter()
+            .any(|p| p[0] < 1 || p.windows(2).any(|pair| pair[1] < pair[0]))
+    {
+        return Err(InvalidInput);
+    }
+    let nzlu = i64::from(lower[n] - lower[0]) + i64::from(upper[n] - upper[0]);
+    // LSFC - LNFC after cancelling the shared terms.
+    let difference = 3 * n as i64 + 1 + (jl - ju).abs() - nzlu;
+    usize::try_from(difference.max(0)).map_err(|_| InvalidInput)
+}
+
 impl SparsePattern {
     pub(in crate::odepack) fn workspace(
         &self,

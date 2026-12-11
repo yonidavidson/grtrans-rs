@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 mod band;
 pub mod blas;
-mod block;
+pub mod block;
 pub mod controls;
 mod grid;
 pub use grid::{lsoda_basic, lsoda_message, GridControls, GridReport};
@@ -24,15 +24,16 @@ pub use implicit::{
     Lsodi, ResidualError, ResidualJacobian, ResidualPurpose,
 };
 pub use krylov::{
-    KrylovMethod, KrylovOptions, KrylovStats, KrylovSystem, Lsodkr, Lsodpk, PreconditionerError,
-    Preconditioning, SolveSide,
+    dlhin, KrylovMethod, KrylovOptions, KrylovStats, KrylovSystem, Lsodkr, Lsodpk,
+    PreconditionerError, Preconditioning, SolveSide,
 };
 mod sparse;
 pub use sparse::SparseWorkArray as WorkArray;
 pub use sparse::{
-    dlsodes, nroc, nsfc, odrv, OrderingError, SparseAllocation, SparseAnalysis, SparseCorrector,
-    SparseInputError, SparseLu, SparsePattern, SparsePreprocessStorage, SparseSource, SparseStats,
-    SparseStructure, SparseWorkArray, SparseWorkspace, YaleDriver, YaleIndices,
+    adjlr, dlsodes, nroc, nsfc, odrv, OrderingError, SparseAllocation, SparseAnalysis,
+    SparseCorrector, SparseInputError, SparseLu, SparsePattern, SparsePreprocessStorage,
+    SparseSource, SparseStats, SparseStructure, SparseWorkArray, SparseWorkspace, YaleDriver,
+    YaleIndices,
 };
 mod session;
 pub use session::{

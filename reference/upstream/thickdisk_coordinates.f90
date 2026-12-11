@@ -1,5 +1,5 @@
 program thickdisk_coordinates
-  use fluid_model_thickdisk, only: calcrmks,calcthmks,findx2mks6,findx2mks,findx1mks, &
+  use fluid_model_thickdisk, only: coord_def,calcrmks,calcthmks,findx2mks6,findx2mks,findx1mks, &
     transformbl2mks,umks2uks,xbr,calcrmks_single,calcthmks6_8single,calcthmks6_single
   use class_four_vector, only: four_vector
   implicit none
@@ -21,6 +21,8 @@ program thickdisk_coordinates
   open(newunit=out,file='thickdisk_coordinates.txt',status='replace')
   do k=1,size(breaks)
     xbr=breaks(k)
+    call coord_def()
+    if(xbr/=breaks(k))error stop "coordinate setup changed the radial break"
     x=base_x*min(1d0,(xbr+0.975d0)/maxval(base_x))
     rad=calcrmks(x,xbr)
     angle=calcthmks(y,test_r)

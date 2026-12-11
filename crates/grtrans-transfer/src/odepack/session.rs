@@ -328,7 +328,7 @@ impl<const N: usize> OdeSession<N> {
         atol: [f64; N],
         options: Options,
         strategy: Strategy,
-        estimate: Option<&dyn Fn(&[f64; N], &[f64; N]) -> (f64, usize)>,
+        estimate: Option<&dyn Fn(&[f64; N], &[f64; N]) -> Result<(f64, usize), SolverError>>,
     ) -> Result<Self, SolverError> {
         let delta = first_target - start;
         if N == 0
@@ -353,7 +353,7 @@ impl<const N: usize> OdeSession<N> {
                 return Err(SolverError::InvalidInput);
             }
             if let Some(estimate) = estimate {
-                (h, extra_calls) = estimate(&rhs, &w);
+                (h, extra_calls) = estimate(&rhs, &w)?;
             } else {
                 let mut tol = rtol.iter().copied().fold(0., f64::max);
                 if tol == 0. {
