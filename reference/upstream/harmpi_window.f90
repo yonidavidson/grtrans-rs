@@ -1,6 +1,6 @@
 ! Run against fluid_model_harmpi with the documented harmpi-series.patch.
 program harmpi_window
-  use fluid_model, only: advance_fluid_timestep
+  use fluid_model, only: advance_fluid_timestep,fluid,initialize_fluid_model,get_harmpi_fluidvars,del_fluid_model
   use fluid_model_harmpi, only: initialize_harmpi_model,advance_harmpi_timestep,harmpi_vals,del_harmpi_data, &
        rho_arr,kela_arr,metric_cov,metric_con,drdx,gdet,x1_arr,toffset,indf
   use class_four_vector, only: four_vector
@@ -10,6 +10,7 @@ program harmpi_window
   real(8) :: header(70)
   real :: geom(58),row(17),dens(points),pres(points),mag(points),ent(points,4)
   type(four_vector) :: pos(points),u(points),b(points)
+  type(fluid) :: sampled
   character(100) :: df='dump',hf='header',gf='grid',filename
   integer :: hot,unit,out,frame,ix,iy,iz,i,j,stage
   character(20),parameter :: model='HARMPI'
@@ -55,6 +56,7 @@ program harmpi_window
     do i=1,points
       pos(i)%data=[-.375d0*(i-1),5.5d0,.35d0*i,.55d0*i]
     enddo
+    call initialize_fluid_model(sampled,model,.5d0,points)
     do stage=0,size(dt)
       if(stage>0)then
         if(mode=='dispatch')then
@@ -63,7 +65,13 @@ program harmpi_window
           call advance_harmpi_timestep(dt(max(1,stage)))
         endif
       endif
-      call harmpi_vals(pos,.5,dens,pres,b,u,mag,ent(:,1),ent(:,2),ent(:,3),ent(:,4))
+      if(mode=='dispatch')then
+        call get_harmpi_fluidvars(pos,.5,sampled)
+        dens=sampled%rho;pres=sampled%p;mag=sampled%bmag;b=sampled%b;u=sampled%u
+        ent(:,1)=sampled%kela;ent(:,2)=sampled%kelb;ent(:,3)=sampled%kelc;ent(:,4)=sampled%keld
+      else
+        call harmpi_vals(pos,.5,dens,pres,b,u,mag,ent(:,1),ent(:,2),ent(:,3),ent(:,4))
+      endif
       write(out,'(a,3(1x,i0),2(1x,es25.17e3))')'step',hot,stage,indf,merge(dt(max(1,stage)),0d0,stage>0),toffset
       do i=1,points
         write(out,'(*(es25.17e3,1x))')pos(i)%data,dble(dens(i)),dble(pres(i)),dble(mag(i)),dble(ent(i,:)), &
@@ -71,6 +79,7 @@ program harmpi_window
         if(any(b(i)%metric/=u(i)%metric))error stop 'metric mismatch'
       enddo
     enddo
+    call del_fluid_model(sampled)
     call del_harmpi_data()
     if(allocated(rho_arr).or.allocated(kela_arr).or.allocated(x1_arr))error stop 'data retained'
   enddo
