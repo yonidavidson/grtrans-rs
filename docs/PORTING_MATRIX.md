@@ -337,6 +337,19 @@ With a 41-word real workspace, growing from one event to three interrupts DLSODA
 
 ### Event detection with DLSODAR
 
+`RootSearch` exposes DROOTS independently of the integrator. Give it the initial bracket and the vector of event values at each end. `action()` requests an evaluation or reports a located root, an exact root at the right endpoint, or an interval without roots. Pass trial values to `supply()` and inspect the final endpoints and event flags. DLSODAR and DLSODKR use this same search. On 20 forward and backward intervals, the regression checks all 126 requested trial points, bracket endpoints and values, final flags and native return modes. The allowed scaled error is 2×10⁻¹⁴. Rust uses the midpoint if the secant product overflows and terminates when the bracket cannot shrink further in floating-point arithmetic. Regenerate by linking the driver against the original `odepack_aux.o` with OpenMP. [Native driver](../reference/upstream/ode_root_brackets.f90) · [Rust regression](../crates/grtrans-transfer/tests/ode_root_brackets.rs)
+
+A second driver records the original DRCHEK calls made by DLSODAR. Its 30 cases cover initial checks, continuation after reporting a root, checks after accepted steps, simultaneous roots, an initial event that stays zero and intervals with no root. Rust reproduces all 286 callback evaluations with absolute tolerance 3×10⁻¹³ on time, state and event values. The regression also checks driver outputs and event counts against the recorded calls. The original routine ran 30 initialization, 80 continuation and 120 accepted-step checks. [Native driver and recorder](../reference/upstream/ode_event_checks.f90) · [Rust comparison](../crates/grtrans-transfer/tests/ode_event_checks.rs)
+
+To regenerate the DRCHEK trace on Linux, compile the three original ODEPACK source files separately and redirect the driver's external DRCHEK reference to the recorder. The recorder immediately calls the original implementation with the same arguments.
+
+```sh
+gfortran -O1 -fopenmp -fallow-argument-mismatch -c "$upstream"/opkdmain.f "$upstream"/opkda1.f "$upstream"/opkda2.f
+objcopy --redefine-sym drchek_=record_check_ opkdmain.o driver.o
+gfortran -fopenmp "$repo/reference/upstream/ode_event_checks.f90" driver.o opkda1.o opkda2.o -o event_checks
+./event_checks
+```
+
 Use `grtrans_transfer::odepack::Lsodar<N, G>` with an RHS and a function returning an array of `G` event values. Each `advance` returns the time, state and flags for the events found there. After a root, call `advance` again to search the rest of the step. As in DROOTS, sign changes and exact zeros at sampled points are detectable. A tangency between samples can be missed.
 
 The [Fortran program](../reference/upstream/dlsodar.f90) uses a two-component oscillator with five event functions. It checks a zero at the initial time, simultaneous state-dependent events, nearby crossings, and repeated crossings of the same function. Compile against c76cb11’s `odepack_aux.o` with `-fopenmp`. Its 204 returns cover all five tasks forward and backward. The regression requires identical event flags, event evaluation counts and step counts, and an absolute difference of at most 2×10⁻¹² for time and state.

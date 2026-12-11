@@ -7,7 +7,7 @@ mod sparse;
 use continuation::MethodChange;
 mod roots;
 mod workspace;
-pub use roots::{Lsodar, RootOutput};
+pub use roots::{Lsodar, RootAction, RootOutput, RootSearch};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Options {

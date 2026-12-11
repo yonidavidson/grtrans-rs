@@ -18,14 +18,14 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 ### Source coverage
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 696 have individual reference checks linked in the inventory. 1 has no defined upstream result. 30 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 698 have individual reference checks linked in the inventory. 1 has no defined upstream result. 28 still need individual checks.
 
 | Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
 | --- | ---: | ---: | ---: | ---: |
 | Core infrastructure | 142 | 142 | 0 | 0 |
 | Geodesics | 52 | 52 | 0 | 0 |
 | Emissivity | 83 | 83 | 0 | 0 |
-| Radiative transfer | 133 | 103 | 0 | [30](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
+| Radiative transfer | 133 | 105 | 0 | [28](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
 | Fluid models | 266 | 265 | 1 | 0 |
 | Driver, IO, program | 47 | 47 | 0 | 0 |
 | Fortran tests | 4 | 4 | 0 | 0 |
@@ -154,7 +154,7 @@ HARM3D, IHARM, MB09 and THICKDISK now have direct comparisons at the points wher
 | DLSODA | Automatic Adams/BDF switching, dense and banded Jacobians | 104 returns across output tasks, directions and band layouts. A further 240 DLSODA/DLSODAR returns cover Jacobian changes and reducing the equation count during integration. [Continuation results and callback-count difference](docs/PORTING_MATRIX.md#dlsoda-and-dlsodar-continuation) DLSODA and DLSODAR also have 52 workspace comparisons, including an interrupted switch to BDF and retry. [Workspace limits](docs/PORTING_MATRIX.md#dlsoda-and-dlsodar-workspace-limits) |
 | GRTRANS LSODA time-grid wrapper | Forward, backward, repeated, stiff and failed integrations compared | The public Rust wrapper also drives the camera. Across 16 native grids, all 224 sampled and final state values, all 16 statuses and all 48 defined counters matched on Linux. [Step bounds, failure output and reproduction](docs/PORTING_MATRIX.md#grtrans-lsoda-time-grid-wrapper) |
 | DLSODE | Fixed Adams/BDF, all 12 method flags | 96 fixed-configuration returns and 108 continuation returns. Another 120 returns cover exact and undersized work arrays for every method flag. [Workspace limits](docs/PORTING_MATRIX.md#fixed-method-workspace-limits) Tests switch methods and Jacobian layouts, change order limits and reduce the number of equations on the same integration history. |
-| DLSODAR | Event detection and continuation, including simultaneous events | 204 returns with event flags and evaluation counts. DLSODAR and DLSODKR can also change the number of monitored events after a root or disable detection. [Event changes and limits](docs/PORTING_MATRIX.md#changing-event-functions-after-a-root) The workspace calculation includes storage for each event function. |
+| DLSODAR | Event detection and continuation, including simultaneous events | 204 returns with event flags and evaluation counts. A separate trace checks all three event-checking modes and every trial in 20 standalone root searches. [Event comparisons](docs/PORTING_MATRIX.md#event-detection-with-dlsodar). DLSODAR and DLSODKR can also change the number of monitored events after a root or disable detection. [Event changes and limits](docs/PORTING_MATRIX.md#changing-event-functions-after-a-root) The workspace calculation includes storage for each event function. |
 | DLSODI | Dense and banded linearly implicit systems, including a singular mass matrix | 160 returns plus 72 continuation returns, including a reduction from eight active equations to four with simultaneous method and layout changes. [Continuation comparison](docs/PORTING_MATRIX.md#implicit-method-and-layout-changes) · [80 workspace returns](docs/PORTING_MATRIX.md#implicit-workspace-limits) |
 | DLSOIBT | Block-tridiagonal implicit systems with both boundary couplings | The block solver reads Fortran factors and has 14 direct reference cases. [Factor and solve checks](docs/PORTING_MATRIX.md#block-tridiagonal-systems-with-dlsoibt). 144 returns across three block sizes plus 72 continuation returns that change block size or reduce the active equation count from eight to four. [Continuation comparison](docs/PORTING_MATRIX.md#implicit-method-and-layout-changes) · [40 workspace returns](docs/PORTING_MATRIX.md#implicit-workspace-limits) |
 | Sparse ordering and workspace | Minimum-degree graph ordering and the equal-word-size workspace adjustment checked | Across 12 graphs Rust reproduced both permutations, every elimination stage and 725 workspace flags. On 33 factorizations it matched the extra integer storage reported by Fortran. [Sparse solver comparisons](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |

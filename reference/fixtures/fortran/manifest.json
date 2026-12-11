@@ -568,6 +568,9 @@
     "ode_block_factors.txt": {
       "sha256": "dafe40845dec627e8cf37e463ebf0fc36ea6fc5b6133ede37e8c08857b81807f"
     },
+    "ode_event_checks.txt": {
+      "sha256": "19903e8038b7ee71b6e6111b488e80f5087fab544e66372b853d29b05886df53"
+    },
     "ode_failure_component.txt": {
       "sha256": "78b2c390c79e11ed7f8e3ee98112ac298cb58f2d12b4aec8d34f22756603bd1c"
     },
@@ -576,6 +579,9 @@
     },
     "ode_local_error.txt": {
       "sha256": "46c0f3c56c6b5cbca5b566cf9c55ee41e953d6dc608c215a2254fb0ea75aca6b"
+    },
+    "ode_root_brackets.txt": {
+      "sha256": "95fce3bc5f80721d29a8c47f0dbbac53abc14d4678b91fc02ef025438a07e8b4"
     },
     "ode_step_limits.txt": {
       "sha256": "17519fbad519f57e8a473d4d9da46d09c4b05e9759a68334164be327eea18f53"
