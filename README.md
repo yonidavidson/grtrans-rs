@@ -18,14 +18,14 @@ For a first comparison, the student lab reproduces a THINDISK image and changes 
 ### Source coverage
 
 <!-- fortran-inventory:start -->
-The source audit covers 727 definitions in 59 Fortran files. 696 have individual reference checks linked in the inventory. 1 has no defined upstream result. 30 still need individual checks.
+The source audit covers 727 definitions in 59 Fortran files. 698 have individual reference checks linked in the inventory. 1 has no defined upstream result. 28 still need individual checks.
 
 | Source area | Definitions | Individually checked | Upstream result undefined | Still to check |
 | --- | ---: | ---: | ---: | ---: |
 | Core infrastructure | 142 | 142 | 0 | 0 |
 | Geodesics | 52 | 52 | 0 | 0 |
 | Emissivity | 83 | 83 | 0 | 0 |
-| Radiative transfer | 133 | 103 | 0 | [30](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
+| Radiative transfer | 133 | 105 | 0 | [28](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) |
 | Fluid models | 266 | 265 | 1 | 0 |
 | Driver, IO, program | 47 | 47 | 0 | 0 |
 | Fortran tests | 4 | 4 | 0 | 0 |
@@ -154,7 +154,7 @@ HARM3D, IHARM, MB09 and THICKDISK now have direct comparisons at the points wher
 | DLSODA | Automatic Adams/BDF switching, dense and banded Jacobians | 104 returns across output tasks, directions and band layouts. A further 240 DLSODA/DLSODAR returns cover Jacobian changes and reducing the equation count during integration. [Continuation results and callback-count difference](docs/PORTING_MATRIX.md#dlsoda-and-dlsodar-continuation) DLSODA and DLSODAR also have 52 workspace comparisons, including an interrupted switch to BDF and retry. [Workspace limits](docs/PORTING_MATRIX.md#dlsoda-and-dlsodar-workspace-limits) |
 | GRTRANS LSODA time-grid wrapper | Forward, backward, repeated, stiff and failed integrations compared | The public Rust wrapper also drives the camera. Across 16 native grids, all 224 sampled and final state values, all 16 statuses and all 48 defined counters matched on Linux. [Step bounds, failure output and reproduction](docs/PORTING_MATRIX.md#grtrans-lsoda-time-grid-wrapper) |
 | DLSODE | Fixed Adams/BDF, all 12 method flags | 96 fixed-configuration returns and 108 continuation returns. Another 120 returns cover exact and undersized work arrays for every method flag. [Workspace limits](docs/PORTING_MATRIX.md#fixed-method-workspace-limits) Tests switch methods and Jacobian layouts, change order limits and reduce the number of equations on the same integration history. |
-| DLSODAR | Event detection and continuation, including simultaneous events | 204 returns with event flags and evaluation counts. DLSODAR and DLSODKR can also change the number of monitored events after a root or disable detection. [Event changes and limits](docs/PORTING_MATRIX.md#changing-event-functions-after-a-root) The workspace calculation includes storage for each event function. |
+| DLSODAR | Event detection and continuation, including simultaneous events | 204 returns with event flags and evaluation counts. A separate trace checks all three event-checking modes and every trial in 20 standalone root searches. [Event comparisons](docs/PORTING_MATRIX.md#event-detection-with-dlsodar). DLSODAR and DLSODKR can also change the number of monitored events after a root or disable detection. [Event changes and limits](docs/PORTING_MATRIX.md#changing-event-functions-after-a-root) The workspace calculation includes storage for each event function. |
 | DLSODI | Dense and banded linearly implicit systems, including a singular mass matrix | 160 returns plus 72 continuation returns, including a reduction from eight active equations to four with simultaneous method and layout changes. [Continuation comparison](docs/PORTING_MATRIX.md#implicit-method-and-layout-changes) · [80 workspace returns](docs/PORTING_MATRIX.md#implicit-workspace-limits) |
 | DLSOIBT | Block-tridiagonal implicit systems with both boundary couplings | The block solver reads Fortran factors and has 14 direct reference cases. [Factor and solve checks](docs/PORTING_MATRIX.md#block-tridiagonal-systems-with-dlsoibt). 144 returns across three block sizes plus 72 continuation returns that change block size or reduce the active equation count from eight to four. [Continuation comparison](docs/PORTING_MATRIX.md#implicit-method-and-layout-changes) · [40 workspace returns](docs/PORTING_MATRIX.md#implicit-workspace-limits) |
 | Sparse ordering and workspace | Minimum-degree graph ordering and the equal-word-size workspace adjustment checked | Across 12 graphs Rust reproduced both permutations, every elimination stage and 725 workspace flags. On 33 factorizations it matched the extra integer storage reported by Fortran. [Sparse solver comparisons](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
@@ -193,13 +193,9 @@ Four drivers also reproduce accepted steps whose timestamps round back to the pr
 
 ### Remaining parity work
 
-| Area | Evidence still needed for parity |
-| --- | --- |
-| Solver diagnostics and work arrays | Compare the remaining high-level solver diagnostics, including combinations of invalid initialization inputs and failures after an accepted step. The standalone sparse matrix routines already have separate storage and error tests. [Sparse matrix comparison](docs/PORTING_MATRIX.md#yale-sparse-matrix-ordering) |
-| Simulation inputs | Compare the remaining standalone reader routines. For readers tested on generated snapshots, independent comparisons on production exports are still open. Each model row identifies its data source. [Fluid models and snapshots](#fluid-models-and-snapshots) |
-| Analytic plasma and emission | Several simulation-to-plasma conversions still need individual checks. All 83 definitions in the emissivity source area have linked reference cases. Direct comparisons cover five analytic fluid samplers, synchrotron fits at their branch boundaries, and constant and thermal-tail source assignment. [Fluid model coverage](#fluid-models-and-snapshots) · [Emissivity coverage](docs/PORTING_MATRIX.md#emissivity) |
-| Camera and program interfaces | All driver and I/O definitions have linked checks. The per-ray comparison covers polarized POWERLAW through LSODA at two frequencies and two cutoffs. Other model and solver combinations have the coverage listed in their own feature rows. [Per-ray transfer](docs/PORTING_MATRIX.md#per-ray-transfer-and-source-conversion) |
-| Original source coverage | Review the remaining definitions file by file. Link a reproducible comparison for each newly verified behavior and record any input or numerical limit in its workflow row. [Procedure inventory](docs/SOURCE_INVENTORY.md#fortran-procedure-inventory) |
+The remaining individual comparisons are in the GRTRANS LSODA wrapper and ODEPACK. They cover wrapper initialization and teardown, saving and restoring solver state, Jacobian preparation and linear solves, and preconditioned Krylov operations. The inventory lists each outstanding routine with a link to its Fortran definition. Driver-level comparisons already cover all nine ODEPACK drivers. [Outstanding transfer routines](docs/SOURCE_INVENTORY.md#radiative-transfer-awaiting-checks) · [Standalone driver coverage](#standalone-odepack-drivers)
+
+All defined fluid and emissivity routines have individual comparisons. Several snapshot readers were tested on generated data, and independent comparisons on production exports remain open for those readers. Each model row identifies its test data and measured accuracy. [Fluid models and snapshots](#fluid-models-and-snapshots) · [Emission and transfer](#emission-and-transfer)
 
 The original `COSMOS` and `MB` initializers are commented out at the pinned revision. `MB09` is a separate active model with snapshot and power-profile comparisons. [Upstream initialization](https://github.com/jadexter/grtrans/blob/c76cb11/fluid.f90#L168) · [MB09 coverage](docs/PORTING_MATRIX.md#mb09-snapshots-and-power-profiles)
 

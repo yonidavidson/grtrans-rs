@@ -1,6 +1,8 @@
 //! DLSODAR event checking (DRCHEK) and modified secant search (DROOTS).
+mod bracket;
 use super::{OdeSession, Options, SolverError, Task};
 use crate::odepack::{Explicit, StepProblem, System};
+pub use bracket::{RootAction, RootSearch};
 
 #[derive(Clone, Debug)]
 pub struct RootOutput<const N: usize, const G: usize> {
@@ -33,21 +35,6 @@ fn event_values<const N: usize, const G: usize>(
     } else {
         Err(SolverError::EventFunction)
     }
-}
-
-// Choose the sign change with its estimated root closest to the left endpoint.
-fn crossing<const G: usize>(left: &[f64; G], right: &[f64; G]) -> Option<usize> {
-    let (mut largest, mut index) = (0., None);
-    for i in 0..G {
-        if right[i] != 0. && left[i].is_sign_negative() != right[i].is_sign_negative() {
-            let fraction = (right[i] / (right[i] - left[i])).abs();
-            if fraction > largest {
-                largest = fraction;
-                index = Some(i);
-            }
-        }
-    }
-    index
 }
 
 impl<const N: usize, const G: usize> Lsodar<N, G> {
@@ -200,62 +187,22 @@ impl<const N: usize, const G: usize> Lsodar<N, G> {
         events: &impl Fn(f64, &[f64; N]) -> [f64; G],
         end: f64,
     ) -> Result<Option<RootOutput<N, G>>, SolverError> {
-        let mut lo = self.left;
-        let mut gl = self.values;
-        let mut hi = end;
-        let mut gh = event_values(events, hi, &self.state_at(hi)?, &mut self.evaluations)?;
-        if let Some(mut index) = crossing(&gl, &gh) {
-            let min = self.hmin();
-            let mut alpha = 1.;
-            let mut previous = None;
-            let mut side = true;
-            loop {
-                alpha = if previous != Some(side) {
-                    1.
-                } else if side {
-                    alpha * 0.5
-                } else {
-                    alpha * 2.
-                };
-                let mut x = hi - (hi - lo) * gh[index] / (gh[index] - alpha * gl[index]);
-                let length = (hi - lo).abs() / min;
-                let sub = if length <= 5. { 0.5 / length } else { 0.1 };
-                if (x - lo).abs() < 0.5 * min {
-                    x = lo + sub * (hi - lo);
+        let gh = event_values(events, end, &self.state_at(end)?, &mut self.evaluations)?;
+        let mut search = RootSearch::new(self.left, end, self.values, gh, self.hmin())?;
+        let roots = loop {
+            match search.action() {
+                RootAction::Evaluate(x) => {
+                    let values =
+                        event_values(events, x, &self.state_at(x)?, &mut self.evaluations)?;
+                    search.supply(values)?;
                 }
-                if (hi - x).abs() < 0.5 * min {
-                    x = hi - sub * (hi - lo);
-                }
-                // At adjacent floating-point endpoints the bracket is already resolved.
-                if x == hi || x == lo {
-                    break;
-                }
-                let gx = event_values(events, x, &self.state_at(x)?, &mut self.evaluations)?;
-                previous = Some(side);
-                if let Some(i) = crossing(&gl, &gx) {
-                    index = i;
-                    hi = x;
-                    gh = gx;
-                    side = true;
-                } else if gx.contains(&0.) {
-                    hi = x;
-                    gh = gx;
-                    break;
-                } else {
-                    lo = x;
-                    gl = gx;
-                    side = false;
-                }
-                if (hi - lo).abs() <= min {
-                    break;
-                }
+                RootAction::Located(roots) | RootAction::AtEndpoint(roots) => break roots,
+                RootAction::NoRoot => break [false; G],
             }
-        }
-        let roots = std::array::from_fn(|i| {
-            gh[i] == 0. || gl[i].is_sign_negative() != gh[i].is_sign_negative()
-        });
+        };
+        let (hi, gh) = search.right();
         self.left = hi;
-        self.values = gh;
+        self.values = *gh;
         self.found = roots.contains(&true);
         Ok(if self.found {
             Some(RootOutput {

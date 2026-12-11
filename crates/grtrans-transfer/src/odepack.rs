@@ -37,8 +37,8 @@ pub use sparse::{
 };
 mod session;
 pub use session::{
-    dlsode, InitialDerivativeFailure, Lsoda, Lsodar, OdeSession, Options, RootOutput, SolverError,
-    StepFailure, StepLimits, Task,
+    dlsode, InitialDerivativeFailure, Lsoda, Lsodar, OdeSession, Options, RootAction, RootOutput,
+    RootSearch, SolverError, StepFailure, StepLimits, Task,
 };
 
 /// Ordinary differential equations with optional analytic Jacobians.
