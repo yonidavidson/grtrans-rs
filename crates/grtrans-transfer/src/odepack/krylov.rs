@@ -4,6 +4,8 @@ use super::{
 };
 mod arnoldi;
 mod linear;
+mod operator;
+pub use operator::{KrylovMatrix, KrylovSolve};
 mod roots;
 mod workspace;
 pub(super) use roots::CorrectorSwitch;
@@ -246,12 +248,15 @@ impl<const N: usize> StepProblem<N> for Equations<'_, N> {
                 state.coefficient_ratio = 1.;
                 state.last_jac = state.steps;
                 state.convergence_rate = 0.7;
-                let result = if switching {
-                    self.system
-                        .setup_with_reuse(state.time, &y, w, &rhs, state.h * el0, !fresh)
-                } else {
-                    self.system.setup(state.time, &y, w, &rhs, state.h * el0)
+                let matrix = KrylovMatrix {
+                    system: self.system,
+                    time: state.time,
+                    y: &y,
+                    rhs: &rhs,
+                    weights: w,
+                    hl: state.h * el0,
                 };
+                let result = matrix.setup(switching.then_some(!fresh));
                 if result.is_err() {
                     return Ok(None);
                 }
@@ -283,11 +288,9 @@ impl<const N: usize> StepProblem<N> for Equations<'_, N> {
                         calls: &mut state.rhs_calls,
                         stats: state.krylov_stats.as_mut().unwrap(),
                     };
-                    linear.stats.nonlinear_iterations += 1;
                     let v = match linear.solve(b, w, self.options.linear_tolerance * epcon, m) {
                         Ok(v) => v,
                         Err(e) => {
-                            linear.stats.linear_failures += 1;
                             if e == PreconditionerError::Fatal {
                                 return Err(SolverError::Preconditioner);
                             }

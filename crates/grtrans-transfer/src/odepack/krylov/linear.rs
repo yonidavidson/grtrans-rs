@@ -25,7 +25,22 @@ impl<const N: usize> Linear<'_, N> {
         self.system
             .precondition(self.time, self.y, self.rhs, self.hl, side, b)
     }
+    /// DSOLPK updates its counters even if an iterative solve must be retried.
     pub(super) fn solve(
+        &mut self,
+        b: [f64; N],
+        w: &[f64; N],
+        delta: f64,
+        m: usize,
+    ) -> Result<[f64; N], PreconditionerError> {
+        self.stats.nonlinear_iterations += 1;
+        let result = self.solve_inner(b, w, delta, m);
+        if result.is_err() {
+            self.stats.linear_failures += 1;
+        }
+        result
+    }
+    fn solve_inner(
         &mut self,
         b: [f64; N],
         w: &[f64; N],
@@ -75,16 +90,7 @@ impl<const N: usize> Linear<'_, N> {
                     p[i] = z[i] + beta * p[i];
                 }
             }
-            let length = norm(&p, w);
-            if length == 0. {
-                return Err(PreconditionerError::Retry);
-            }
-            let inverse = 1. / length;
-            let trial = std::array::from_fn(|i| self.y[i] + p[i] * inverse);
-            let shifted = self.system.rhs(self.time, &trial);
-            *self.calls += 1;
-            let factor = self.hl * length;
-            let a = std::array::from_fn(|i| p[i] - factor * (shifted[i] - self.rhs[i]));
+            let a = self.atp(&p, w)?;
             let denom = inner(&p, &a);
             if denom == 0. {
                 return Err(PreconditionerError::Retry);
@@ -106,6 +112,25 @@ impl<const N: usize> Linear<'_, N> {
         } else {
             Err(PreconditionerError::Retry)
         }
+    }
+
+    pub(super) fn atp(
+        &mut self,
+        p: &[f64; N],
+        w: &[f64; N],
+    ) -> Result<[f64; N], PreconditionerError> {
+        let length = norm(p, w);
+        if length == 0. {
+            return Err(PreconditionerError::Retry);
+        }
+        let inverse = 1. / length;
+        let trial = std::array::from_fn(|i| self.y[i] + p[i] * inverse);
+        let shifted = self.system.rhs(self.time, &trial);
+        *self.calls += 1;
+        let factor = self.hl * length;
+        Ok(std::array::from_fn(|i| {
+            p[i] - factor * (shifted[i] - self.rhs[i])
+        }))
     }
 
     pub(super) fn atv(

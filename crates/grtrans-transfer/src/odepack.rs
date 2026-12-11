@@ -25,8 +25,8 @@ pub use implicit::{
     Lsodi, ResidualError, ResidualJacobian, ResidualPurpose,
 };
 pub use krylov::{
-    dlhin, KrylovMethod, KrylovOptions, KrylovStats, KrylovSystem, Lsodkr, Lsodpk,
-    PreconditionerError, Preconditioning, SolveSide,
+    dlhin, KrylovMatrix, KrylovMethod, KrylovOptions, KrylovSolve, KrylovStats, KrylovSystem,
+    Lsodkr, Lsodpk, PreconditionerError, Preconditioning, SolveSide,
 };
 mod sparse;
 pub use sparse::SparseWorkArray as WorkArray;
