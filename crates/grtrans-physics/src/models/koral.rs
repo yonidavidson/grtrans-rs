@@ -405,14 +405,18 @@ impl Series {
         self.window
             .advance(dt, |i| Snapshot::read(&self.args, &self.grid, i))
     }
+    pub(crate) fn prepare_electron_bins(&self, f: &mut Fluid, points: usize) {
+        f.nrelbin = self.grid.bins;
+        f.bingammamin = self.grid.min;
+        f.bingammamax = self.grid.max;
+        f.nnth.resize(points * self.grid.bins, 0.0);
+    }
+
     pub fn fluid_vars(&self, ray: &[FourVector], a: f32, f: &mut Fluid) {
         let g = &self.grid;
         let start = self.window.reference_time(ray, a);
         let newest = self.window.newest();
-        f.nrelbin = g.bins;
-        f.bingammamin = g.min;
-        f.bingammamax = g.max;
-        f.nnth = vec![0.0; ray.len() * g.bins];
+        self.prepare_electron_bins(f, ray.len());
         let bracket = |axis: &[f32], x: f32| {
             let end = axis.len() - 1;
             let k = ((x - axis[0]) / (axis[end] - axis[0]) * end as f32).floor() as isize;
@@ -471,14 +475,16 @@ impl Series {
             let pole = if volume { 1 } else { 3 };
             let inside = x1 > s.x1[0] && x2 > s.x2[pole];
             // Upstream masks electron bins only on the lower polar boundary.
-            if inside {
-                for bin in 0..g.bins {
+            for bin in 0..g.bins {
+                f.nnth[i * g.bins + bin] = if inside {
                     // KORAL3D sets the third interpolation weight to zero for bins,
                     // selecting the lower azimuth plane throughout the cell.
-                    f.nnth[i * g.bins + bin] = bilinear(
+                    bilinear(
                         indices.map(|index| s.electrons[(index + plane * stride) * g.bins + bin]),
-                    );
-                }
+                    )
+                } else {
+                    0.0
+                };
             }
             let region = match f.model {
                 model::KORAL3D_DISK => th > 0.25 && f64::from(th) < PI - 0.25,

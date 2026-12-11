@@ -471,6 +471,9 @@ pub fn initialize_fluid_model(loaded: &LoadedFluid, nup: usize) -> Fluid {
                 "KORAL3D_BOTJET" => model::KORAL3D_BOTJET,
                 _ => model::KORAL,
             };
+            if let ModelState::Koral(series) = &loaded.state {
+                series.prepare_electron_bins(&mut f, nup);
+            }
             if f.model != model::KORAL {
                 f.be = vec![0.0; nup];
             }

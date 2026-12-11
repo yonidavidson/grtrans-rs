@@ -445,6 +445,9 @@
     "koral_volume_window.txt": {
       "sha256": "34781455d5afb2f60173faff2891724d3e0127d23b751668a1458d6b9c7d1d88"
     },
+    "koral_window.txt": {
+      "sha256": "dd72b19d7e16147156a951a6c7b18d94af8848330e39cfcfb6a89435a3016553"
+    },
     "krylov_changes.txt": {
       "sha256": "12cb9a1678b78b6bc67cf7afda5f1dcf984b3e361cc1330e659b9a296f8915e5"
     },

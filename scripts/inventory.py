@@ -151,6 +151,7 @@ DIRECT_CHECKS = {
     "fluid_model_toy.f90": [("init_toy toy_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid.f90": [
         ("get_harm_fluidvars", "crates/grtrans-physics/tests/harm_fixture.rs"),
+        ("get_koral_fluidvars", "crates/grtrans-physics/tests/koral_window.rs"),
         ("get_koral3d_fluidvars", "crates/grtrans-physics/tests/koral_volume_electrons.rs"),
         ("get_harmpi_fluidvars", "crates/grtrans-physics/tests/harmpi_window.rs"),
         ("advance_fluid_timestep", "crates/grtrans-physics/tests/harmpi_window.rs"),
@@ -211,6 +212,8 @@ DIRECT_CHECKS = {
         ("read_harmpi_grid_file", "crates/grtrans-physics/tests/harmpi_grid.rs"),
     ],
     "fluid_model_koral.f90": [
+        ("koral_vals initialize_koral_model load_koral_data advance_koral_timestep update_koral_data init_koral_data del_koral_data",
+         "crates/grtrans-physics/tests/koral_window.rs"),
         ("transformbl2mksh3 transformmksh32bl", "crates/grtrans-physics/tests/koral_coordinates.rs"),
         ("read_koral_data_header", "crates/grtrans-physics/tests/koral_headers.rs"),
         ("read_koral_data_file", "crates/grtrans-physics/tests/koral_dumps.rs"),

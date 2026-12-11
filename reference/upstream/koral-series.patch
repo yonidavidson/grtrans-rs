@@ -5,6 +5,9 @@
 -             dlen=41+nrelbin;
 +             dlen=42+nrelbin;
            else
+@@ -511 +511 @@
+-           write(6,*) 'lnrf transform', size(vrl), size(vtl), size(vpl), size(u0_arr), size(nth_arr(:,1))
++           write(6,*) 'lnrf transform', size(vrl), size(vtl), size(vpl), size(u0_arr)
 @@ -571,13 +571,14 @@
             nshift=n*nupdate+1
 -           rho_arr(nshift:n*nt)=rho_arr(1:n*nt-nshift)
