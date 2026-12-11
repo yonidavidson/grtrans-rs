@@ -91,6 +91,18 @@
     "emis_historical.txt": {
       "sha256": "6ba987d6724397737084275534ef812745add46e3a370cc83010bb8ccc8d0b4d"
     },
+    "emis_params.txt": {
+      "sha256": "ff77e9dc96b1ebe369ca461c68af5f9949b5f3f360c05dce4025f5011be9edd1"
+    },
+    "emis_params_old.txt": {
+      "sha256": "a318472e3f5ed7ce773b2f0a68b8a7727bbec72eb6fdd0b01c5f94d067a0c35f"
+    },
+    "emis_plasma.txt": {
+      "sha256": "e8410da72edc3d0195b6b67ff8bab917d616edc3d9ff321cfe4c21a315c61120"
+    },
+    "emis_plasma_old.txt": {
+      "sha256": "b3d1688759de4af9374b0501a27a03b8fc303f019867966eb93df64f2f192254"
+    },
     "emission_bins.txt": {
       "sha256": "d2a6eb0af7fba8380c15325f94a34387500510f078191fe10995bc9e94d9004c"
     },

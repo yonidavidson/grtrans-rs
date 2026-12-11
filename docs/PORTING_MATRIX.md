@@ -121,6 +121,34 @@ To regenerate, link the reference program with `geodesics.o`, `geokerr_wrapper.o
 | `BINS`, `HYBRIDTHBINS` | `physics::binned`, `physics::emissivity` | tested | Eight Fortran coefficient samples exercise the low-frequency cap, cut-off, zero population and zero field. Generated KORALNTH images exercise both scalar modes. |
 | `rhoemis` and `coefindx` | `physics::emissivity` | tested cases | Density emission on SCHNITTMAN; all-on, all-off and Faraday-disabled FFJET comparisons against upstream. |
 
+### Plasma assignment for emission models
+
+The camera and standalone Rust callers use `Emis::assign_plasma` to assign density, magnetic field, temperature and tables for the active model. For a purely binned electron spectrum (`BINS`), Fortran updates the field and electron-bin densities and leaves the thermal density and temperature untouched. For `HYBRIDTHBINS` it updates those thermal fields too. In the historical source, three thermal synchrotron models also store the supplied nonthermal density. `Emis::assign_historical_plasma` reproduces that behavior.
+
+The original active and historical routines each received two different sets of plasma values for every named model. The test seeds all destinations before the first call so that it can detect accidental writes, and uses nonsquare tables to distinguish point, frequency and bin order. All 1,888 stored values across 68 assignments matched exactly on Linux. These cases check array selection and layout. The coefficient and camera comparisons exercise the resulting radiation. [Native comparison](../reference/upstream/emis_plasma.F90) · [Rust regression](../crates/grtrans-physics/tests/emis_plasma.rs)
+
+From the Rust checkout, use the pinned upstream build in `$upstream` and a separate directory containing the historical `emissivity.mod` and `emis_old.o` in `$historical`. Use absolute paths for both directories.
+
+```sh
+driver="$PWD/reference/upstream/emis_plasma.F90"
+work=$(mktemp -d)
+gfortran -fopenmp -I"$upstream" "$driver" "$upstream/libgrtrans.a" -o "$work/active"
+(cd "$historical" && gfortran -DHISTORICAL -fopenmp -I"$upstream" "$driver" emis_old.o "$upstream/libgrtrans.a" -o "$work/old")
+"$work/active" > "$work/active.txt"
+"$work/old" > "$work/old.txt"
+cmp "$work/active.txt" reference/fixtures/fortran/emis_plasma.txt
+cmp "$work/old.txt" reference/fixtures/fortran/emis_plasma_old.txt
+cargo test --release -p grtrans-physics --test emis_plasma --test emis_historical
+```
+
+### Per-ray emissivity parameters
+
+`EmisParams::initialize` sizes the minimum electron Lorentz factors and temperature ratios for a ray and copies the seven polarization transfer switches. `release` frees the ray arrays and clears the selection. The frequency table and Maxwellian decomposition arguments survive release. For the historical module, initialize with all seven switches and calculate with `Emis::calc_emissivity`, which writes all seven columns.
+
+The comparison uses a one-point polarized blackbody so each of the seven opacity and Faraday columns can be observed before and after release. With the active module, all 128 boolean masks selected the same columns in both implementations. After release the original leaves all seven prefilled columns untouched. The historical module writes all columns at both stages. The comparison also checks the ray array lengths for zero through three points and preserves the supplied tables over repeated rays. Rust initializes new ray arrays to zero. Fortran leaves the values unspecified until the caller fills them. An allocated Fortran array of length zero and an empty Rust vector both have zero usable elements. [Native driver](../reference/upstream/emis_params.F90) · [Rust comparison](../crates/grtrans-physics/tests/emis_params.rs)
+
+To reproduce the fixtures, use the two module builds in [plasma assignment](#plasma-assignment-for-emission-models), compile `reference/upstream/emis_params.F90` in place of `emis_plasma.F90`, and run both executables from a directory containing the original `ch24_vals.txt`. Compare stdout with `reference/fixtures/fortran/emis_params.txt` and `emis_params_old.txt`.
+
 ### Historical emissivity and standalone helpers
 
 The same Rust coefficient kernels serve the active and historical modules. For historical polarized thermal emission, call `Emis::apply_historical_temperature_ratio` after assigning the plasma values. This multiplies each stored temperature by its single-precision ratio before calculating the coefficients. The active camera obtains electron temperature from the fluid conversion. The three-argument invariant transform updates only the emitted Stokes vector. The two-argument form scales both emission and opacity.

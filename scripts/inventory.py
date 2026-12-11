@@ -351,6 +351,8 @@ for model in ("iharm", "mb09", "thickdisk"):
     DIRECT_CHECKS[f"fluid_model_{model}.f90"].append((f"advance_{model}_timestep", "tests/python/test_snapshot_cadence.py"))
 
 for filename in ("emis.f90", "emis_old.f90"):
+    DIRECT_CHECKS[filename].append(("initialize_emis_params del_emis_params", "crates/grtrans-physics/tests/emis_params.rs"))
+    DIRECT_CHECKS[filename].append(("assign_emis_params", "crates/grtrans-physics/tests/emis_plasma.rs"))
     DIRECT_CHECKS[filename].append(("emis_model_synchpl", "crates/grtrans-physics/tests/powerlaw_parameters.rs"))
 DIRECT_CHECKS["fluid.f90"].append(("get_hotspot_fluidvars get_schnittman_hotspot_fluidvars", "crates/grtrans-physics/tests/hotspot_fluid.rs"))
 DIRECT_CHECKS["fluid.f90"].append((
