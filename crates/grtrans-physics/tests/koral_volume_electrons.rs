@@ -1,6 +1,6 @@
 use grtrans_core::FourVector;
 use grtrans_physics::fluid::{
-    get_fluid_vars, initialize_fluid_model, load_koral3d_binned_series, FluidArgs,
+    get_fluid_vars, initialize_fluid_model, load_koral3d_binned_series, FluidArgs, LoadedFluid,
 };
 use std::f64::consts::PI;
 use std::io::{BufWriter, Write};
@@ -37,6 +37,14 @@ fn write_snapshot(dir: &Path, index: i32) {
                 ]);
                 row[31] = 2.;
                 row[32] = 1e10;
+                let delta = f64::from((index - 40).max(0));
+                row[9] += delta / 2.;
+                row[11] += delta / 32.;
+                for field in &mut row[24..28] {
+                    *field *= 1. + delta / 16.;
+                }
+                row[31] += delta / 4.;
+                row[32] *= 1. + delta / 8.;
                 for l in 1..=3 {
                     row[41 + l] =
                         (1000 * (index - 38) + 300 * k + 20 * i + 3 * j + l as i32 * l as i32)
@@ -55,8 +63,9 @@ fn write_snapshot(dir: &Path, index: i32) {
 fn nonthermal_volume_matches_native_standalone_sampler() {
     let dir = std::env::temp_dir().join(format!("grtrans-koral-volume-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    write_snapshot(&dir, 39);
-    write_snapshot(&dir, 40);
+    for index in 39..=46 {
+        write_snapshot(&dir, index);
+    }
     let args = FluidArgs {
         hfile: dir.join("header").display().to_string(),
         dfile: dir.join("dump").display().to_string(),
@@ -66,29 +75,60 @@ fn nonthermal_volume_matches_native_standalone_sampler() {
         ..Default::default()
     };
     let mut model = load_koral3d_binned_series(&args, 0.5).unwrap();
+    std::fs::remove_file(dir.join("dump0039")).unwrap();
+    std::fs::remove_file(dir.join("dump0040")).unwrap();
+    let initial = include_str!("../../../reference/fixtures/fortran/koral_volume_electrons.txt");
+    let window = include_str!("../../../reference/fixtures/fortran/koral_volume_window.txt");
+    let mut initial_lines = initial.lines();
+    let mut lines = window.lines();
+    let header = lines.next().unwrap();
+    assert_eq!(initial_lines.next().unwrap(), header);
+    let metadata = fields(header);
+    let mut worst = 0_f64;
+    for (stage, newest) in [40, 40, 41, 43, 46].into_iter().enumerate() {
+        let clock = fields(lines.next().unwrap());
+        assert_eq!(clock[..2], [stage as f64, f64::from(newest)]);
+        if stage > 0 {
+            model.advance(clock[2]).unwrap();
+        }
+        let rows: Vec<_> = lines
+            .by_ref()
+            .take(12)
+            .map(|line| {
+                if stage == 0 {
+                    assert_eq!(initial_lines.next().unwrap(), line);
+                }
+                fields(line)
+            })
+            .collect();
+        assert_eq!(rows.len(), 12);
+        worst = worst.max(compare_samples(&mut model, &metadata, &rows));
+    }
+    assert!(initial_lines.next().is_none() && lines.next().is_none());
     std::fs::remove_dir_all(dir).unwrap();
-    let data = include_str!("../../../reference/fixtures/fortran/koral_volume_electrons.txt");
-    let mut rows = data.lines().map(|line| {
-        line.split_whitespace()
-            .map(|v| v.parse::<f64>().unwrap())
-            .collect::<Vec<_>>()
-    });
-    let metadata = rows.next().unwrap();
-    let rows: Vec<_> = rows.collect();
-    assert_eq!(rows.len(), 12);
+    eprintln!("maximum scaled sample difference {worst:e}");
+}
+
+fn fields(line: &str) -> Vec<f64> {
+    line.split_whitespace()
+        .map(|value| value.parse().unwrap())
+        .collect()
+}
+
+fn compare_samples(model: &mut LoadedFluid, metadata: &[f64], rows: &[Vec<f64>]) -> f64 {
     let points: Vec<_> = rows
         .iter()
         .map(|v| FourVector::flat(v[..4].try_into().unwrap()))
         .collect();
-    let mut fluid = initialize_fluid_model(&model, points.len());
-    get_fluid_vars(&mut model, &points, &[], 0.5, &mut fluid);
+    let mut fluid = initialize_fluid_model(model, points.len());
+    get_fluid_vars(model, &points, &[], 0.5, &mut fluid);
     assert_eq!(
         [
             fluid.nrelbin as f64,
             fluid.bingammamin.into(),
             fluid.bingammamax.into()
         ],
-        metadata.as_slice()
+        metadata
     );
     let mut worst = 0_f64;
     for (i, v) in rows.iter().enumerate() {
@@ -108,5 +148,5 @@ fn nonthermal_volume_matches_native_standalone_sampler() {
             worst = worst.max(error);
         }
     }
-    eprintln!("maximum scaled sample difference {worst:e}");
+    worst
 }

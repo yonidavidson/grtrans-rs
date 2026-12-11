@@ -151,6 +151,7 @@ DIRECT_CHECKS = {
     "fluid_model_toy.f90": [("init_toy toy_vals", "crates/grtrans-physics/tests/analytic_profiles.rs")],
     "fluid.f90": [
         ("get_harm_fluidvars", "crates/grtrans-physics/tests/harm_fixture.rs"),
+        ("get_koral3d_fluidvars", "crates/grtrans-physics/tests/koral_volume_electrons.rs"),
         ("get_harmpi_fluidvars", "crates/grtrans-physics/tests/harmpi_window.rs"),
         ("advance_fluid_timestep", "crates/grtrans-physics/tests/harmpi_window.rs"),
         ("get_numdisk_fluidvars get_phat_fluidvars get_ffjet_fluidvars", "crates/grtrans-physics/tests/tabulated_fluid_samples.rs"),
@@ -218,7 +219,7 @@ DIRECT_CHECKS = {
         ("transformbl2mksh3 transformmksh32bl", "crates/grtrans-physics/tests/koral_coordinates.rs"),
         ("read_koral3d_data_header", "crates/grtrans-physics/tests/koral_headers.rs"),
         ("read_koral3d_data_file", "crates/grtrans-physics/tests/koral_dumps.rs"),
-        ("initialize_koral3d_model koral3d_vals", "crates/grtrans-physics/tests/koral_volume_electrons.rs"),
+        ("initialize_koral3d_model koral3d_vals load_koral3d_data advance_koral3d_timestep update_koral3d_data init_koral3d_data del_koral3d_data", "crates/grtrans-physics/tests/koral_volume_electrons.rs"),
     ],
     "fluid_model_harm.f90": [
         ("advance_harm_timestep update_harm_data init_harm_data del_harm_data", "tests/python/test_harm_moving.py"),
